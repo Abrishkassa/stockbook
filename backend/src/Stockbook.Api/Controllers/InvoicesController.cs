@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Stockbook.Application.Abstractions;
@@ -19,6 +20,7 @@ public record CreateInvoiceRequest(
 public record InvoiceWarning(
     string Code, Guid ItemId, string Name, decimal Requested, decimal Available, decimal ResultingBalance);
 
+[Authorize]
 [ApiController]
 [Route("api/invoices")]
 public class InvoicesController : ControllerBase

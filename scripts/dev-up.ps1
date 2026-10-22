@@ -30,7 +30,6 @@ $data = Join-Path $root ".pgdata"
 $log = Join-Path $data "server.log"
 $dbPort = 5435
 $dbName = "stockbook"
-$businessId = "00000000-0000-0000-0000-000000000001"
 $base = "http://localhost:$ApiPort"
 
 function Step($m) { Write-Host ""; Write-Host "== $m" -ForegroundColor Cyan }
@@ -146,8 +145,15 @@ for ($i = 0; $i -lt 45; $i++) {
 if (-not $healthy) { Fail "The API did not answer on $base/health. Check the 'Stockbook API' window for errors." }
 Info "healthy"
 
+# ---- log in: everything except /health and /api/auth/login needs a token ----
+Step "Logging in"
+$login = Invoke-RestMethod -Method Post -Uri "$base/api/auth/login" -TimeoutSec 10 -UseBasicParsing `
+    -ContentType "application/json" `
+    -Body (@{ email = "owner@dev.local"; password = "Dev-Password-123!" } | ConvertTo-Json)
+$headers = @{ Authorization = "Bearer $($login.token)" }
+Info "owner@dev.local, business $($login.businessId)"
+
 # ---- demo data ----
-$headers = @{ "X-Business-Id" = $businessId }
 function Post($path, $body) {
     Invoke-RestMethod -Method Post -Uri "$base$path" -Headers $headers `
         -ContentType "application/json" -Body ($body | ConvertTo-Json -Depth 8)
@@ -223,12 +229,13 @@ Remove-Item $sqlFile -ErrorAction SilentlyContinue
 # ---- what to open next ----
 Step "Open this"
 Write-Host "   Swagger:   $base/swagger" -ForegroundColor Green
-Write-Host "   Tenant:    X-Business-Id: $businessId" -ForegroundColor Green
+Write-Host "   Login:     owner@dev.local / Dev-Password-123!" -ForegroundColor Green
 Write-Host "   Database:  127.0.0.1:$dbPort, trust auth (no password), data in .pgdata" -ForegroundColor Green
 Write-Host "   psql:      & `"$pgBin\psql.exe`" -h 127.0.0.1 -p $dbPort -U postgres -d $dbName" -ForegroundColor Green
 Write-Host "   Stop db:   & `"$pgBin\pg_ctl.exe`" -D .pgdata stop" -ForegroundColor Green
 Write-Host ""
-Write-Host "   In Swagger: click Authorize, paste the tenant id, then try POST /api/invoices."
+Write-Host "   In Swagger: POST /api/auth/login with the login above, copy the token,"
+Write-Host "   click Authorize and paste it. Then try POST /api/invoices."
 Write-Host "   The API runs in the 'Stockbook API' window; close it to stop the server."
 
 if (-not $NoBrowser) { Start-Process "$base/swagger" | Out-Null }

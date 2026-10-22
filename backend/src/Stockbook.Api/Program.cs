@@ -1,38 +1,95 @@
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
-using Stockbook.Api.Services;
+using Stockbook.Api.Auth;
 using Stockbook.Application.Abstractions;
 using Stockbook.Infrastructure;
 using Stockbook.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// ---- JWT settings ----
+const string DevEmail = "owner@dev.local";
+const string DevPassword = "Dev-Password-123!";
+var devBusinessId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+
+var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
+if (string.IsNullOrWhiteSpace(jwt.Key))
+{
+    if (!builder.Environment.IsDevelopment())
+        throw new InvalidOperationException("Jwt:Key is required outside Development (set Jwt__Key).");
+
+    // Dev only: a random key per start. Tokens stop working when the API restarts, and no
+    // signing secret ever sits in the repo.
+    jwt.Key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+}
+if (Encoding.UTF8.GetByteCount(jwt.Key) < 32)
+    throw new InvalidOperationException("Jwt:Key must be at least 32 bytes for HS256.");
+
+builder.Services.Configure<JwtOptions>(o =>
+{
+    o.Issuer = jwt.Issuer;
+    o.Audience = jwt.Audience;
+    o.Key = jwt.Key;
+    o.LifetimeHours = jwt.LifetimeHours;
+});
+
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
-    // Swagger has no other way to send a custom header, so define the dev tenant header
-    // as an API key: the Authorize button then applies it to every "Try it out" call.
-    c.AddSecurityDefinition("BusinessId", new OpenApiSecurityScheme
+    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
-        Name = "X-Business-Id",
-        Type = SecuritySchemeType.ApiKey,
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
         In = ParameterLocation.Header,
-        Description = "Dev tenant id. In Development use 00000000-0000-0000-0000-000000000001 (Dev Distributor)."
+        Description = "Paste the token from POST /api/auth/login (Swagger adds the word Bearer)."
     });
     c.AddSecurityRequirement(new OpenApiSecurityRequirement
     {
         {
             new OpenApiSecurityScheme
             {
-                Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "BusinessId" }
+                Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
             },
             Array.Empty<string>()
         }
     });
 });
+
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<ITenantProvider, HeaderTenantProvider>();
+builder.Services.AddScoped<ITenantProvider, JwtTenantProvider>();
+builder.Services.AddSingleton<JwtTokenService>();
+
+builder.Services.AddIdentityCore<AppUser>(o =>
+{
+    o.User.RequireUniqueEmail = true;
+    o.Password.RequiredLength = 8;
+}).AddEntityFrameworkStores<AppDbContext>();
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(o =>
+    {
+        o.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwt.Issuer,
+            ValidateAudience = true,
+            ValidAudience = jwt.Audience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30)
+        };
+    });
+builder.Services.AddAuthorization();
+
 builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
@@ -42,9 +99,8 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 
-    // Dev-only tenant. BusinessId is a foreign key now, so the X-Business-Id header must
-    // point at a real business row. Auth will create businesses properly; this keeps local
-    // development unblocked. If migrations have not run yet, warn and keep starting.
+    // Dev-only tenant and login. BusinessId is a foreign key, and there is no signup screen
+    // yet, so without this the API would have nothing to log in to. Never runs in Production.
     using (var scope = app.Services.CreateScope())
     {
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -55,13 +111,36 @@ if (app.Environment.IsDevelopment())
                 VALUES ('00000000-0000-0000-0000-000000000001', 'Dev Distributor', now())
                 ON CONFLICT ("Id") DO NOTHING;
                 """);
+
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+            if (await users.FindByEmailAsync(DevEmail) is null)
+            {
+                var user = new AppUser
+                {
+                    UserName = DevEmail,
+                    Email = DevEmail,
+                    EmailConfirmed = true,
+                    DisplayName = "Dev Owner",
+                    BusinessId = devBusinessId
+                };
+
+                var result = await users.CreateAsync(user, DevPassword);
+                if (result.Succeeded)
+                    app.Logger.LogInformation("Dev login ready: {Email} / {Password}", DevEmail, DevPassword);
+                else
+                    app.Logger.LogWarning("Dev user not created: {Errors}",
+                        string.Join("; ", result.Errors.Select(e => e.Description)));
+            }
         }
         catch (Exception ex)
         {
-            app.Logger.LogWarning(ex, "Dev business seed skipped - are the EF migrations applied?");
+            app.Logger.LogWarning(ex, "Dev seed skipped - are the EF migrations applied?");
         }
     }
 }
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapControllers();

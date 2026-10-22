@@ -51,8 +51,9 @@ so there is no password), then:
 4. seeds demo data: 3 items, opening stock, a customer, one cash and one credit invoice,
 5. prints stock on hand and the invoices, then opens Swagger.
 
-In Swagger click **Authorize** and paste `00000000-0000-0000-0000-000000000001`, then try
-`POST /api/invoices`. Running the script again reuses the data and the running API.
+In Swagger call `POST /api/auth/login` with `owner@dev.local` / `Dev-Password-123!`, copy the
+`token`, click **Authorize** and paste it, then try `POST /api/invoices`. Running the script
+again reuses the data and the running API.
 
 To look at the raw rows, copy the `psql:` line the script prints, paste it in PowerShell,
 then type `\dt` and `select * from "Invoices";`.
@@ -86,18 +87,23 @@ dotnet run --project src/Stockbook.Api --no-launch-profile --urls http://localho
 npx create-next-app@latest web --ts --tailwind --app
 ```
 
-## DEV-ONLY tenant header
+## Authentication
 
-Until auth exists, requests identify the business with an `X-Business-Id: <guid>` header
-(`HeaderTenantProvider`). Week 1 task: replace it with JWT claims. Do not deploy to a
-customer before that is done.
-
-`BusinessId` is a real foreign key, so the header must name a business that exists. In
-Development the API seeds one on startup:
+Every endpoint except `/health` and `/api/auth/login` requires a JWT. In Development the
+API seeds a login and its business on startup:
 
 ```
-X-Business-Id: 00000000-0000-0000-0000-000000000001   # "Dev Distributor"
+POST /api/auth/login
+{ "email": "owner@dev.local", "password": "Dev-Password-123!" }
 ```
+
+Copy `token` from the response, click **Authorize** in Swagger and paste it (Swagger adds
+the word `Bearer`). The token carries `businessId`, so the business now comes from the
+signed token and a client cannot pick a tenant with a header.
+
+In Development the signing key is random on every start, so tokens stop working when the
+API restarts. Outside Development, set `Jwt__Key` (32+ bytes) or the API refuses to start.
+The dev login is seeded only in Development.
 
 ## Rules for this repo
 

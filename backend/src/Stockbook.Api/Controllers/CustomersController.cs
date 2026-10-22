@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Stockbook.Domain.Entities;
@@ -7,6 +8,7 @@ namespace Stockbook.Api.Controllers;
 
 public record CreateCustomerRequest(string Name, string? Phone, decimal? CreditLimit);
 
+[Authorize]
 [ApiController]
 [Route("api/customers")]
 public class CustomersController : ControllerBase

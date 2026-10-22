@@ -23,6 +23,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\..\src\Stockbook.Api\Stockbook.Api.csproj" />
     <ProjectReference Include="..\..\src\Stockbook.Application\Stockbook.Application.csproj" />
     <ProjectReference Include="..\..\src\Stockbook.Domain\Stockbook.Domain.csproj" />
   </ItemGroup>

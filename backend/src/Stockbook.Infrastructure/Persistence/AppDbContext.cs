@@ -1,10 +1,12 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Stockbook.Application.Abstractions;
 using Stockbook.Domain.Entities;
 
 namespace Stockbook.Infrastructure.Persistence;
 
-public class AppDbContext : DbContext
+public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
 {
     private readonly ITenantProvider _tenant;
 
@@ -23,6 +25,17 @@ public class AppDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        base.OnModelCreating(b);   // Identity's own tables (users, roles, tokens)
+
+        // A user always belongs to one business, and a business with users cannot be deleted.
+        b.Entity<AppUser>(e =>
+        {
+            e.Property(x => x.DisplayName).HasMaxLength(100).IsRequired();
+            e.HasOne<Business>().WithMany()
+                .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.BusinessId);
+        });
+
         // Multi-tenancy: every query on these tables is automatically scoped to the current business.
         b.Entity<Item>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
         b.Entity<StockMovement>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);

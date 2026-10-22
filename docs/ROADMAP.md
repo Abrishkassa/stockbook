@@ -14,10 +14,11 @@ Realistic pace alongside a full-time job. Each phase ends with something you can
   sequential numbering that survives 8 simultaneous requests, rollback proven
 - Customers endpoint (enough for credit invoices)
 - One-command local run: `scripts/dev-up.ps1` with a password-less `.pgdata` cluster
+- JWT auth: login issues a token carrying `businessId`; the dev tenant header is gone
 
 ## Weeks 1-2: foundations
 - [x] First EF migration, run against Postgres
-- [ ] Auth: ASP.NET Core Identity + JWT, `BusinessId` claim, remove header tenant provider
+- [x] Auth: ASP.NET Core Identity + JWT, `BusinessId` claim, remove header tenant provider
 - [ ] Integration tests for Items/Stock endpoints (Testcontainers or a test database)
 - [ ] Input validation (FluentValidation)
 
