@@ -70,6 +70,13 @@ Until auth exists, requests identify the business with an `X-Business-Id: <guid>
 (`HeaderTenantProvider`). Week 1 task: replace it with JWT claims. Do not deploy to a
 customer before that is done.
 
+`BusinessId` is a real foreign key, so the header must name a business that exists. In
+Development the API seeds one on startup:
+
+```
+X-Business-Id: 00000000-0000-0000-0000-000000000001   # "Dev Distributor"
+```
+
 ## Rules for this repo
 
 - Money is `decimal`, in ETB. Never floating point.
