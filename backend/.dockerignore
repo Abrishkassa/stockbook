@@ -1,0 +1,21 @@
+# Build context is ./backend (see docker-compose.yml), so this file lives here.
+# Without it, `COPY src/ src/` and `COPY tests/ tests/` upload your local bin/obj
+# folders to the Docker daemon: slow builds, and stale Windows artifacts can be
+# picked up by the Linux publish step.
+
+**/bin/
+**/obj/
+**/TestResults/
+
+# Editor / tool state that has no business in an image
+**/.vs/
+**/.vscode/
+*.user
+*.suo
+
+# Never bake local secrets into the build context
+.env
+.env.*
+
+# Logs
+**/*.log
