@@ -38,6 +38,25 @@ public class ItemsController : ControllerBase
         return Ok(result);
     }
 
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
+    {
+        var item = await _db.Items.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id, ct);
+        if (item is null) return NotFound();
+
+        // (decimal?) keeps SUM() from failing on items with no movements yet; SQL returns NULL there.
+        var balance = await _db.StockMovements
+            .Where(m => m.ItemId == id)
+            .SumAsync(m => (decimal?)m.Quantity, ct) ?? 0;
+
+        return Ok(new
+        {
+            item.Id, item.Name, item.Sku, item.BaseUnit, item.ReorderLevel,
+            Balance = balance,
+            IsLow = IsLowStock(balance, item.ReorderLevel)
+        });
+    }
+
     [HttpPost]
     public async Task<IActionResult> Create(CreateItemRequest req, CancellationToken ct)
     {
@@ -56,7 +75,7 @@ public class ItemsController : ControllerBase
         };
         _db.Items.Add(item);
         await _db.SaveChangesAsync(ct);
-        return CreatedAtAction(nameof(List), new { id = item.Id }, new { item.Id });
+        return CreatedAtAction(nameof(GetById), new { id = item.Id }, new { item.Id });
     }
 
     /// <summary>
