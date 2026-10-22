@@ -1,0 +1,35 @@
+# Roadmap
+
+Realistic pace alongside a full-time job. Each phase ends with something you can show.
+
+## Done in this scaffold
+- Domain model: items with unit conversion, stock movements, customers, invoices, payments
+- Pure logic with tests: stock balance, bin card, credit aging (FIFO), daily summary
+- EF Core context with tenant isolation, Items and Stock endpoints, Telegram notifier
+- Docker Compose, CI
+
+## Weeks 1-2: foundations
+- [ ] First EF migration, run against Postgres
+- [ ] Auth: ASP.NET Core Identity + JWT, `BusinessId` claim, remove header tenant provider
+- [ ] Integration tests for Items/Stock endpoints (Testcontainers or a test database)
+- [ ] Input validation (FluentValidation)
+
+## Weeks 3-4: money
+- [ ] Customers CRUD
+- [ ] Invoices (cash/credit): creating an invoice also writes the stock movements, in one transaction
+- [ ] Payments and the customer credit ledger endpoint (uses `CreditAging`)
+
+## Week 5: the feature owners react to
+- [ ] Daily summary job (hosted service) sending `DailySummaryBuilder.ToMessage` by Telegram
+- [ ] Simple web dashboard: low stock, overdue credit
+
+## Week 6: pilot
+- [ ] Excel/CSV import for existing stock lists and customer balances
+- [ ] Deploy to a VPS with HTTPS, daily `pg_dump` backups copied off the server (and restore tested once)
+- [ ] Put it in front of one owner **on their own data**; ask for a paid pilot
+
+## Later, only if customers ask
+- Purchase requests/orders with approval
+- Tax-related invoice and report requirements (confirm with an accountant first)
+- SMS notifications (decide who pays per message)
+- More report types
