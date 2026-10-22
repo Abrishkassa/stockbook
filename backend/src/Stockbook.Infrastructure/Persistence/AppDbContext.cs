@@ -75,12 +75,28 @@ public class AppDbContext : DbContext
         });
     }
 
-    public override Task<int> SaveChangesAsync(CancellationToken ct = default)
+    // Every overload is overridden, so no save path can skip the tenant stamp.
+    public override int SaveChanges() => SaveChanges(acceptAllChangesOnSuccess: true);
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
-        // Stamp the tenant on every new row so application code can't forget it.
+        StampTenant();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken ct = default) =>
+        SaveChangesAsync(acceptAllChangesOnSuccess: true, ct);
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken ct = default)
+    {
+        StampTenant();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, ct);
+    }
+
+    /// <summary>Stamp the tenant on every new row so application code can't forget it.</summary>
+    private void StampTenant()
+    {
         foreach (var entry in ChangeTracker.Entries<TenantEntity>().Where(e => e.State == EntityState.Added))
             entry.Entity.BusinessId = _tenant.BusinessId;
-
-        return base.SaveChangesAsync(ct);
     }
 }
