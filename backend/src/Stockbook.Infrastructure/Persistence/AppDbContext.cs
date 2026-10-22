@@ -29,6 +29,30 @@ public class AppDbContext : DbContext
         b.Entity<Invoice>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
         b.Entity<Payment>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
 
+        // Referential integrity. Restrict means "refuse the delete" instead of cascading:
+        // losing stock history or money rows because someone deleted a customer would be
+        // unrecoverable. BusinessId is a real FK too, so rows cannot point at a tenant
+        // that does not exist.
+        b.Entity<Item>().HasOne<Business>().WithMany()
+            .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<StockMovement>().HasOne<Business>().WithMany()
+            .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<Customer>().HasOne<Business>().WithMany()
+            .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<Invoice>().HasOne<Business>().WithMany()
+            .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<Payment>().HasOne<Business>().WithMany()
+            .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Restrict);
+
+        b.Entity<StockMovement>().HasOne<Item>().WithMany()
+            .HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<StockMovement>().HasOne<Invoice>().WithMany()
+            .HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<Invoice>().HasOne<Customer>().WithMany()
+            .HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<Payment>().HasOne<Customer>().WithMany()
+            .HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+
         b.Entity<Item>(e =>
         {
             e.Property(x => x.Name).HasMaxLength(200).IsRequired();
@@ -64,6 +88,9 @@ public class AppDbContext : DbContext
                 l.Property(x => x.Quantity).HasPrecision(18, 3);
                 l.Property(x => x.UnitPrice).HasPrecision(18, 2);
                 l.Ignore(x => x.Total);
+                // Without this, an invoice line could reference an item id that never existed.
+                l.HasOne<Item>().WithMany()
+                    .HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
             });
             e.HasIndex(x => new { x.BusinessId, x.Number }).IsUnique();
         });

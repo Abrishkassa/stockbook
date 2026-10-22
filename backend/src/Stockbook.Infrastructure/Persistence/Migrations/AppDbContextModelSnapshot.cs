@@ -63,6 +63,8 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BusinessId");
+
                     b.ToTable("Customers");
                 });
 
@@ -93,6 +95,8 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
 
                     b.HasIndex("BusinessId", "Number")
                         .IsUnique();
@@ -161,6 +165,10 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BusinessId");
+
+                    b.HasIndex("CustomerId");
+
                     b.ToTable("Payments");
                 });
 
@@ -198,13 +206,37 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("InvoiceId");
+
+                    b.HasIndex("ItemId");
+
                     b.HasIndex("BusinessId", "ItemId", "OccurredAt");
 
                     b.ToTable("StockMovements");
                 });
 
+            modelBuilder.Entity("Stockbook.Domain.Entities.Customer", b =>
+                {
+                    b.HasOne("Stockbook.Domain.Entities.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Stockbook.Domain.Entities.Invoice", b =>
                 {
+                    b.HasOne("Stockbook.Domain.Entities.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Stockbook.Domain.Entities.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.OwnsMany("Stockbook.Domain.Entities.InvoiceLine", "Lines", b1 =>
                         {
                             b1.Property<Guid>("InvoiceId")
@@ -229,10 +261,18 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
 
                             b1.HasKey("InvoiceId", "Id");
 
+                            b1.HasIndex("ItemId");
+
                             b1.ToTable("InvoiceLine");
 
                             b1.WithOwner()
                                 .HasForeignKey("InvoiceId");
+
+                            b1.HasOne("Stockbook.Domain.Entities.Item", null)
+                                .WithMany()
+                                .HasForeignKey("ItemId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired();
                         });
 
                     b.Navigation("Lines");
@@ -240,6 +280,12 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Stockbook.Domain.Entities.Item", b =>
                 {
+                    b.HasOne("Stockbook.Domain.Entities.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.OwnsMany("Stockbook.Domain.Entities.UnitConversion", "Conversions", b1 =>
                         {
                             b1.Property<Guid>("ItemId")
@@ -269,6 +315,41 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Conversions");
+                });
+
+            modelBuilder.Entity("Stockbook.Domain.Entities.Payment", b =>
+                {
+                    b.HasOne("Stockbook.Domain.Entities.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Stockbook.Domain.Entities.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Stockbook.Domain.Entities.StockMovement", b =>
+                {
+                    b.HasOne("Stockbook.Domain.Entities.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Stockbook.Domain.Entities.Invoice", null)
+                        .WithMany()
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Stockbook.Domain.Entities.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }
