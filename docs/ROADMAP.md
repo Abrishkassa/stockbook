@@ -8,15 +8,22 @@ Realistic pace alongside a full-time job. Each phase ends with something you can
 - EF Core context with tenant isolation, Items and Stock endpoints, Telegram notifier
 - Docker Compose, CI
 
+## Done since the scaffold
+- Three migrations applied to a real PostgreSQL 18 (initial, foreign keys, invoice pricing)
+- Invoices: selling unit + snapshotted conversion, stored line totals, atomic movements,
+  sequential numbering that survives 8 simultaneous requests, rollback proven
+- Customers endpoint (enough for credit invoices)
+- One-command local run: `scripts/dev-up.ps1` with a password-less `.pgdata` cluster
+
 ## Weeks 1-2: foundations
-- [ ] First EF migration, run against Postgres
+- [x] First EF migration, run against Postgres
 - [ ] Auth: ASP.NET Core Identity + JWT, `BusinessId` claim, remove header tenant provider
 - [ ] Integration tests for Items/Stock endpoints (Testcontainers or a test database)
 - [ ] Input validation (FluentValidation)
 
 ## Weeks 3-4: money
-- [ ] Customers CRUD
-- [ ] Invoices (cash/credit): creating an invoice also writes the stock movements, in one transaction
+- [x] Customers CRUD
+- [x] Invoices (cash/credit): creating an invoice also writes the stock movements, in one transaction
 - [ ] Payments and the customer credit ledger endpoint (uses `CreditAging`)
 
 ## Week 5: the feature owners react to
