@@ -42,9 +42,10 @@ docs/                            roadmap, owner-interview notes
 .\scripts\dev-up.ps1
 ```
 
-It asks for your PostgreSQL password (used only in memory, never written to disk), then:
+It creates a local PostgreSQL cluster in `.pgdata/` (gitignored, 127.0.0.1:5435, trust auth
+so there is no password), then:
 
-1. creates the `stockbook` database if it does not exist,
+1. starts it if it is not running,
 2. applies the EF migrations,
 3. starts the API on http://localhost:5199 in its own window,
 4. seeds demo data: 3 items, opening stock, a customer, one cash and one credit invoice,
@@ -53,7 +54,10 @@ It asks for your PostgreSQL password (used only in memory, never written to disk
 In Swagger click **Authorize** and paste `00000000-0000-0000-0000-000000000001`, then try
 `POST /api/invoices`. Running the script again reuses the data and the running API.
 
-Requirements: .NET 8 SDK, PostgreSQL with `psql` on PATH, and
+To look at the raw rows, copy the `psql:` line the script prints, paste it in PowerShell,
+then type `\dt` and `select * from "Invoices";`.
+
+Requirements: .NET 8 SDK, PostgreSQL installed (the script finds it automatically), and
 
 ```bash
 dotnet tool install --global dotnet-ef --version 8.0.11

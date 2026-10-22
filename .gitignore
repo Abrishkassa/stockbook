@@ -487,3 +487,6 @@ $RECYCLE.BIN/
 .env
 node_modules/
 .next/
+
+# Local password-less PostgreSQL cluster used by scripts/dev-up.ps1
+.pgdata/
