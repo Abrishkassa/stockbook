@@ -17,6 +17,95 @@ public class ItemTests
     [Fact] public void Converts_tons_to_base_unit() => Assert.Equal(2000, Cement().ToBase(2, "ton"));
     [Fact] public void Base_unit_is_case_insensitive() => Assert.Equal(7, Cement().ToBase(7, "KG"));
     [Fact] public void Unknown_unit_throws() => Assert.Throws<InvalidOperationException>(() => Cement().ToBase(1, "box"));
+    [Fact] public void Factor_for_base_unit_is_one() => Assert.Equal(1, Cement().FactorFor("KG"));
+    [Fact] public void Factor_for_a_conversion_is_returned() => Assert.Equal(50, Cement().FactorFor("bag"));
+}
+
+public class InvoiceLineTests
+{
+    private static Item Cement() => new()
+    {
+        Name = "Cement", BaseUnit = "kg",
+        Conversions = { new UnitConversion { UnitName = "bag", FactorToBase = 50 } }
+    };
+
+    [Fact]
+    public void Selling_by_the_bag_keeps_the_price_exact_and_snapshots_the_factor()
+    {
+        var line = InvoiceLine.Create(Cement(), "bag", 2, 700);
+
+        Assert.Equal(1400, line.LineTotal);
+        Assert.Equal(100, line.BaseQuantity);
+        Assert.Equal(50, line.FactorToBase);
+        Assert.Equal("bag", line.UnitName);
+    }
+
+    [Fact]
+    public void A_third_of_a_birr_per_unit_still_totals_exactly_1000()
+    {
+        // The old model stored 333.33 per base unit: 3 x 333.33 = 999.99, one cent lost.
+        // Storing 4 decimals and rounding the line total once gives exactly 1000.00.
+        var line = InvoiceLine.Create(Cement(), "kg", 3, 333.3333m);
+
+        Assert.Equal(1000.00m, line.LineTotal);
+        Assert.Equal(333.3333m, line.UnitPrice);
+    }
+
+    [Fact]
+    public void Rounding_is_half_away_from_zero()
+    {
+        Assert.Equal(2.35m, InvoiceLine.Create(Cement(), "kg", 1, 2.345m).LineTotal);
+        Assert.Equal(0.13m, InvoiceLine.Create(Cement(), "kg", 1, 0.125m).LineTotal);
+    }
+
+    [Fact]
+    public void Invoice_total_is_the_sum_of_stored_line_totals()
+    {
+        var invoice = new Invoice
+        {
+            Lines =
+            {
+                InvoiceLine.Create(Cement(), "bag", 1, 700.00m),
+                InvoiceLine.Create(Cement(), "kg", 3, 14.10m)
+            }
+        };
+
+        Assert.Equal(742.30m, invoice.Total);
+    }
+
+    [Fact]
+    public void Base_quantity_is_rounded_to_the_stored_scale()
+    {
+        var item = new Item
+        {
+            Name = "Tiles", BaseUnit = "m2",
+            Conversions = { new UnitConversion { UnitName = "box", FactorToBase = 1.234567m } }
+        };
+
+        var line = InvoiceLine.Create(item, "box", 3, 100);
+
+        Assert.Equal(3.704m, line.BaseQuantity);
+        Assert.Equal(1.234567m, line.FactorToBase);
+    }
+
+    [Fact]
+    public void Zero_quantity_is_rejected() =>
+        Assert.Throws<ArgumentException>(() => InvoiceLine.Create(Cement(), "bag", 0, 700));
+
+    [Fact]
+    public void Negative_price_is_rejected() =>
+        Assert.Throws<ArgumentException>(() => InvoiceLine.Create(Cement(), "bag", 1, -1));
+
+    [Fact]
+    public void Unknown_selling_unit_is_rejected() =>
+        Assert.Throws<InvalidOperationException>(() => InvoiceLine.Create(Cement(), "box", 1, 700));
+}
+
+public class InvoiceNumberingTests
+{
+    [Fact]
+    public void Number_has_year_and_padded_sequence() =>
+        Assert.Equal("INV-2026-00042", InvoiceNumbering.Format(42, new DateTime(2026, 10, 22)));
 }
 
 public class StockLedgerTests
@@ -57,7 +146,7 @@ public class CreditAgingTests
     private static Invoice Inv(int daysAgo, decimal total, InvoiceType type = InvoiceType.Credit) => new()
     {
         IssuedAt = AsOf.AddDays(-daysAgo), Type = type,
-        Lines = { new InvoiceLine { ItemId = Guid.NewGuid(), Quantity = 1, UnitPrice = total } }
+        Lines = { new InvoiceLine { ItemId = Guid.NewGuid(), UnitName = "pcs", Quantity = 1, UnitPrice = total, LineTotal = total } }
     };
 
     [Fact]
@@ -84,8 +173,8 @@ public class DailySummaryTests
     [Fact]
     public void Summarises_sales_collections_and_adjustments()
     {
-        var cash = new Invoice { Type = InvoiceType.Cash, Lines = { new InvoiceLine { Quantity = 1, UnitPrice = 999 } } };
-        var credit = new Invoice { Type = InvoiceType.Credit, Lines = { new InvoiceLine { Quantity = 2, UnitPrice = 900 } } };
+        var cash = new Invoice { Type = InvoiceType.Cash, Lines = { new InvoiceLine { UnitName = "pcs", Quantity = 1, UnitPrice = 999, LineTotal = 999 } } };
+        var credit = new Invoice { Type = InvoiceType.Credit, Lines = { new InvoiceLine { UnitName = "pcs", Quantity = 2, UnitPrice = 900, LineTotal = 1800 } } };
         var movements = new[] { StockMovement.Adjust(Guid.NewGuid(), -5, "damaged", null) };
 
         var s = DailySummaryBuilder.Build(new DateOnly(2026, 10, 22), new[] { cash, credit },

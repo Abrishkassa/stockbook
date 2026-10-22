@@ -14,17 +14,20 @@ public class Item : TenantEntity
     public List<UnitConversion> Conversions { get; set; } = new();
 
     /// <summary>Convert a quantity entered in <paramref name="unitName"/> to the base unit.</summary>
-    public decimal ToBase(decimal quantity, string unitName)
+    public decimal ToBase(decimal quantity, string unitName) => quantity * FactorFor(unitName);
+
+    /// <summary>How many base units one <paramref name="unitName"/> is worth.</summary>
+    public decimal FactorFor(string unitName)
     {
         if (string.Equals(unitName, BaseUnit, StringComparison.OrdinalIgnoreCase))
-            return quantity;
+            return 1m;
 
         var conv = Conversions.FirstOrDefault(c =>
             string.Equals(c.UnitName, unitName, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException(
                 $"Item '{Name}' has no conversion for unit '{unitName}'.");
 
-        return quantity * conv.FactorToBase;
+        return conv.FactorToBase;
     }
 }
 

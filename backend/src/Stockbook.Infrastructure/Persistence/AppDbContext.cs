@@ -19,6 +19,7 @@ public class AppDbContext : DbContext
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<InvoiceSequence> InvoiceSequences => Set<InvoiceSequence>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -28,6 +29,7 @@ public class AppDbContext : DbContext
         b.Entity<Customer>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
         b.Entity<Invoice>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
         b.Entity<Payment>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
+        b.Entity<InvoiceSequence>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
 
         // Referential integrity. Restrict means "refuse the delete" instead of cascading:
         // losing stock history or money rows because someone deleted a customer would be
@@ -85,9 +87,12 @@ public class AppDbContext : DbContext
             e.Ignore(x => x.Total);
             e.OwnsMany(x => x.Lines, l =>
             {
+                l.Property(x => x.UnitName).HasMaxLength(20).IsRequired();
                 l.Property(x => x.Quantity).HasPrecision(18, 3);
-                l.Property(x => x.UnitPrice).HasPrecision(18, 2);
-                l.Ignore(x => x.Total);
+                l.Property(x => x.UnitPrice).HasPrecision(18, 4);
+                l.Property(x => x.FactorToBase).HasPrecision(18, 6);
+                l.Property(x => x.BaseQuantity).HasPrecision(18, 3);
+                l.Property(x => x.LineTotal).HasPrecision(18, 2);
                 // Without this, an invoice line could reference an item id that never existed.
                 l.HasOne<Item>().WithMany()
                     .HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
@@ -99,6 +104,14 @@ public class AppDbContext : DbContext
         {
             e.Property(x => x.Amount).HasPrecision(18, 2);
             e.Property(x => x.Reference).HasMaxLength(100);
+        });
+
+        b.Entity<InvoiceSequence>(e =>
+        {
+            // BusinessId is the key: exactly one counter row per business.
+            e.HasKey(x => x.BusinessId);
+            e.HasOne<Business>().WithMany()
+                .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 

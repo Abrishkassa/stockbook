@@ -104,6 +104,19 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
                     b.ToTable("Invoices");
                 });
 
+            modelBuilder.Entity("Stockbook.Domain.Entities.InvoiceSequence", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("LastNumber")
+                        .HasColumnType("integer");
+
+                    b.HasKey("BusinessId");
+
+                    b.ToTable("InvoiceSequences");
+                });
+
             modelBuilder.Entity("Stockbook.Domain.Entities.Item", b =>
                 {
                     b.Property<Guid>("Id")
@@ -248,16 +261,33 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
 
                             NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b1.Property<int>("Id"));
 
+                            b1.Property<decimal>("BaseQuantity")
+                                .HasPrecision(18, 3)
+                                .HasColumnType("numeric(18,3)");
+
+                            b1.Property<decimal>("FactorToBase")
+                                .HasPrecision(18, 6)
+                                .HasColumnType("numeric(18,6)");
+
                             b1.Property<Guid>("ItemId")
                                 .HasColumnType("uuid");
+
+                            b1.Property<decimal>("LineTotal")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("numeric(18,2)");
 
                             b1.Property<decimal>("Quantity")
                                 .HasPrecision(18, 3)
                                 .HasColumnType("numeric(18,3)");
 
+                            b1.Property<string>("UnitName")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
+
                             b1.Property<decimal>("UnitPrice")
-                                .HasPrecision(18, 2)
-                                .HasColumnType("numeric(18,2)");
+                                .HasPrecision(18, 4)
+                                .HasColumnType("numeric(18,4)");
 
                             b1.HasKey("InvoiceId", "Id");
 
@@ -276,6 +306,15 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Stockbook.Domain.Entities.InvoiceSequence", b =>
+                {
+                    b.HasOne("Stockbook.Domain.Entities.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Stockbook.Domain.Entities.Item", b =>
