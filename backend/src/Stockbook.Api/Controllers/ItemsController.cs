@@ -32,7 +32,7 @@ public class ItemsController : ControllerBase
             {
                 i.Id, i.Name, i.Sku, i.BaseUnit, i.ReorderLevel,
                 Balance = balance,
-                IsLow = balance <= i.ReorderLevel
+                IsLow = IsLowStock(balance, i.ReorderLevel)
             };
         });
         return Ok(result);
@@ -58,4 +58,11 @@ public class ItemsController : ControllerBase
         await _db.SaveChangesAsync(ct);
         return CreatedAtAction(nameof(List), new { id = item.Id }, new { item.Id });
     }
+
+    /// <summary>
+    /// A reorder level of 0 means "no warning configured". Without the first check, every item
+    /// with no movements would have balance 0 and be reported as low stock.
+    /// </summary>
+    private static bool IsLowStock(decimal balance, decimal reorderLevel) =>
+        reorderLevel > 0 && balance <= reorderLevel;
 }
