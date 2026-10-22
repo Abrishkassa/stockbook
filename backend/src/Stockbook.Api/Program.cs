@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi.Models;
 using Stockbook.Api.Services;
 using Stockbook.Application.Abstractions;
 using Stockbook.Infrastructure;
@@ -8,7 +9,28 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(c =>
+{
+    // Swagger has no other way to send a custom header, so define the dev tenant header
+    // as an API key: the Authorize button then applies it to every "Try it out" call.
+    c.AddSecurityDefinition("BusinessId", new OpenApiSecurityScheme
+    {
+        Name = "X-Business-Id",
+        Type = SecuritySchemeType.ApiKey,
+        In = ParameterLocation.Header,
+        Description = "Dev tenant id. In Development use 00000000-0000-0000-0000-000000000001 (Dev Distributor)."
+    });
+    c.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "BusinessId" }
+            },
+            Array.Empty<string>()
+        }
+    });
+});
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITenantProvider, HeaderTenantProvider>();
 builder.Services.AddInfrastructure(builder.Configuration);

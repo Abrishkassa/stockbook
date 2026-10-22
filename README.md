@@ -36,26 +36,44 @@ docs/                            roadmap, owner-interview notes
 
 ## Run it
 
+### Windows: quickest way to see it working (no Docker)
+
+```powershell
+.\scripts\dev-up.ps1
+```
+
+It asks for your PostgreSQL password (used only in memory, never written to disk), then:
+
+1. creates the `stockbook` database if it does not exist,
+2. applies the EF migrations,
+3. starts the API on http://localhost:5199 in its own window,
+4. seeds demo data: 3 items, opening stock, a customer, one cash and one credit invoice,
+5. prints stock on hand and the invoices, then opens Swagger.
+
+In Swagger click **Authorize** and paste `00000000-0000-0000-0000-000000000001`, then try
+`POST /api/invoices`. Running the script again reuses the data and the running API.
+
+Requirements: .NET 8 SDK, PostgreSQL with `psql` on PATH, and
+
+```bash
+dotnet tool install --global dotnet-ef --version 8.0.11
+```
+
+### Docker
+
 ```bash
 cp .env.example .env            # set POSTGRES_PASSWORD
-docker compose up --build       # API on http://localhost:8080 (Swagger at /swagger in Development)
+docker compose up --build       # API on http://localhost:8080
 ```
 
-Without Docker: start Postgres, then
+On Windows, Docker Desktop needs WSL2 first: run `wsl --install` as administrator, then reboot.
+
+### Manual
 
 ```bash
 cd backend
-dotnet test
-dotnet run --project src/Stockbook.Api
-```
-
-Create the first migration (once, on your machine):
-
-```bash
-dotnet tool install --global dotnet-ef
-cd backend
-dotnet ef migrations add Initial -p src/Stockbook.Infrastructure -s src/Stockbook.Api -o Persistence/Migrations
 dotnet ef database update -p src/Stockbook.Infrastructure -s src/Stockbook.Api
+dotnet run --project src/Stockbook.Api --no-launch-profile --urls http://localhost:5199
 ```
 
 ## Web app
