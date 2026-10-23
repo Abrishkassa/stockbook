@@ -15,6 +15,8 @@ Realistic pace alongside a full-time job. Each phase ends with something you can
 - Customers endpoint (enough for credit invoices)
 - One-command local run: `scripts/dev-up.ps1` with a password-less `.pgdata` cluster
 - JWT auth: login issues a token carrying `businessId`; the dev tenant header is gone
+- Payments and the customer ledger: `POST /api/payments`, `GET /api/customers/{id}/ledger`
+  with a running balance, aging buckets, and overpayments shown as customer credit
 
 ## Weeks 1-2: foundations
 - [x] First EF migration, run against Postgres
@@ -25,7 +27,7 @@ Realistic pace alongside a full-time job. Each phase ends with something you can
 ## Weeks 3-4: money
 - [x] Customers CRUD
 - [x] Invoices (cash/credit): creating an invoice also writes the stock movements, in one transaction
-- [ ] Payments and the customer credit ledger endpoint (uses `CreditAging`)
+- [x] Payments and the customer credit ledger endpoint (uses `CreditAging`)
 
 ## Week 5: the feature owners react to
 - [ ] Daily summary job (hosted service) sending `DailySummaryBuilder.ToMessage` by Telegram
