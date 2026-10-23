@@ -4,6 +4,13 @@ namespace Stockbook.Domain.Services;
 
 public record AgingReport(decimal Days0To30, decimal Days31To60, decimal Days61To90, decimal Over90)
 {
+    /// <summary>
+    /// Money the customer has paid beyond every credit invoice. It is not a receivable,
+    /// so it is kept out of the buckets and of <see cref="Total"/>; the customer ledger
+    /// shows it as a negative balance instead of silently rounding it to zero.
+    /// </summary>
+    public decimal CustomerCredit { get; init; }
+
     public decimal Total => Days0To30 + Days31To60 + Days61To90 + Over90;
     public decimal Overdue => Days31To60 + Days61To90 + Over90;
 }
@@ -33,6 +40,6 @@ public static class CreditAging
             else if (days <= 90) b2 += outstanding;
             else b3 += outstanding;
         }
-        return new AgingReport(b0, b1, b2, b3);
+        return new AgingReport(b0, b1, b2, b3) { CustomerCredit = remainingPayment };
     }
 }

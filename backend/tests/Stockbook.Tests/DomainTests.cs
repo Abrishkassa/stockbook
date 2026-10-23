@@ -166,6 +166,17 @@ public class CreditAgingTests
             new[] { new Payment { Amount = 1200 } }, AsOf);
         Assert.Equal(new AgingReport(300, 300, 0, 0), r);
     }
+
+    [Fact]
+    public void Payments_beyond_every_invoice_are_reported_as_customer_credit()
+    {
+        var r = CreditAging.Calculate(new[] { Inv(10, 400) },
+            new[] { new Payment { Amount = 550 } }, AsOf);
+
+        Assert.Equal(0, r.Total);
+        Assert.Equal(0, r.Overdue);
+        Assert.Equal(150, r.CustomerCredit);
+    }
 }
 
 public class DailySummaryTests
