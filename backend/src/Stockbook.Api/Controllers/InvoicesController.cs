@@ -124,7 +124,7 @@ public class InvoicesController : ControllerBase
             .Select(x => x.LastNumber)
             .SingleAsync(ct);
 
-        var issuedAt = AsUtc(req.IssuedAt ?? DateTime.UtcNow);
+        var issuedAt = Dates.AsUtc(req.IssuedAt ?? DateTime.UtcNow);
 
         var invoice = new Invoice
         {
@@ -132,7 +132,7 @@ public class InvoicesController : ControllerBase
             Type = type,
             CustomerId = req.CustomerId,
             IssuedAt = issuedAt,
-            DueDate = req.DueDate is null ? null : AsUtc(req.DueDate.Value),
+            DueDate = req.DueDate is null ? null : Dates.AsUtc(req.DueDate.Value),
             Lines = lines
         };
 
@@ -184,15 +184,4 @@ public class InvoicesController : ControllerBase
             })
         });
     }
-
-    /// <summary>
-    /// JSON dates without an offset are treated as UTC. Without this, a client in Hawassa
-    /// (UTC+3) sending "2026-10-22T10:00:00" would silently shift the invoice by 3 hours.
-    /// </summary>
-    private static DateTime AsUtc(DateTime value) => value.Kind switch
-    {
-        DateTimeKind.Utc => value,
-        DateTimeKind.Local => value.ToUniversalTime(),
-        _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
-    };
 }
