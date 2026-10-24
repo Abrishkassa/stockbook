@@ -137,6 +137,33 @@ public class StockLedgerTests
 
     [Fact] public void Sale_is_negative_in_the_ledger() =>
         Assert.Equal(-10, StockMovement.Sell(ItemId, 10, null).Quantity);
+
+    [Fact] public void At_or_below_the_reorder_level_is_low_stock()
+    {
+        Assert.True(StockCalculator.IsLowStock(10, 10));
+        Assert.True(StockCalculator.IsLowStock(9.999m, 10));
+    }
+
+    [Fact] public void Above_the_reorder_level_is_not_low_stock() =>
+        Assert.False(StockCalculator.IsLowStock(10.001m, 10));
+
+    [Fact] public void A_zero_reorder_level_means_no_warning_configured() =>
+        Assert.False(StockCalculator.IsLowStock(0, 0));
+
+    [Fact]
+    public void Void_reversal_restores_stock_and_is_not_an_adjustment()
+    {
+        var itemId = Guid.NewGuid();
+        var invoiceId = Guid.NewGuid();
+        var sale = StockMovement.Sell(itemId, 10, null, invoiceId);
+        var reversal = StockMovement.VoidReversal(
+            itemId, 10, invoiceId, "Voided invoice INV-001", null);
+
+        Assert.Equal(MovementType.VoidReversal, reversal.Type);
+        Assert.Equal(4, (int)MovementType.VoidReversal);
+        Assert.Equal(invoiceId, reversal.InvoiceId);
+        Assert.Equal(0, StockCalculator.Balances(new[] { sale, reversal })[itemId]);
+    }
 }
 
 public class CreditAgingTests
@@ -166,6 +193,59 @@ public class CreditAgingTests
             new[] { new Payment { Amount = 1200 } }, AsOf);
         Assert.Equal(new AgingReport(300, 300, 0, 0), r);
     }
+
+    [Fact]
+    public void Payments_beyond_every_invoice_are_reported_as_customer_credit()
+    {
+        var r = CreditAging.Calculate(new[] { Inv(10, 400) },
+            new[] { new Payment { Amount = 550 } }, AsOf);
+
+        Assert.Equal(0, r.Total);
+        Assert.Equal(0, r.Overdue);
+        Assert.Equal(150, r.CustomerCredit);
+    }
+
+    [Fact]
+    public void Across_customers_a_prepayment_does_not_hide_another_customers_debt()
+    {
+        var alice = Guid.NewGuid();
+        var bob = Guid.NewGuid();
+
+        var aliceInvoice = Inv(10, 1000);
+        aliceInvoice.CustomerId = alice;
+        var bobInvoice = Inv(40, 500);
+        bobInvoice.CustomerId = bob;
+
+        var r = CreditAging.CalculateAcrossCustomers(
+            new[] { aliceInvoice, bobInvoice },
+            new[] { new Payment { CustomerId = alice, Amount = 1500 } },
+            AsOf);
+
+        // Alice overpaid by 500, but Bob still owes his overdue 500.
+        Assert.Equal(0, r.Days0To30);
+        Assert.Equal(500, r.Days31To60);
+        Assert.Equal(500, r.Total);
+        Assert.Equal(500, r.CustomerCredit);
+    }
+
+    [Fact]
+    public void Aging_buckets_count_local_calendar_days()
+    {
+        // 2026-09-21 22:00 UTC is 2026-09-22 01:00 in Addis. As of 2026-10-22 the
+        // invoice is 30 local days old (0-30) but 31 UTC days old (31-60).
+        var invoice = Inv(0, 1000);
+        invoice.IssuedAt = new DateTime(2026, 9, 21, 22, 0, 0, DateTimeKind.Utc);
+
+        var local = CreditAging.Calculate(new[] { invoice }, Array.Empty<Payment>(), AsOf,
+            utc => utc.AddHours(3));
+        var utc = CreditAging.Calculate(new[] { invoice }, Array.Empty<Payment>(), AsOf);
+
+        Assert.Equal(1000, local.Days0To30);
+        Assert.Equal(0, local.Days31To60);
+
+        Assert.Equal(0, utc.Days0To30);
+        Assert.Equal(1000, utc.Days31To60);
+    }
 }
 
 public class DailySummaryTests
@@ -185,5 +265,36 @@ public class DailySummaryTests
         Assert.Equal(1200, s.Collections);
         Assert.Equal(1, s.AdjustmentCount);
         Assert.Contains("daily summary 2026-10-22", DailySummaryBuilder.ToMessage(s, "Demo"));
+    }
+
+    [Fact]
+    public void Voids_are_separate_from_sales_and_collections_and_are_netted_out()
+    {
+        var sale = new Invoice
+        {
+            Type = InvoiceType.Cash,
+            Lines = { new InvoiceLine { UnitName = "pcs", Quantity = 1, UnitPrice = 100, LineTotal = 100 } }
+        };
+        var adjustment = StockMovement.Adjust(Guid.NewGuid(), -1, "damage", null);
+        var reversal = StockMovement.VoidReversal(
+            Guid.NewGuid(), 1, Guid.NewGuid(), "Voided invoice", null);
+
+        var s = DailySummaryBuilder.Build(
+            new DateOnly(2026, 10, 22),
+            new[] { sale },
+            new[] { new Payment { Amount = 80 } },
+            new[] { adjustment, reversal },
+            lowStockCount: 0,
+            new AgingReport(0, 0, 0, 0),
+            invoiceVoids: 40,
+            paymentVoids: 25);
+
+        Assert.Equal(100, s.TotalSales);
+        Assert.Equal(40, s.Voids);
+        Assert.Equal(60, s.NetSales);
+        Assert.Equal(80, s.Collections);
+        Assert.Equal(25, s.PaymentVoids);
+        Assert.Equal(55, s.NetCollections);
+        Assert.Equal(1, s.AdjustmentCount);
     }
 }

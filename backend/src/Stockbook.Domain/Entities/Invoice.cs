@@ -11,6 +11,16 @@ public class Invoice : TenantEntity
     public DateTime? DueDate { get; set; }
     public List<InvoiceLine> Lines { get; set; } = new();
 
+    /// <summary>Who created the invoice. No FK: users are never hard-deleted.</summary>
+    public Guid? CreatedByUserId { get; set; }
+
+    /// <summary>Set only by the void endpoint. Voided invoices are never edited or deleted.</summary>
+    public DateTime? VoidedAt { get; set; }
+    public string? VoidReason { get; set; }
+    public Guid? VoidedByUserId { get; set; }
+
+    public bool IsVoided => VoidedAt is not null;
+
     /// <summary>Sum of the stored line totals. Never re-derived from base-unit prices.</summary>
     public decimal Total => Lines.Sum(l => l.LineTotal);
 }
@@ -83,4 +93,14 @@ public class Payment : TenantEntity
     public PaymentMethod Method { get; set; }
     public DateTime ReceivedAt { get; set; } = DateTime.UtcNow;
     public string? Reference { get; set; }
+
+    /// <summary>Who recorded the payment. No FK: users are never hard-deleted.</summary>
+    public Guid? CreatedByUserId { get; set; }
+
+    /// <summary>A void keeps the row so the receipt day's report never changes retroactively.</summary>
+    public DateTime? VoidedAt { get; set; }
+    public string? VoidReason { get; set; }
+    public Guid? VoidedByUserId { get; set; }
+
+    public bool IsVoided => VoidedAt is not null;
 }

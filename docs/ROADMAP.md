@@ -15,17 +15,27 @@ Realistic pace alongside a full-time job. Each phase ends with something you can
 - Customers endpoint (enough for credit invoices)
 - One-command local run: `scripts/dev-up.ps1` with a password-less `.pgdata` cluster
 - JWT auth: login issues a token carrying `businessId`; the dev tenant header is gone
+- Payments and the customer ledger: `POST /api/payments`, `GET /api/customers/{id}/ledger`
+  with a running balance, aging buckets, and overpayments shown as customer credit
+- Daily summary report: `GET /api/reports/daily-summary` for an Ethiopian
+  (`Africa/Addis_Ababa`) business day, with cash/credit sales, collections, receivables,
+  low stock and stock adjustments with reasons
+- Frontend-ready backend: Owner/Sales/Warehouse/Accountant roles, Owner-only user
+  management, role/password changes that invalidate open tokens, production bootstrap,
+  item/customer/invoice list fields for the UI, idempotent invoice/payment creation,
+  reason-required voids that reverse stock and reopen FIFO balances without rewriting
+  past daily reports, one error shape, and real-PostgreSQL integration tests
 
 ## Weeks 1-2: foundations
 - [x] First EF migration, run against Postgres
 - [x] Auth: ASP.NET Core Identity + JWT, `BusinessId` claim, remove header tenant provider
-- [ ] Integration tests for Items/Stock endpoints (Testcontainers or a test database)
+- [x] Integration tests for Items/Stock endpoints (Testcontainers or a test database)
 - [ ] Input validation (FluentValidation)
 
 ## Weeks 3-4: money
 - [x] Customers CRUD
 - [x] Invoices (cash/credit): creating an invoice also writes the stock movements, in one transaction
-- [ ] Payments and the customer credit ledger endpoint (uses `CreditAging`)
+- [x] Payments and the customer credit ledger endpoint (uses `CreditAging`)
 
 ## Week 5: the feature owners react to
 - [ ] Daily summary job (hosted service) sending `DailySummaryBuilder.ToMessage` by Telegram

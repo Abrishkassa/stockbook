@@ -10,4 +10,10 @@ public class AppUser : IdentityUser<Guid>
 {
     public Guid BusinessId { get; set; }
     public string DisplayName { get; set; } = "";
+
+    /// <summary>
+    /// Deactivation is a soft stop: the row stays for audit/history, but login and every
+    /// existing token stop working because the security stamp changes too.
+    /// </summary>
+    public bool IsActive { get; set; } = true;
 }

@@ -1,0 +1,211 @@
+namespace Stockbook.IntegrationTests;
+
+public record ErrorResponse(string Code, string Message, string? Field = null);
+
+public record LoginResponse(
+    string Token,
+    DateTime ExpiresAt,
+    Guid BusinessId,
+    string Name,
+    string? Role);
+
+public record MeDto(
+    Guid Id,
+    string? Email,
+    string DisplayName,
+    Guid BusinessId,
+    string? Role,
+    bool IsActive);
+
+public record UserDto(
+    Guid Id,
+    string? Email,
+    string DisplayName,
+    string? Role,
+    bool IsActive);
+
+public record UnitDto(string UnitName, decimal FactorToBase);
+
+public record ItemDto(
+    Guid Id,
+    string Name,
+    string? Sku,
+    string BaseUnit,
+    decimal ReorderLevel,
+    decimal Balance,
+    bool IsLow,
+    List<UnitDto> SellingUnits);
+
+public record CustomerDto(
+    Guid Id,
+    string Name,
+    string? Phone,
+    decimal? CreditLimit,
+    decimal BalanceOwed,
+    decimal Overdue,
+    decimal CustomerCredit,
+    DateTime? LastPaymentAt);
+
+public record CustomerBasicDto(Guid Id, string Name, string? Phone, decimal? CreditLimit);
+
+public record InvoiceWarningDto(
+    string Code,
+    Guid ItemId,
+    string Name,
+    decimal Requested,
+    decimal Available,
+    decimal ResultingBalance);
+
+public record InvoiceCreateDto(
+    Guid Id,
+    string Number,
+    string Type,
+    decimal Total,
+    List<InvoiceWarningDto> Warnings,
+    Guid CreatedByUserId,
+    string? CreatedByName,
+    bool Voided);
+
+public record InvoiceListDto(
+    Guid Id,
+    string Number,
+    DateTime IssuedAt,
+    string Type,
+    Guid? CustomerId,
+    string? CustomerName,
+    DateTime? DueDate,
+    decimal Total,
+    bool Voided,
+    DateTime? VoidedAt,
+    string? VoidReason,
+    Guid? CreatedByUserId,
+    string? CreatedByName,
+    Guid? VoidedByUserId);
+
+public record InvoiceLineDto(
+    Guid ItemId,
+    string? ItemName,
+    string UnitName,
+    decimal Quantity,
+    decimal UnitPrice,
+    decimal FactorToBase,
+    decimal BaseQuantity,
+    decimal LineTotal);
+
+public record InvoiceDetailDto(
+    Guid Id,
+    string Number,
+    string Type,
+    Guid? CustomerId,
+    string? CustomerName,
+    DateTime IssuedAt,
+    DateTime? DueDate,
+    decimal Total,
+    bool Voided,
+    DateTime? VoidedAt,
+    string? VoidReason,
+    Guid? VoidedByUserId,
+    Guid? CreatedByUserId,
+    string? CreatedByName,
+    List<InvoiceLineDto> Lines);
+
+public record VoidedInvoiceDto(
+    Guid Id,
+    string Number,
+    string Type,
+    decimal Total,
+    bool Voided,
+    DateTime? VoidedAt,
+    string? VoidReason,
+    Guid? VoidedByUserId,
+    Guid? CreatedByUserId,
+    string? CreatedByName);
+
+public record PaymentDto(
+    Guid Id,
+    Guid CustomerId,
+    decimal Amount,
+    string Method,
+    DateTime ReceivedAt,
+    string? Reference,
+    bool Voided,
+    DateTime? VoidedAt,
+    string? VoidReason,
+    Guid? VoidedByUserId,
+    Guid? CreatedByUserId,
+    string? CreatedByName);
+
+public record LedgerCustomerDto(Guid Id, string Name, string? Phone, decimal? CreditLimit);
+
+public record LedgerAgingDto(
+    decimal Days0To30,
+    decimal Days31To60,
+    decimal Days61To90,
+    decimal Over90,
+    decimal Total,
+    decimal Overdue);
+
+public record LedgerEntryDto(
+    DateTime Date,
+    string Type,
+    string Reference,
+    decimal Amount,
+    decimal Balance,
+    bool AffectsBalance);
+
+public record LedgerDto(
+    LedgerCustomerDto Customer,
+    DateTime AsOf,
+    decimal Balance,
+    decimal CustomerCredit,
+    LedgerAgingDto Aging,
+    List<LedgerEntryDto> Entries);
+
+public record LowStockDto(
+    Guid ItemId,
+    string Name,
+    string BaseUnit,
+    decimal Balance,
+    decimal ReorderLevel);
+
+public record AdjustmentDto(
+    Guid Id,
+    Guid ItemId,
+    string? ItemName,
+    string? Unit,
+    decimal Quantity,
+    string? Reason,
+    DateTime OccurredAt);
+
+public record ReportAgingDto(
+    decimal Days0To30,
+    decimal Days31To60,
+    decimal Days61To90,
+    decimal Over90);
+
+public record ReportDto(
+    string Date,
+    string TimeZone,
+    DateTime DayStartUtc,
+    DateTime DayEndUtc,
+    decimal CashSales,
+    decimal CreditSales,
+    decimal TotalSales,
+    decimal Voids,
+    decimal NetSales,
+    decimal Collections,
+    decimal PaymentVoids,
+    decimal NetCollections,
+    decimal TotalOwed,
+    decimal Overdue,
+    decimal CustomerCredit,
+    ReportAgingDto Aging,
+    List<LowStockDto> LowStock,
+    List<AdjustmentDto> Adjustments);
+
+public record BinCardEntryDto(
+    DateTime Date,
+    int Type,
+    decimal Change,
+    decimal RunningBalance,
+    string? Reason);

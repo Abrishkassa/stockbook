@@ -10,6 +10,13 @@ public static class StockCalculator
     public static Dictionary<Guid, decimal> Balances(IEnumerable<StockMovement> movements) =>
         movements.GroupBy(m => m.ItemId).ToDictionary(g => g.Key, g => g.Sum(m => m.Quantity));
 
+    /// <summary>
+    /// A reorder level of 0 means "no warning configured". Without the first check, every item
+    /// with no movements would have balance 0 and be reported as low stock.
+    /// </summary>
+    public static bool IsLowStock(decimal balance, decimal reorderLevel) =>
+        reorderLevel > 0 && balance <= reorderLevel;
+
     /// <summary>The bin card for one item: every movement in time order with a running balance.</summary>
     public static List<BinCardEntry> BinCard(IEnumerable<StockMovement> movementsForItem)
     {

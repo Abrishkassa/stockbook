@@ -1,7 +1,11 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Stockbook.Api.Auth;
+using Stockbook.Api.Errors;
+using Stockbook.Api.Idempotency;
 using Stockbook.Application.Abstractions;
+using Stockbook.Application.Reports;
 using Stockbook.Domain.Entities;
 using Stockbook.Domain.Services;
 using Stockbook.Infrastructure.Persistence;
@@ -17,39 +21,72 @@ public record CreateInvoiceRequest(
     DateTime? DueDate,
     List<CreateInvoiceLineRequest>? Lines);
 
+public record VoidRequest(string Reason);
+
 public record InvoiceWarning(
     string Code, Guid ItemId, string Name, decimal Requested, decimal Available, decimal ResultingBalance);
 
-[Authorize]
+[Authorize(Roles = Roles.OwnerSalesAccountant)]
 [ApiController]
 [Route("api/invoices")]
 public class InvoicesController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly ITenantProvider _tenant;
+    private readonly IdempotencyService _idempotency;
 
-    public InvoicesController(AppDbContext db, ITenantProvider tenant)
+    public InvoicesController(
+        AppDbContext db, ITenantProvider tenant, IdempotencyService idempotency)
     {
         _db = db;
         _tenant = tenant;
+        _idempotency = idempotency;
     }
 
     /// <summary>
     /// Creates a cash or credit invoice and one stock movement per line, atomically.
     /// Insufficient stock does NOT block the sale; it comes back as a warning.
+    /// An Idempotency-Key header makes a retry return the original invoice instead of
+    /// creating a second one.
     /// </summary>
     [HttpPost]
+    [Authorize(Roles = Roles.OwnerSales)]
     public async Task<IActionResult> Create(CreateInvoiceRequest req, CancellationToken ct)
     {
+        if (!IdempotencyService.TryReadKey(Request, out var idempotencyKey, out var keyError))
+            return ApiErrorResults.BadRequest(
+                "validation_error", keyError!, IdempotencyService.HeaderName);
+
+        var requestHash = idempotencyKey is null ? null : IdempotencyService.HashRequest(req);
+        if (idempotencyKey is not null)
+        {
+            var existing = await _idempotency.FindAsync(
+                IdempotencyOperations.InvoiceCreate, idempotencyKey, ct);
+            if (existing is not null)
+            {
+                if (existing.RequestHash != requestHash)
+                    return IdempotencyKeyReused();
+                return Replay(existing);
+            }
+        }
+
         // ---- validation first: nothing has been written yet ----
         if (!Enum.TryParse<InvoiceType>(req.Type, ignoreCase: true, out var type))
-            return BadRequest($"Unknown invoice type '{req.Type}'. Use Cash or Credit.");
+            return ApiErrorResults.BadRequest(
+                "unknown_invoice_type",
+                $"Unknown invoice type '{req.Type}'. Use Cash or Credit.",
+                "type");
 
         if (req.Lines is null || req.Lines.Count == 0)
-            return BadRequest("An invoice needs at least one line.");
+            return ApiErrorResults.BadRequest(
+                "validation_error", "An invoice needs at least one line.", "lines");
+        if (req.Lines.Any(l => l is null))
+            return ApiErrorResults.BadRequest(
+                "validation_error", "Invoice lines cannot be null.", "lines");
 
         if (type == InvoiceType.Credit && req.CustomerId is null)
-            return BadRequest("A credit invoice needs a customerId.");
+            return ApiErrorResults.BadRequest(
+                "validation_error", "A credit invoice needs a customerId.", "customerId");
 
         // Every statement below runs inside this transaction. Anything that throws or
         // returns without CommitAsync leaves no invoice, no movements and no number use.
@@ -60,7 +97,10 @@ public class InvoicesController : ControllerBase
             // The query filter hides other tenants' customers, so a foreign id is "not found".
             var exists = await _db.Customers.AnyAsync(c => c.Id == req.CustomerId, ct);
             if (!exists)
-                return BadRequest($"Customer '{req.CustomerId}' was not found for this business.");
+                return ApiErrorResults.BadRequest(
+                    "customer_not_found",
+                    $"Customer '{req.CustomerId}' was not found for this business.",
+                    "customerId");
         }
 
         var itemIds = req.Lines.Select(l => l.ItemId).Distinct().ToList();
@@ -69,7 +109,10 @@ public class InvoicesController : ControllerBase
 
         var missing = itemIds.Where(id => !items.ContainsKey(id)).ToList();
         if (missing.Count > 0)
-            return BadRequest($"Unknown item(s) for this business: {string.Join(", ", missing)}.");
+            return ApiErrorResults.BadRequest(
+                "item_not_found",
+                $"Unknown item(s) for this business: {string.Join(", ", missing)}.",
+                "lines");
 
         List<InvoiceLine> lines;
         try
@@ -80,7 +123,7 @@ public class InvoicesController : ControllerBase
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
-            return BadRequest(ex.Message);
+            return ApiErrorResults.BadRequest("validation_error", ex.Message, "lines");
         }
 
         // ---- insufficient stock is a warning, not a blocker ----
@@ -124,7 +167,10 @@ public class InvoicesController : ControllerBase
             .Select(x => x.LastNumber)
             .SingleAsync(ct);
 
-        var issuedAt = AsUtc(req.IssuedAt ?? DateTime.UtcNow);
+        var issuedAt = Dates.AsUtc(req.IssuedAt ?? DateTime.UtcNow);
+        var currentUserId = User.GetUserId();
+        var createdByName = await UserDisplayNames.FindAsync(
+            _db, _tenant.BusinessId, currentUserId, ct);
 
         var invoice = new Invoice
         {
@@ -132,42 +178,174 @@ public class InvoicesController : ControllerBase
             Type = type,
             CustomerId = req.CustomerId,
             IssuedAt = issuedAt,
-            DueDate = req.DueDate is null ? null : AsUtc(req.DueDate.Value),
-            Lines = lines
+            DueDate = req.DueDate is null ? null : Dates.AsUtc(req.DueDate.Value),
+            Lines = lines,
+            CreatedByUserId = currentUserId
         };
 
         _db.Invoices.Add(invoice);
         foreach (var line in lines)
-            _db.StockMovements.Add(StockMovement.Sell(line.ItemId, line.BaseQuantity, userId: null, invoice.Id));
+        {
+            _db.StockMovements.Add(
+                StockMovement.Sell(line.ItemId, line.BaseQuantity, currentUserId, invoice.Id));
+        }
+
+        var response = new
+        {
+            invoice.Id,
+            invoice.Number,
+            type = invoice.Type.ToString(),
+            invoice.Total,
+            warnings,
+            createdByUserId = currentUserId,
+            createdByName,
+            voided = false
+        };
+
+        IdempotencyRecord? idempotencyRecord = null;
+        if (idempotencyKey is not null)
+        {
+            idempotencyRecord = _idempotency.Start(
+                IdempotencyOperations.InvoiceCreate, idempotencyKey, requestHash!, currentUserId);
+            _idempotency.Complete(idempotencyRecord, StatusCodes.Status201Created, response, invoice.Id);
+            _db.IdempotencyKeys.Add(idempotencyRecord);
+        }
 
         try
         {
             await _db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }
+        catch (DbUpdateException ex)
+            when (idempotencyKey is not null
+                  && DbErrors.IsUniqueViolation(ex, IdempotencyRecord.UniqueIndexName))
+        {
+            // Two concurrent requests used the same key. Postgres made the loser wait for
+            // the winner to commit, so the winner's response is now available to replay.
+            await tx.RollbackAsync(ct);
+            _db.ChangeTracker.Clear();
+
+            var winner = await _idempotency.FindAsync(
+                IdempotencyOperations.InvoiceCreate, idempotencyKey, ct);
+            if (winner is null)
+                return ApiErrorResults.Conflict(
+                    "idempotency_conflict",
+                    "This Idempotency-Key is already being processed. Please retry.");
+            if (winner.RequestHash != requestHash)
+                return IdempotencyKeyReused();
+            return Replay(winner);
+        }
         catch (DbUpdateException ex) when (DbErrors.IsUniqueViolation(ex))
         {
             // The number was taken by a manual insert. Fail loudly; the transaction rolls back.
-            return Conflict(
+            return ApiErrorResults.Conflict(
+                "invoice_number_conflict",
                 $"Invoice number '{invoice.Number}' already exists. Nothing was saved; please retry.");
         }
 
-        return CreatedAtAction(nameof(GetById), new { id = invoice.Id }, new
+        return CreatedAtAction(nameof(GetById), new { id = invoice.Id }, response);
+    }
+
+    /// <summary>Newest first, with optional business-day range, customer and limit.</summary>
+    [HttpGet]
+    public async Task<IActionResult> List(
+        [FromQuery] DateOnly? from,
+        [FromQuery] DateOnly? to,
+        [FromQuery] Guid? customerId,
+        [FromQuery] int? limit,
+        CancellationToken ct)
+    {
+        if (from is not null && to is not null && from > to)
+            return ApiErrorResults.BadRequest(
+                "validation_error", "'from' cannot be after 'to'.", "from");
+
+        var take = limit ?? 50;
+        if (take is < 1 or > 200)
+            return ApiErrorResults.BadRequest(
+                "validation_error", "limit must be between 1 and 200.", "limit");
+
+        var query = _db.Invoices.AsNoTracking().Include(i => i.Lines).AsQueryable();
+
+        if (from is not null)
         {
-            invoice.Id,
-            invoice.Number,
-            type = invoice.Type.ToString(),
-            invoice.Total,
-            warnings
+            var startUtc = BusinessTime.DayRangeUtc(from.Value).StartUtc;
+            query = query.Where(i => i.IssuedAt >= startUtc);
+        }
+        if (to is not null)
+        {
+            var endUtc = BusinessTime.DayRangeUtc(to.Value).EndUtc;
+            query = query.Where(i => i.IssuedAt < endUtc);
+        }
+        if (customerId is not null)
+            query = query.Where(i => i.CustomerId == customerId);
+
+        var invoices = await query
+            .OrderByDescending(i => i.IssuedAt)
+            .ThenByDescending(i => i.Number)
+            .Take(take)
+            .ToListAsync(ct);
+
+        var customerIds = invoices
+            .Where(i => i.CustomerId is not null)
+            .Select(i => i.CustomerId!.Value)
+            .Distinct()
+            .ToList();
+
+        var names = await _db.Customers.AsNoTracking()
+            .Where(c => customerIds.Contains(c.Id))
+            .ToDictionaryAsync(c => c.Id, c => c.Name, ct);
+
+        var createdByNames = await UserDisplayNames.LoadAsync(
+            _db, _tenant.BusinessId, invoices.Select(i => i.CreatedByUserId), ct);
+
+        var result = invoices.Select(i => new
+        {
+            i.Id,
+            i.Number,
+            i.IssuedAt,
+            type = i.Type.ToString(),
+            i.CustomerId,
+            customerName = i.CustomerId is null ? null : names.GetValueOrDefault(i.CustomerId.Value),
+            i.DueDate,
+            i.Total,
+            voided = i.IsVoided,
+            i.VoidedAt,
+            i.VoidReason,
+            i.CreatedByUserId,
+            createdByName = i.CreatedByUserId is null
+                ? null
+                : createdByNames.GetValueOrDefault(i.CreatedByUserId.Value),
+            i.VoidedByUserId
         });
+
+        return Ok(result);
     }
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
     {
         // Owned lines are loaded with the invoice automatically.
-        var invoice = await _db.Invoices.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id, ct);
-        if (invoice is null) return NotFound();
+        var invoice = await _db.Invoices.AsNoTracking()
+            .Include(i => i.Lines)
+            .FirstOrDefaultAsync(i => i.Id == id, ct);
+        if (invoice is null)
+            return ApiErrorResults.NotFound("invoice_not_found", "Invoice not found.");
+
+        // Accountant cannot call /api/items, so every line carries its item name here.
+        var itemIds = invoice.Lines.Select(l => l.ItemId).Distinct().ToList();
+        var itemNames = await _db.Items.AsNoTracking()
+            .Where(i => itemIds.Contains(i.Id))
+            .ToDictionaryAsync(i => i.Id, i => i.Name, ct);
+
+        var customerName = invoice.CustomerId is null
+            ? null
+            : await _db.Customers.AsNoTracking()
+                .Where(c => c.Id == invoice.CustomerId)
+                .Select(c => c.Name)
+                .FirstOrDefaultAsync(ct);
+
+        var createdByName = await UserDisplayNames.FindAsync(
+            _db, _tenant.BusinessId, invoice.CreatedByUserId, ct);
 
         return Ok(new
         {
@@ -175,24 +353,128 @@ public class InvoicesController : ControllerBase
             invoice.Number,
             type = invoice.Type.ToString(),
             invoice.CustomerId,
+            customerName,
             invoice.IssuedAt,
             invoice.DueDate,
             invoice.Total,
+            voided = invoice.IsVoided,
+            invoice.VoidedAt,
+            invoice.VoidReason,
+            invoice.VoidedByUserId,
+            invoice.CreatedByUserId,
+            createdByName,
             lines = invoice.Lines.Select(l => new
             {
-                l.ItemId, l.UnitName, l.Quantity, l.UnitPrice, l.FactorToBase, l.BaseQuantity, l.LineTotal
+                l.ItemId,
+                itemName = itemNames.GetValueOrDefault(l.ItemId),
+                l.UnitName,
+                l.Quantity,
+                l.UnitPrice,
+                l.FactorToBase,
+                l.BaseQuantity,
+                l.LineTotal
             })
         });
     }
 
     /// <summary>
-    /// JSON dates without an offset are treated as UTC. Without this, a client in Hawassa
-    /// (UTC+3) sending "2026-10-22T10:00:00" would silently shift the invoice by 3 hours.
+    /// Owner-only. Marks the invoice void and returns its sold stock with VoidReversal
+    /// movements. Nothing is deleted or edited; the void and its reason stay on the row.
     /// </summary>
-    private static DateTime AsUtc(DateTime value) => value.Kind switch
+    [HttpPost("{id:guid}/void")]
+    [Authorize(Roles = Roles.Owner)]
+    public async Task<IActionResult> Void(Guid id, VoidRequest req, CancellationToken ct)
     {
-        DateTimeKind.Utc => value,
-        DateTimeKind.Local => value.ToUniversalTime(),
-        _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
-    };
+        var invoice = await _db.Invoices.AsNoTracking()
+            .Include(i => i.Lines)
+            .FirstOrDefaultAsync(i => i.Id == id, ct);
+        if (invoice is null)
+            return ApiErrorResults.NotFound("invoice_not_found", "Invoice not found.");
+        if (invoice.IsVoided)
+            return ApiErrorResults.Conflict("already_voided", "This invoice is already voided.");
+
+        var reason = req.Reason?.Trim() ?? "";
+        if (reason.Length == 0)
+            return ApiErrorResults.BadRequest(
+                "validation_error", "A void reason is required.", "reason");
+        if (reason.Length > 500)
+            return ApiErrorResults.BadRequest(
+                "validation_error", "The void reason cannot be longer than 500 characters.", "reason");
+
+        var currentUserId = User.GetUserId();
+        var createdByName = await UserDisplayNames.FindAsync(
+            _db, _tenant.BusinessId, invoice.CreatedByUserId, ct);
+        var now = DateTime.UtcNow;
+        var movementReason = $"Voided {invoice.Number}: {reason}";
+        if (movementReason.Length > 500) movementReason = movementReason[..500];
+
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+
+        // Claim the void with one conditional UPDATE. If two requests race, the second
+        // waits for the first transaction and then updates zero rows, so stock is reversed
+        // exactly once. Checking IsVoided above is only for a fast, friendly answer.
+        var claimed = await _db.Invoices
+            .Where(i => i.Id == id && i.VoidedAt == null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(i => i.VoidedAt, now)
+                .SetProperty(i => i.VoidReason, reason)
+                .SetProperty(i => i.VoidedByUserId, currentUserId), ct);
+
+        if (claimed == 0)
+        {
+            await tx.RollbackAsync(ct);
+            return ApiErrorResults.Conflict("already_voided", "This invoice is already voided.");
+        }
+
+        var sold = await _db.StockMovements
+            .Where(m => m.InvoiceId == id && m.Type == MovementType.Sold)
+            .ToListAsync(ct);
+
+        foreach (var movement in sold)
+        {
+            // Sold quantities are negative; the reversal is the matching positive quantity.
+            _db.StockMovements.Add(StockMovement.VoidReversal(
+                movement.ItemId, -movement.Quantity, invoice.Id, movementReason, currentUserId));
+        }
+
+        await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return Ok(new
+        {
+            invoice.Id,
+            invoice.Number,
+            type = invoice.Type.ToString(),
+            invoice.Total,
+            voided = true,
+            VoidedAt = now,
+            VoidReason = reason,
+            VoidedByUserId = currentUserId,
+            invoice.CreatedByUserId,
+            createdByName
+        });
+    }
+
+    private IActionResult Replay(IdempotencyRecord record)
+    {
+        if (record.StatusCode == 0 || string.IsNullOrEmpty(record.ResponseJson))
+            return ApiErrorResults.Conflict(
+                "idempotency_conflict",
+                "This Idempotency-Key is still being processed. Please retry.");
+
+        var location = IdempotencyOperations.Location(record.Operation, record.ResourceId);
+        if (location is not null) Response.Headers.Location = location;
+
+        return new ContentResult
+        {
+            Content = record.ResponseJson,
+            ContentType = "application/json; charset=utf-8",
+            StatusCode = record.StatusCode
+        };
+    }
+
+    private static ObjectResult IdempotencyKeyReused() => ApiErrorResults.Conflict(
+        "idempotency_conflict",
+        "This Idempotency-Key was already used with a different request.",
+        IdempotencyService.HeaderName);
 }
