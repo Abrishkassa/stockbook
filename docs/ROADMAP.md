@@ -17,6 +17,9 @@ Realistic pace alongside a full-time job. Each phase ends with something you can
 - JWT auth: login issues a token carrying `businessId`; the dev tenant header is gone
 - Payments and the customer ledger: `POST /api/payments`, `GET /api/customers/{id}/ledger`
   with a running balance, aging buckets, and overpayments shown as customer credit
+- Daily summary report: `GET /api/reports/daily-summary` for an Ethiopian
+  (`Africa/Addis_Ababa`) business day, with cash/credit sales, collections, receivables,
+  low stock and stock adjustments with reasons
 
 ## Weeks 1-2: foundations
 - [x] First EF migration, run against Postgres
