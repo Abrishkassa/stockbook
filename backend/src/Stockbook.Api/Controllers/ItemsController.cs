@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Stockbook.Api.Errors;
 using Stockbook.Domain.Entities;
 using Stockbook.Domain.Services;
 using Stockbook.Infrastructure.Persistence;
@@ -45,7 +46,8 @@ public class ItemsController : ControllerBase
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
     {
         var item = await _db.Items.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id, ct);
-        if (item is null) return NotFound();
+        if (item is null)
+            return ApiErrorResults.NotFound("item_not_found", "Item not found.");
 
         // (decimal?) keeps SUM() from failing on items with no movements yet; SQL returns NULL there.
         var balance = await _db.StockMovements
@@ -63,8 +65,10 @@ public class ItemsController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Create(CreateItemRequest req, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(req.Name)) return BadRequest("Name is required.");
-        if (string.IsNullOrWhiteSpace(req.BaseUnit)) return BadRequest("BaseUnit is required.");
+        if (string.IsNullOrWhiteSpace(req.Name))
+            return ApiErrorResults.BadRequest("validation_error", "Name is required.", "name");
+        if (string.IsNullOrWhiteSpace(req.BaseUnit))
+            return ApiErrorResults.BadRequest("validation_error", "BaseUnit is required.", "baseUnit");
 
         var item = new Item
         {

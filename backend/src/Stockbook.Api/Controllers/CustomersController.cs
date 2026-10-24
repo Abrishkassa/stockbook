@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Stockbook.Api.Errors;
 using Stockbook.Domain.Entities;
 using Stockbook.Domain.Services;
 using Stockbook.Infrastructure.Persistence;
@@ -36,17 +37,20 @@ public class CustomersController : ControllerBase
             .Select(c => new { c.Id, c.Name, c.Phone, c.CreditLimit })
             .FirstOrDefaultAsync(ct);
 
-        return customer is null ? NotFound() : Ok(customer);
+        return customer is null
+            ? ApiErrorResults.NotFound("customer_not_found", "Customer not found.")
+            : Ok(customer);
     }
 
     [HttpPost]
     public async Task<IActionResult> Create(CreateCustomerRequest req, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(req.Name))
-            return BadRequest("Name is required.");
+            return ApiErrorResults.BadRequest("validation_error", "Name is required.", "name");
 
         if (req.CreditLimit is < 0)
-            return BadRequest("CreditLimit cannot be negative.");
+            return ApiErrorResults.BadRequest(
+                "validation_error", "CreditLimit cannot be negative.", "creditLimit");
 
         var customer = new Customer
         {
@@ -78,7 +82,8 @@ public class CustomersController : ControllerBase
             .FirstOrDefaultAsync(ct);
 
         // Other tenants' customers are hidden by the query filter, so this is a 404 for them.
-        if (customer is null) return NotFound();
+        if (customer is null)
+            return ApiErrorResults.NotFound("customer_not_found", "Customer not found.");
 
         // Include is essential: Invoice.Total sums the stored LineTotal values on the
         // owned lines, and those lines are a separate table. Without Include the total

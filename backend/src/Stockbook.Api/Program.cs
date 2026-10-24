@@ -2,10 +2,12 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Stockbook.Api.Auth;
+using Stockbook.Api.Errors;
 using Stockbook.Application.Abstractions;
 using Stockbook.Infrastructure;
 using Stockbook.Infrastructure.Persistence;
@@ -39,6 +41,19 @@ builder.Services.Configure<JwtOptions>(o =>
 });
 
 builder.Services.AddControllers();
+builder.Services.Configure<ApiBehaviorOptions>(o =>
+{
+    // [ApiController] normally returns a ValidationProblemDetails. Replace it so model
+    // binding errors use the same {code,message,field} body as hand-written errors.
+    o.InvalidModelStateResponseFactory = context =>
+    {
+        var first = context.ModelState.FirstOrDefault(e => e.Value?.Errors.Count > 0);
+        var message = first.Value?.Errors.FirstOrDefault()?.ErrorMessage ?? "The request is invalid.";
+        return ApiErrorResults.BadRequest(
+            "validation_error", message, ApiErrorResults.FieldFromModelStateKey(first.Key));
+    };
+});
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
@@ -87,12 +102,38 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateLifetime = true,
             ClockSkew = TimeSpan.FromSeconds(30)
         };
+        o.Events = new JwtBearerEvents
+        {
+            OnChallenge = async context =>
+            {
+                // HandleResponse suppresses the framework's empty 401; write our JSON instead.
+                context.HandleResponse();
+                if (context.Response.HasStarted) return;
+                await ApiErrorResults.WriteAsync(
+                    context.Response,
+                    StatusCodes.Status401Unauthorized,
+                    "unauthorized",
+                    "Authentication is required.");
+            },
+            OnForbidden = async context =>
+            {
+                if (context.Response.HasStarted) return;
+                await ApiErrorResults.WriteAsync(
+                    context.Response,
+                    StatusCodes.Status403Forbidden,
+                    "forbidden",
+                    "You do not have permission to do this.");
+            }
+        };
     });
 builder.Services.AddAuthorization();
 
 builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
+
+// Must be first: catches anything a controller or middleware below throws.
+app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {

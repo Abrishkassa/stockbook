@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Stockbook.Api.Errors;
 using Stockbook.Application.Abstractions;
 using Stockbook.Domain.Entities;
 using Stockbook.Domain.Services;
@@ -43,13 +44,18 @@ public class InvoicesController : ControllerBase
     {
         // ---- validation first: nothing has been written yet ----
         if (!Enum.TryParse<InvoiceType>(req.Type, ignoreCase: true, out var type))
-            return BadRequest($"Unknown invoice type '{req.Type}'. Use Cash or Credit.");
+            return ApiErrorResults.BadRequest(
+                "unknown_invoice_type",
+                $"Unknown invoice type '{req.Type}'. Use Cash or Credit.",
+                "type");
 
         if (req.Lines is null || req.Lines.Count == 0)
-            return BadRequest("An invoice needs at least one line.");
+            return ApiErrorResults.BadRequest(
+                "validation_error", "An invoice needs at least one line.", "lines");
 
         if (type == InvoiceType.Credit && req.CustomerId is null)
-            return BadRequest("A credit invoice needs a customerId.");
+            return ApiErrorResults.BadRequest(
+                "validation_error", "A credit invoice needs a customerId.", "customerId");
 
         // Every statement below runs inside this transaction. Anything that throws or
         // returns without CommitAsync leaves no invoice, no movements and no number use.
@@ -60,7 +66,10 @@ public class InvoicesController : ControllerBase
             // The query filter hides other tenants' customers, so a foreign id is "not found".
             var exists = await _db.Customers.AnyAsync(c => c.Id == req.CustomerId, ct);
             if (!exists)
-                return BadRequest($"Customer '{req.CustomerId}' was not found for this business.");
+                return ApiErrorResults.BadRequest(
+                    "customer_not_found",
+                    $"Customer '{req.CustomerId}' was not found for this business.",
+                    "customerId");
         }
 
         var itemIds = req.Lines.Select(l => l.ItemId).Distinct().ToList();
@@ -69,7 +78,10 @@ public class InvoicesController : ControllerBase
 
         var missing = itemIds.Where(id => !items.ContainsKey(id)).ToList();
         if (missing.Count > 0)
-            return BadRequest($"Unknown item(s) for this business: {string.Join(", ", missing)}.");
+            return ApiErrorResults.BadRequest(
+                "item_not_found",
+                $"Unknown item(s) for this business: {string.Join(", ", missing)}.",
+                "lines");
 
         List<InvoiceLine> lines;
         try
@@ -80,7 +92,7 @@ public class InvoicesController : ControllerBase
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
-            return BadRequest(ex.Message);
+            return ApiErrorResults.BadRequest("validation_error", ex.Message, "lines");
         }
 
         // ---- insufficient stock is a warning, not a blocker ----
@@ -148,7 +160,8 @@ public class InvoicesController : ControllerBase
         catch (DbUpdateException ex) when (DbErrors.IsUniqueViolation(ex))
         {
             // The number was taken by a manual insert. Fail loudly; the transaction rolls back.
-            return Conflict(
+            return ApiErrorResults.Conflict(
+                "invoice_number_conflict",
                 $"Invoice number '{invoice.Number}' already exists. Nothing was saved; please retry.");
         }
 
@@ -167,7 +180,8 @@ public class InvoicesController : ControllerBase
     {
         // Owned lines are loaded with the invoice automatically.
         var invoice = await _db.Invoices.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id, ct);
-        if (invoice is null) return NotFound();
+        if (invoice is null)
+            return ApiErrorResults.NotFound("invoice_not_found", "Invoice not found.");
 
         return Ok(new
         {

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Stockbook.Api.Errors;
 using Stockbook.Domain.Entities;
 using Stockbook.Domain.Services;
 using Stockbook.Infrastructure.Persistence;
@@ -22,7 +23,8 @@ public class StockController : ControllerBase
     public async Task<IActionResult> Receive(ReceiveStockRequest req, CancellationToken ct)
     {
         var item = await _db.Items.FirstOrDefaultAsync(i => i.Id == req.ItemId, ct);
-        if (item is null) return NotFound("Item not found.");
+        if (item is null)
+            return ApiErrorResults.NotFound("item_not_found", "Item not found.");
 
         try
         {
@@ -31,7 +33,7 @@ public class StockController : ControllerBase
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
-            return BadRequest(ex.Message);
+            return ApiErrorResults.BadRequest("invalid_unit", ex.Message, "unit");
         }
 
         await _db.SaveChangesAsync(ct);
@@ -43,7 +45,8 @@ public class StockController : ControllerBase
     public async Task<IActionResult> Adjust(AdjustStockRequest req, CancellationToken ct)
     {
         var item = await _db.Items.FirstOrDefaultAsync(i => i.Id == req.ItemId, ct);
-        if (item is null) return NotFound("Item not found.");
+        if (item is null)
+            return ApiErrorResults.NotFound("item_not_found", "Item not found.");
 
         try
         {
@@ -52,7 +55,7 @@ public class StockController : ControllerBase
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
-            return BadRequest(ex.Message);
+            return ApiErrorResults.BadRequest("invalid_unit", ex.Message, "unit");
         }
 
         await _db.SaveChangesAsync(ct);

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Stockbook.Api.Auth;
+using Stockbook.Api.Errors;
 using Stockbook.Infrastructure.Persistence;
 
 namespace Stockbook.Api.Controllers;
@@ -29,12 +30,14 @@ public class AuthController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> Login(LoginRequest req, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(req.Email) || string.IsNullOrWhiteSpace(req.Password))
-            return BadRequest("Email and password are required.");
+        if (string.IsNullOrWhiteSpace(req.Email))
+            return ApiErrorResults.BadRequest("validation_error", "Email is required.", "email");
+        if (string.IsNullOrWhiteSpace(req.Password))
+            return ApiErrorResults.BadRequest("validation_error", "Password is required.", "password");
 
         var user = await _users.FindByEmailAsync(req.Email.Trim());
         if (user is null || !await _users.CheckPasswordAsync(user, req.Password))
-            return Unauthorized(new { error = "Invalid email or password." });
+            return ApiErrorResults.Unauthorized("invalid_credentials", "Invalid email or password.");
 
         var (token, expiresAt) = _tokens.Create(user);
 
@@ -53,7 +56,8 @@ public class AuthController : ControllerBase
     public async Task<IActionResult> Me()
     {
         var user = await _users.GetUserAsync(User);
-        if (user is null) return Unauthorized();
+        if (user is null)
+            return ApiErrorResults.Unauthorized("unauthorized", "Authentication is required.");
 
         return Ok(new { user.Id, user.Email, user.DisplayName, user.BusinessId });
     }
