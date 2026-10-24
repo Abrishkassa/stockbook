@@ -51,7 +51,7 @@ public static class DailySummaryBuilder
         sb.AppendLine($"{businessName} - daily summary {s.Date:yyyy-MM-dd}");
         sb.AppendLine($"Sales: {s.TotalSales.ToString("N2", c)} ETB (cash {s.CashSales.ToString("N2", c)}, credit {s.CreditSales.ToString("N2", c)})");
         sb.AppendLine($"Collected: {s.Collections.ToString("N2", c)} ETB");
-        sb.AppendLine($"Owed to you: {s.Receivables.Total.ToString("N2", c)} ETB, of which overdue (30+ days): {s.Receivables.Overdue.ToString("N2", c)} ETB");
+        sb.AppendLine($"Owed to you: {s.Receivables.Total.ToString("N2", c)} ETB, of which overdue (31+ days): {s.Receivables.Overdue.ToString("N2", c)} ETB");
         sb.AppendLine($"Low stock items: {s.LowStockCount}");
         if (s.AdjustmentCount > 0)
             sb.AppendLine($"Stock adjustments today: {s.AdjustmentCount} - please review.");
