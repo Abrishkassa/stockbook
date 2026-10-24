@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI", system-ui, "Nirmala UI", sans-serif;
+
+  --color-ground: #ffffff;
+  --color-ink: #111827;
+  --color-muted: #4b5563;
+  --color-card: #f3f4f6;
+  --color-line: #d1d5db;
+  --color-accent: #0b57d0;
+  --color-danger: #b42318;
+  --color-warning-bg: #fef3c7;
+  --color-warning-text: #7a4b00;
+
+  --text-hero: 2.125rem;
+  --text-hero--line-height: 2.5rem;
+  --text-page-title: 1.75rem;
+  --text-page-title--line-height: 2.125rem;
+  --text-stat: 1.875rem;
+  --text-stat--line-height: 2.25rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.125rem;
+
+  --spacing-touch: 3rem;
+  --spacing-page: 1rem;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  html {
+    background-color: var(--color-ground);
+  }
+
+  body {
+    background-color: var(--color-ground);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+  }
+
+  button,
+  input {
+    font: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
