@@ -22,6 +22,7 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<InvoiceSequence> InvoiceSequences => Set<InvoiceSequence>();
+    public DbSet<IdempotencyRecord> IdempotencyKeys => Set<IdempotencyRecord>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -31,6 +32,8 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
         b.Entity<AppUser>(e =>
         {
             e.Property(x => x.DisplayName).HasMaxLength(100).IsRequired();
+            // Existing rows become active; a migration must never silently deactivate users.
+            e.Property(x => x.IsActive).HasDefaultValue(true);
             e.HasOne<Business>().WithMany()
                 .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => x.BusinessId);
@@ -43,6 +46,7 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
         b.Entity<Invoice>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
         b.Entity<Payment>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
         b.Entity<InvoiceSequence>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
+        b.Entity<IdempotencyRecord>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
 
         // Referential integrity. Restrict means "refuse the delete" instead of cascading:
         // losing stock history or money rows because someone deleted a customer would be
@@ -57,6 +61,8 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
         b.Entity<Invoice>().HasOne<Business>().WithMany()
             .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<Payment>().HasOne<Business>().WithMany()
+            .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<IdempotencyRecord>().HasOne<Business>().WithMany()
             .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Restrict);
 
         b.Entity<StockMovement>().HasOne<Item>().WithMany()
@@ -97,7 +103,9 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
         b.Entity<Invoice>(e =>
         {
             e.Property(x => x.Number).HasMaxLength(50).IsRequired();
+            e.Property(x => x.VoidReason).HasMaxLength(500);
             e.Ignore(x => x.Total);
+            e.Ignore(x => x.IsVoided);
             e.OwnsMany(x => x.Lines, l =>
             {
                 l.Property(x => x.UnitName).HasMaxLength(20).IsRequired();
@@ -111,12 +119,31 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
                     .HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
             });
             e.HasIndex(x => new { x.BusinessId, x.Number }).IsUnique();
+            e.HasIndex(x => new { x.BusinessId, x.IssuedAt });
+            e.HasIndex(x => new { x.BusinessId, x.CustomerId, x.IssuedAt });
         });
 
         b.Entity<Payment>(e =>
         {
             e.Property(x => x.Amount).HasPrecision(18, 2);
             e.Property(x => x.Reference).HasMaxLength(100);
+            e.Property(x => x.VoidReason).HasMaxLength(500);
+            e.Ignore(x => x.IsVoided);
+            e.HasIndex(x => new { x.BusinessId, x.ReceivedAt });
+            e.HasIndex(x => new { x.BusinessId, x.CustomerId, x.ReceivedAt });
+        });
+
+        b.Entity<IdempotencyRecord>(e =>
+        {
+            e.ToTable("IdempotencyKeys");
+            e.Property(x => x.Operation).HasMaxLength(40).IsRequired();
+            e.Property(x => x.Key).HasMaxLength(100).IsRequired();
+            e.Property(x => x.RequestHash).HasMaxLength(64).IsRequired();
+            e.Property(x => x.ResponseJson).IsRequired();
+            e.HasIndex(x => new { x.BusinessId, x.Operation, x.Key })
+                .IsUnique()
+                .HasDatabaseName(IdempotencyRecord.UniqueIndexName);
+            e.HasIndex(x => x.CreatedAt);
         });
 
         b.Entity<InvoiceSequence>(e =>

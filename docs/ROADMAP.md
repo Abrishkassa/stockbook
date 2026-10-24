@@ -20,11 +20,16 @@ Realistic pace alongside a full-time job. Each phase ends with something you can
 - Daily summary report: `GET /api/reports/daily-summary` for an Ethiopian
   (`Africa/Addis_Ababa`) business day, with cash/credit sales, collections, receivables,
   low stock and stock adjustments with reasons
+- Frontend-ready backend: Owner/Sales/Warehouse/Accountant roles, Owner-only user
+  management, role/password changes that invalidate open tokens, production bootstrap,
+  item/customer/invoice list fields for the UI, idempotent invoice/payment creation,
+  reason-required voids that reverse stock and reopen FIFO balances without rewriting
+  past daily reports, one error shape, and real-PostgreSQL integration tests
 
 ## Weeks 1-2: foundations
 - [x] First EF migration, run against Postgres
 - [x] Auth: ASP.NET Core Identity + JWT, `BusinessId` claim, remove header tenant provider
-- [ ] Integration tests for Items/Stock endpoints (Testcontainers or a test database)
+- [x] Integration tests for Items/Stock endpoints (Testcontainers or a test database)
 - [ ] Input validation (FluentValidation)
 
 ## Weeks 3-4: money

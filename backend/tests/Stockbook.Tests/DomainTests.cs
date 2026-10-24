@@ -149,6 +149,21 @@ public class StockLedgerTests
 
     [Fact] public void A_zero_reorder_level_means_no_warning_configured() =>
         Assert.False(StockCalculator.IsLowStock(0, 0));
+
+    [Fact]
+    public void Void_reversal_restores_stock_and_is_not_an_adjustment()
+    {
+        var itemId = Guid.NewGuid();
+        var invoiceId = Guid.NewGuid();
+        var sale = StockMovement.Sell(itemId, 10, null, invoiceId);
+        var reversal = StockMovement.VoidReversal(
+            itemId, 10, invoiceId, "Voided invoice INV-001", null);
+
+        Assert.Equal(MovementType.VoidReversal, reversal.Type);
+        Assert.Equal(4, (int)MovementType.VoidReversal);
+        Assert.Equal(invoiceId, reversal.InvoiceId);
+        Assert.Equal(0, StockCalculator.Balances(new[] { sale, reversal })[itemId]);
+    }
 }
 
 public class CreditAgingTests
@@ -250,5 +265,36 @@ public class DailySummaryTests
         Assert.Equal(1200, s.Collections);
         Assert.Equal(1, s.AdjustmentCount);
         Assert.Contains("daily summary 2026-10-22", DailySummaryBuilder.ToMessage(s, "Demo"));
+    }
+
+    [Fact]
+    public void Voids_are_separate_from_sales_and_collections_and_are_netted_out()
+    {
+        var sale = new Invoice
+        {
+            Type = InvoiceType.Cash,
+            Lines = { new InvoiceLine { UnitName = "pcs", Quantity = 1, UnitPrice = 100, LineTotal = 100 } }
+        };
+        var adjustment = StockMovement.Adjust(Guid.NewGuid(), -1, "damage", null);
+        var reversal = StockMovement.VoidReversal(
+            Guid.NewGuid(), 1, Guid.NewGuid(), "Voided invoice", null);
+
+        var s = DailySummaryBuilder.Build(
+            new DateOnly(2026, 10, 22),
+            new[] { sale },
+            new[] { new Payment { Amount = 80 } },
+            new[] { adjustment, reversal },
+            lowStockCount: 0,
+            new AgingReport(0, 0, 0, 0),
+            invoiceVoids: 40,
+            paymentVoids: 25);
+
+        Assert.Equal(100, s.TotalSales);
+        Assert.Equal(40, s.Voids);
+        Assert.Equal(60, s.NetSales);
+        Assert.Equal(80, s.Collections);
+        Assert.Equal(25, s.PaymentVoids);
+        Assert.Equal(55, s.NetCollections);
+        Assert.Equal(1, s.AdjustmentCount);
     }
 }

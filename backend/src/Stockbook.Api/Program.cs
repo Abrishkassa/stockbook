@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -15,10 +16,6 @@ using Stockbook.Infrastructure.Persistence;
 var builder = WebApplication.CreateBuilder(args);
 
 // ---- JWT settings ----
-const string DevEmail = "owner@dev.local";
-const string DevPassword = "Dev-Password-123!";
-var devBusinessId = Guid.Parse("00000000-0000-0000-0000-000000000001");
-
 var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
 if (string.IsNullOrWhiteSpace(jwt.Key))
 {
@@ -47,13 +44,30 @@ builder.Services.Configure<ApiBehaviorOptions>(o =>
     // binding errors use the same {code,message,field} body as hand-written errors.
     o.InvalidModelStateResponseFactory = context =>
     {
-        var first = context.ModelState.FirstOrDefault(e => e.Value?.Errors.Count > 0);
-        var message = first.Value?.Errors.FirstOrDefault()?.ErrorMessage ?? "The request is invalid.";
-        return ApiErrorResults.BadRequest(
-            "validation_error", message, ApiErrorResults.FieldFromModelStateKey(first.Key));
+        var errors = context.ModelState
+            .Where(e => e.Value?.Errors.Count > 0)
+            .SelectMany(e => e.Value!.Errors.Select(error => new
+            {
+                e.Key,
+                error.ErrorMessage
+            }))
+            .ToList();
+
+        // JSON conversion failures also produce a generic "The req field is required."
+        // error. Prefer the message that names the actual JSON path.
+        var chosen = errors.FirstOrDefault(e =>
+                         e.ErrorMessage.Contains("Path: $.", StringComparison.Ordinal))
+                     ?? errors.FirstOrDefault();
+
+        var message = chosen?.ErrorMessage ?? "The request is invalid.";
+        var field = ApiErrorResults.FieldFromModelStateKey(chosen?.Key)
+                    ?? ApiErrorResults.FieldFromMessage(message);
+        return ApiErrorResults.BadRequest("validation_error", message, field);
     };
 });
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+// Required by UseExceptionHandler() even though ApiExceptionHandler handles the response.
+builder.Services.AddProblemDetails();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
@@ -81,12 +95,15 @@ builder.Services.AddSwaggerGen(c =>
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITenantProvider, JwtTenantProvider>();
 builder.Services.AddSingleton<JwtTokenService>();
+builder.Services.AddScoped<Stockbook.Api.Idempotency.IdempotencyService>();
 
 builder.Services.AddIdentityCore<AppUser>(o =>
 {
     o.User.RequireUniqueEmail = true;
     o.Password.RequiredLength = 8;
-}).AddEntityFrameworkStores<AppDbContext>();
+}).AddRoles<IdentityRole<Guid>>()
+  .AddEntityFrameworkStores<AppDbContext>()
+  .AddDefaultTokenProviders();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(o =>
@@ -104,6 +121,32 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
         o.Events = new JwtBearerEvents
         {
+            OnTokenValidated = async context =>
+            {
+                var users = context.HttpContext.RequestServices.GetRequiredService<UserManager<AppUser>>();
+                var idValue = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!Guid.TryParse(idValue, out var userId))
+                {
+                    context.Fail("The token has no user id.");
+                    return;
+                }
+
+                var user = await users.FindByIdAsync(userId.ToString());
+                if (user is null || !user.IsActive)
+                {
+                    context.Fail("The user no longer exists or is deactivated.");
+                    return;
+                }
+
+                // A role change or password reset rotates the stamp. An old token is rejected
+                // at its very next request, not when it happens to expire.
+                var tokenStamp = context.Principal?.FindFirst(JwtTokenService.SecurityStampClaim)?.Value;
+                if (!string.Equals(tokenStamp, user.SecurityStamp ?? "", StringComparison.Ordinal))
+                {
+                    context.Fail("The token was issued before the account changed.");
+                    return;
+                }
+            },
             OnChallenge = async context =>
             {
                 // HandleResponse suppresses the framework's empty 401; write our JSON instead.
@@ -135,50 +178,24 @@ var app = builder.Build();
 // Must be first: catches anything a controller or middleware below throws.
 app.UseExceptionHandler();
 
+// Endpoints write their own ApiError bodies. This only catches a request that matched no
+// endpoint at all, so a typo'd URL still looks like the rest of the API to the frontend.
+app.UseStatusCodePages(async statusContext =>
+{
+    var response = statusContext.HttpContext.Response;
+    if (response.StatusCode == StatusCodes.Status404NotFound)
+        await ApiErrorResults.WriteAsync(
+            response, StatusCodes.Status404NotFound, "not_found",
+            "The requested resource was not found.");
+});
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
-
-    // Dev-only tenant and login. BusinessId is a foreign key, and there is no signup screen
-    // yet, so without this the API would have nothing to log in to. Never runs in Production.
-    using (var scope = app.Services.CreateScope())
-    {
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        try
-        {
-            await db.Database.ExecuteSqlRawAsync("""
-                INSERT INTO "Businesses" ("Id", "Name", "CreatedAt")
-                VALUES ('00000000-0000-0000-0000-000000000001', 'Dev Distributor', now())
-                ON CONFLICT ("Id") DO NOTHING;
-                """);
-
-            var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
-            if (await users.FindByEmailAsync(DevEmail) is null)
-            {
-                var user = new AppUser
-                {
-                    UserName = DevEmail,
-                    Email = DevEmail,
-                    EmailConfirmed = true,
-                    DisplayName = "Dev Owner",
-                    BusinessId = devBusinessId
-                };
-
-                var result = await users.CreateAsync(user, DevPassword);
-                if (result.Succeeded)
-                    app.Logger.LogInformation("Dev login ready: {Email} / {Password}", DevEmail, DevPassword);
-                else
-                    app.Logger.LogWarning("Dev user not created: {Errors}",
-                        string.Join("; ", result.Errors.Select(e => e.Description)));
-            }
-        }
-        catch (Exception ex)
-        {
-            app.Logger.LogWarning(ex, "Dev seed skipped - are the EF migrations applied?");
-        }
-    }
 }
+
+await StartupData.InitializeAsync(app.Services, app.Environment, app.Configuration, app.Logger);
 
 app.UseAuthentication();
 app.UseAuthorization();

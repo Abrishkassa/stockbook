@@ -28,7 +28,8 @@ public class AuthTests
         UserName = "owner@dev.local",
         Email = "owner@dev.local",
         DisplayName = "Dev Owner",
-        BusinessId = Guid.NewGuid()
+        BusinessId = Guid.NewGuid(),
+        SecurityStamp = "stamp-1"
     };
 
     [Fact]
@@ -37,11 +38,13 @@ public class AuthTests
         var user = User();
         var service = new JwtTokenService(Microsoft.Extensions.Options.Options.Create(Options(Key())));
 
-        var (token, expiresAt) = service.Create(user);
+        var (token, expiresAt) = service.Create(user, new[] { Roles.Owner });
         var parsed = new JwtSecurityTokenHandler().ReadJwtToken(token);
 
         Assert.Equal(user.BusinessId.ToString(), parsed.Claims.Single(c => c.Type == "businessId").Value);
         Assert.Equal(user.Id.ToString(), parsed.Claims.Single(c => c.Type == "sub").Value);
+        Assert.Equal(user.SecurityStamp, parsed.Claims.Single(c => c.Type == "securityStamp").Value);
+        Assert.Contains(parsed.Claims, c => c.Type == ClaimTypes.Role && c.Value == Roles.Owner);
         Assert.True(expiresAt > DateTime.UtcNow);
     }
 
@@ -49,7 +52,7 @@ public class AuthTests
     public void Token_validates_with_the_same_key_and_fails_with_another()
     {
         var service = new JwtTokenService(Microsoft.Extensions.Options.Options.Create(Options(Key())));
-        var (token, _) = service.Create(User());
+        var (token, _) = service.Create(User(), new[] { Roles.Sales });
 
         var good = new TokenValidationParameters
         {

@@ -2,9 +2,10 @@ namespace Stockbook.Domain.Entities;
 
 public enum MovementType
 {
-    Received = 1,   // purchase / stock in
-    Sold = 2,       // sale / stock out
-    Adjusted = 3    // count correction, damage, loss, theft...
+    Received = 1,      // purchase / stock in
+    Sold = 2,          // sale / stock out
+    Adjusted = 3,      // count correction, damage, loss, theft...
+    VoidReversal = 4   // stock returned by voiding a sale; never a reviewable adjustment
 }
 
 /// <summary>
@@ -51,6 +52,22 @@ public class StockMovement : TenantEntity
         {
             ItemId = itemId, Quantity = signedBaseQuantity, Type = MovementType.Adjusted,
             Reason = reason.Trim(), CreatedByUserId = userId
+        };
+    }
+
+    /// <summary>
+    /// Puts sold stock back when an invoice is voided. A separate type keeps it out of the
+    /// "adjustments to review" report: it is an expected consequence of a void, not a loss.
+    /// </summary>
+    public static StockMovement VoidReversal(
+        Guid itemId, decimal baseQuantity, Guid invoiceId, string reason, Guid? userId)
+    {
+        if (baseQuantity <= 0) throw new ArgumentException("Reversed quantity must be positive.");
+        if (string.IsNullOrWhiteSpace(reason)) throw new ArgumentException("A void reversal needs a reason.");
+        return new StockMovement
+        {
+            ItemId = itemId, Quantity = baseQuantity, Type = MovementType.VoidReversal,
+            Reason = reason.Trim(), CreatedByUserId = userId, InvoiceId = invoiceId
         };
     }
 }

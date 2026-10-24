@@ -23,8 +23,9 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
-    /// Email + password in, signed token out. The same 401 is returned for an unknown email
-    /// and a wrong password so the response cannot be used to discover who has an account.
+    /// Email + password in, signed token out. The same 401 is returned for an unknown email,
+    /// a wrong password and a deactivated account so the response cannot be used to discover
+    /// who has an account.
     /// </summary>
     [HttpPost("login")]
     [AllowAnonymous]
@@ -36,29 +37,40 @@ public class AuthController : ControllerBase
             return ApiErrorResults.BadRequest("validation_error", "Password is required.", "password");
 
         var user = await _users.FindByEmailAsync(req.Email.Trim());
-        if (user is null || !await _users.CheckPasswordAsync(user, req.Password))
+        if (user is null || !user.IsActive || !await _users.CheckPasswordAsync(user, req.Password))
             return ApiErrorResults.Unauthorized("invalid_credentials", "Invalid email or password.");
 
-        var (token, expiresAt) = _tokens.Create(user);
+        var roles = await _users.GetRolesAsync(user);
+        var (token, expiresAt) = _tokens.Create(user, roles);
 
         return Ok(new
         {
             token,
             expiresAt,
             businessId = user.BusinessId,
-            name = user.DisplayName
+            name = user.DisplayName,
+            role = roles.FirstOrDefault()
         });
     }
 
-    /// <summary>Small helper to confirm which user and business a token belongs to.</summary>
+    /// <summary>Confirms which user, role and business a token belongs to.</summary>
     [HttpGet("me")]
-    [Authorize]
+    [Authorize(Roles = Roles.AllCsv)]
     public async Task<IActionResult> Me()
     {
         var user = await _users.GetUserAsync(User);
         if (user is null)
             return ApiErrorResults.Unauthorized("unauthorized", "Authentication is required.");
 
-        return Ok(new { user.Id, user.Email, user.DisplayName, user.BusinessId });
+        var roles = await _users.GetRolesAsync(user);
+        return Ok(new
+        {
+            user.Id,
+            user.Email,
+            user.DisplayName,
+            user.BusinessId,
+            role = roles.FirstOrDefault(),
+            user.IsActive
+        });
     }
 }

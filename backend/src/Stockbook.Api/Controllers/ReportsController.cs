@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Stockbook.Api.Auth;
 using Stockbook.Application.Reports;
 using Stockbook.Domain.Entities;
 using Stockbook.Domain.Services;
@@ -8,7 +9,7 @@ using Stockbook.Infrastructure.Persistence;
 
 namespace Stockbook.Api.Controllers;
 
-[Authorize]
+[Authorize(Roles = Roles.OwnerAccountant)]
 [ApiController]
 [Route("api/reports")]
 public class ReportsController : ControllerBase
@@ -40,8 +41,27 @@ public class ReportsController : ControllerBase
             .Where(p => p.ReceivedAt < endUtc)
             .ToListAsync(ct);
 
+        // Past days must not change when something is voided later. The receivables snapshot
+        // therefore includes rows that were still alive at the end of the report day; a void
+        // is shown separately on the day it happened.
+        var openInvoicesAsOf = invoicesToDate
+            .Where(i => i.VoidedAt is null || i.VoidedAt >= endUtc)
+            .ToList();
+        var openPaymentsAsOf = paymentsToDate
+            .Where(p => p.VoidedAt is null || p.VoidedAt >= endUtc)
+            .ToList();
+
         var dayInvoices = invoicesToDate.Where(i => i.IssuedAt >= startUtc).ToList();
         var dayPayments = paymentsToDate.Where(p => p.ReceivedAt >= startUtc).ToList();
+
+        var invoicesVoidedToday = await _db.Invoices.AsNoTracking()
+            .Include(i => i.Lines)
+            .Where(i => i.VoidedAt >= startUtc && i.VoidedAt < endUtc)
+            .ToListAsync(ct);
+
+        var paymentVoids = await _db.Payments.AsNoTracking()
+            .Where(p => p.VoidedAt >= startUtc && p.VoidedAt < endUtc)
+            .SumAsync(p => (decimal?)p.Amount, ct) ?? 0;
 
         var adjustments = await _db.StockMovements.AsNoTracking()
             .Where(m => m.Type == MovementType.Adjusted
@@ -78,12 +98,13 @@ public class ReportsController : ControllerBase
         // Per customer, and in local dates: one customer's prepayment must not hide another's
         // overdue invoice, and an invoice issued at 23:30 UTC is already tomorrow in Addis.
         var aging = CreditAging.CalculateAcrossCustomers(
-            invoicesToDate, paymentsToDate,
+            openInvoicesAsOf, openPaymentsAsOf,
             reportDate.ToDateTime(TimeOnly.MinValue), BusinessTime.ToLocal);
 
         // The existing pure builder owns cash/credit split, collections and the text report.
         var summary = DailySummaryBuilder.Build(
-            reportDate, dayInvoices, dayPayments, adjustments, lowStock.Count, aging);
+            reportDate, dayInvoices, dayPayments, adjustments, lowStock.Count, aging,
+            invoicesVoidedToday.Sum(i => i.Total), paymentVoids);
 
         return Ok(new
         {
@@ -94,7 +115,11 @@ public class ReportsController : ControllerBase
             cashSales = summary.CashSales,
             creditSales = summary.CreditSales,
             totalSales = summary.TotalSales,
+            voids = summary.Voids,
+            netSales = summary.NetSales,
             collections = summary.Collections,
+            paymentVoids = summary.PaymentVoids,
+            netCollections = summary.NetCollections,
             totalOwed = summary.Receivables.Total,
             overdue = summary.Receivables.Overdue,
             customerCredit = summary.Receivables.CustomerCredit,

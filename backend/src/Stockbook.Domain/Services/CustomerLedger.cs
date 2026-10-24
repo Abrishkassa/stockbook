@@ -46,7 +46,10 @@ public static class CustomerLedger
     /// disagree about how much is owed.
     /// </summary>
     public static CustomerLedgerReport Build(
-        IEnumerable<Invoice> invoices, IEnumerable<Payment> payments, DateTime asOf)
+        IEnumerable<Invoice> invoices,
+        IEnumerable<Payment> payments,
+        DateTime asOf,
+        Func<DateTime, DateTime>? toLocalDate = null)
     {
         // Keep the same "no offset means UTC" rule as the API. Using ToUniversalTime on an
         // unspecified DateTime would shift it by the server's local offset and quietly
@@ -110,7 +113,10 @@ public static class CustomerLedger
                 balance));
         }
 
-        var aging = CreditAging.Calculate(invoiceList, paymentList, asOfUtc);
+        // The aging buckets are counted in business-local calendar days. When a converter
+        // is supplied, the "as of" date must be local too, not the UTC date.
+        var agingAsOf = toLocalDate is null ? asOfUtc : toLocalDate(asOfUtc);
+        var aging = CreditAging.Calculate(invoiceList, paymentList, agingAsOf, toLocalDate);
         return new CustomerLedgerReport(entries, aging);
     }
 }

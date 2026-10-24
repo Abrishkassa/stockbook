@@ -52,8 +52,27 @@ public static class ApiErrorResults
         // Remove an array index such as lines[0] and camel-case the C# property name.
         var bracket = part.IndexOf('[');
         if (bracket >= 0) part = part[..bracket];
-        return string.IsNullOrWhiteSpace(part)
-            ? null
-            : JsonNamingPolicy.CamelCase.ConvertName(part);
+        if (string.IsNullOrWhiteSpace(part) || part is "req" or "request") return null;
+
+        return JsonNamingPolicy.CamelCase.ConvertName(part);
+    }
+
+    /// <summary>
+    /// A JSON conversion failure is attached to the whole action parameter, but the
+    /// message still names the real property ("Path: $.amount"). Recover that name so a
+    /// frontend can highlight the input instead of showing a field called "req".
+    /// </summary>
+    public static string? FieldFromMessage(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return null;
+
+        const string marker = "Path: $.";
+        var start = message.IndexOf(marker, StringComparison.Ordinal);
+        if (start < 0) return null;
+
+        var path = message[(start + marker.Length)..];
+        var end = path.IndexOfAny(new[] { ' ', '|', '\r', '\n', ',' });
+        if (end >= 0) path = path[..end];
+        return FieldFromModelStateKey(path);
     }
 }

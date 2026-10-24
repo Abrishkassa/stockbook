@@ -20,6 +20,10 @@ services:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ConnectionStrings__Default: Host=db;Port=5432;Database=stockbook;Username=stockbook;Password=${POSTGRES_PASSWORD}
       Telegram__BotToken: ${TELEGRAM_BOT_TOKEN:-}
+      Jwt__Key: ${JWT_KEY:-}
+      Bootstrap__Email: ${BOOTSTRAP_EMAIL:-}
+      Bootstrap__Password: ${BOOTSTRAP_PASSWORD:-}
+      Bootstrap__BusinessName: ${BOOTSTRAP_BUSINESS_NAME:-}
     ports:
       - "8080:8080"
 
