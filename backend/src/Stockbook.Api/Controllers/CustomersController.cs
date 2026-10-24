@@ -23,8 +23,9 @@ public class CustomersController : ControllerBase
 
     /// <summary>
     /// Customer list for the frontend. Amounts follow the same FIFO rules as the ledger:
-    /// payments clear the oldest credit invoices first, and a negative balanceOwed means
-    /// the customer has prepaid. Voided invoices and payments are excluded (present state).
+    /// payments clear the oldest credit invoices first. balanceOwed is never negative;
+    /// an overpayment is reported separately as a positive customerCredit. Voided invoices
+    /// and payments are excluded (present state).
     /// </summary>
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)
@@ -69,8 +70,9 @@ public class CustomersController : ControllerBase
                 customer.Name,
                 customer.Phone,
                 customer.CreditLimit,
-                // Signed: the ledger reports an overpayment as a negative balance too.
-                balanceOwed = aging.Total - aging.CustomerCredit,
+                // Total is what remains unpaid after FIFO; customerCredit is the overpayment
+                // that did not clear any invoice. Keep them separate and never negative.
+                balanceOwed = aging.Total,
                 overdue = aging.Overdue,
                 customerCredit = aging.CustomerCredit,
                 lastPaymentAt
@@ -151,8 +153,9 @@ public class CustomersController : ControllerBase
     /// <summary>
     /// The customer's credit statement: every non-voided invoice and payment in date order
     /// with a running balance, plus the aging buckets from <see cref="CreditAging"/>.
-    /// A negative balance means the customer has overpaid; the amount is returned as
-    /// customerCredit instead of being flattened to zero.
+    /// balance is floored at zero; an overpayment is returned separately as customerCredit.
+    /// The individual entries keep their signed running balance so the statement still
+    /// explains how a prepayment arose.
     /// </summary>
     [HttpGet("{id:guid}/ledger")]
     [Authorize(Roles = Roles.OwnerAccountant)]

@@ -31,7 +31,7 @@ public class CustomerLedgerTests
     };
 
     [Fact]
-    public void Running_balance_follows_dates_and_a_final_overpayment_goes_negative()
+    public void Running_balance_goes_negative_but_the_owed_balance_is_floored_at_zero()
     {
         var report = CustomerLedger.Build(
             new[] { Invoice(40, 1000), Invoice(10, 500) },
@@ -40,7 +40,8 @@ public class CustomerLedgerTests
 
         Assert.Equal(new[] { 1000m, 800m, 1300m, -200m },
             report.Entries.Select(e => e.Balance).ToArray());
-        Assert.Equal(-200m, report.Balance);
+        Assert.Equal(-200m, report.SignedBalance);
+        Assert.Equal(0m, report.Balance);
         Assert.Equal(200m, report.CustomerCredit);
 
         // Both invoices are covered, so nothing is still aged and nothing is overdue.
@@ -83,7 +84,8 @@ public class CustomerLedgerTests
         var report = CustomerLedger.Build(
             Array.Empty<Invoice>(), new[] { Payment(2, 300) }, AsOf);
 
-        Assert.Equal(-300m, report.Balance);
+        Assert.Equal(-300m, report.SignedBalance);
+        Assert.Equal(0m, report.Balance);
         Assert.Equal(300m, report.CustomerCredit);
         Assert.Empty(report.Entries.Where(e => e.Type != LedgerEntryType.Payment));
     }

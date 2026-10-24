@@ -48,6 +48,7 @@ public class PaymentVoidTests
         Assert.True(voided.Voided);
         Assert.Equal("Cheque bounced", voided.VoidReason);
         Assert.Equal(_fixture.UserId("owner@test.local"), voided.VoidedByUserId);
+        Assert.Equal("Owner A", voided.CreatedByName);
 
         var doubleVoid = await TestApi.PostAsync(owner, $"/api/payments/{payment.Id}/void",
             new { reason = "again" });
@@ -58,6 +59,7 @@ public class PaymentVoidTests
         var receiptReportAfter = await TestData.ReportAsync(owner, paymentDate);
         Assert.Equal(receiptReportBefore.Collections, receiptReportAfter.Collections);
         Assert.Equal(receiptReportBefore.PaymentVoids, receiptReportAfter.PaymentVoids);
+        Assert.Equal(receiptReportBefore.NetCollections, receiptReportAfter.NetCollections);
         Assert.Equal(receiptReportBefore.TotalOwed, receiptReportAfter.TotalOwed);
 
         var todayAfter = await TestData.ReportAsync(owner, TestData.Today);
@@ -86,6 +88,26 @@ public class PaymentVoidTests
     }
 
     [Fact]
+    public async Task An_overpayment_is_a_zero_balance_plus_separate_positive_credit()
+    {
+        using var owner = await _fixture.ClientForAsync("owner@test.local");
+        var customer = await TestData.CreateCustomerAsync(owner);
+        await TestData.CreatePaymentAsync(
+            owner, customer.Id, 500, reference: $"credit-{Guid.NewGuid():N}");
+
+        var listed = await TestData.CustomerAsync(owner, customer.Id);
+        Assert.Equal(0, listed.BalanceOwed);
+        Assert.Equal(500, listed.CustomerCredit);
+        Assert.NotNull(listed.LastPaymentAt);
+
+        var ledger = await TestData.LedgerAsync(owner, customer.Id);
+        Assert.Equal(0, ledger.Balance);
+        Assert.Equal(500, ledger.CustomerCredit);
+        var entry = Assert.Single(ledger.Entries);
+        Assert.Equal(-500, entry.Balance);
+    }
+
+    [Fact]
     public async Task Payment_retry_replays_and_a_different_body_conflicts()
     {
         using var owner = await _fixture.ClientForAsync("owner@test.local");
@@ -108,6 +130,8 @@ public class PaymentVoidTests
         var secondResponse = await TestApi.PostAsync(owner, "/api/payments", body, key);
         var second = await TestApi.SuccessAsync<PaymentDto>(secondResponse);
         Assert.Equal(first.Id, second.Id);
+        Assert.Equal("Owner A", first.CreatedByName);
+        Assert.Equal("Owner A", second.CreatedByName);
 
         var count = await _fixture.ScalarAsync<long>(
             """SELECT count(*) FROM "Payments" WHERE "Reference" = @reference""",

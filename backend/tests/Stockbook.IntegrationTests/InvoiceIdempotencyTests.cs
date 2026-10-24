@@ -32,6 +32,8 @@ public class InvoiceIdempotencyTests
         Assert.Equal(HttpStatusCode.Created, secondResponse.StatusCode);
         Assert.Equal(first.Id, second.Id);
         Assert.Equal(first.Number, second.Number);
+        Assert.Equal("Owner A", first.CreatedByName);
+        Assert.Equal("Owner A", second.CreatedByName);
 
         var movements = await _fixture.ScalarAsync<long>(
             """SELECT count(*) FROM "StockMovements" WHERE "InvoiceId" = @id""",

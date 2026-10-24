@@ -169,6 +169,8 @@ public class InvoicesController : ControllerBase
 
         var issuedAt = Dates.AsUtc(req.IssuedAt ?? DateTime.UtcNow);
         var currentUserId = User.GetUserId();
+        var createdByName = await UserDisplayNames.FindAsync(
+            _db, _tenant.BusinessId, currentUserId, ct);
 
         var invoice = new Invoice
         {
@@ -196,6 +198,7 @@ public class InvoicesController : ControllerBase
             invoice.Total,
             warnings,
             createdByUserId = currentUserId,
+            createdByName,
             voided = false
         };
 
@@ -292,6 +295,9 @@ public class InvoicesController : ControllerBase
             .Where(c => customerIds.Contains(c.Id))
             .ToDictionaryAsync(c => c.Id, c => c.Name, ct);
 
+        var createdByNames = await UserDisplayNames.LoadAsync(
+            _db, _tenant.BusinessId, invoices.Select(i => i.CreatedByUserId), ct);
+
         var result = invoices.Select(i => new
         {
             i.Id,
@@ -306,6 +312,9 @@ public class InvoicesController : ControllerBase
             i.VoidedAt,
             i.VoidReason,
             i.CreatedByUserId,
+            createdByName = i.CreatedByUserId is null
+                ? null
+                : createdByNames.GetValueOrDefault(i.CreatedByUserId.Value),
             i.VoidedByUserId
         });
 
@@ -335,6 +344,9 @@ public class InvoicesController : ControllerBase
                 .Select(c => c.Name)
                 .FirstOrDefaultAsync(ct);
 
+        var createdByName = await UserDisplayNames.FindAsync(
+            _db, _tenant.BusinessId, invoice.CreatedByUserId, ct);
+
         return Ok(new
         {
             invoice.Id,
@@ -350,6 +362,7 @@ public class InvoicesController : ControllerBase
             invoice.VoidReason,
             invoice.VoidedByUserId,
             invoice.CreatedByUserId,
+            createdByName,
             lines = invoice.Lines.Select(l => new
             {
                 l.ItemId,
@@ -389,6 +402,8 @@ public class InvoicesController : ControllerBase
                 "validation_error", "The void reason cannot be longer than 500 characters.", "reason");
 
         var currentUserId = User.GetUserId();
+        var createdByName = await UserDisplayNames.FindAsync(
+            _db, _tenant.BusinessId, invoice.CreatedByUserId, ct);
         var now = DateTime.UtcNow;
         var movementReason = $"Voided {invoice.Number}: {reason}";
         if (movementReason.Length > 500) movementReason = movementReason[..500];
@@ -435,7 +450,8 @@ public class InvoicesController : ControllerBase
             VoidedAt = now,
             VoidReason = reason,
             VoidedByUserId = currentUserId,
-            invoice.CreatedByUserId
+            invoice.CreatedByUserId,
+            createdByName
         });
     }
 

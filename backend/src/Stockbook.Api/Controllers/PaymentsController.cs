@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Stockbook.Api.Auth;
 using Stockbook.Api.Errors;
 using Stockbook.Api.Idempotency;
+using Stockbook.Application.Abstractions;
 using Stockbook.Domain.Entities;
 using Stockbook.Infrastructure.Persistence;
 
@@ -22,11 +23,14 @@ public record CreatePaymentRequest(
 public class PaymentsController : ControllerBase
 {
     private readonly AppDbContext _db;
+    private readonly ITenantProvider _tenant;
     private readonly IdempotencyService _idempotency;
 
-    public PaymentsController(AppDbContext db, IdempotencyService idempotency)
+    public PaymentsController(
+        AppDbContext db, ITenantProvider tenant, IdempotencyService idempotency)
     {
         _db = db;
+        _tenant = tenant;
         _idempotency = idempotency;
     }
 
@@ -84,6 +88,8 @@ public class PaymentsController : ControllerBase
                 "customerId");
 
         var currentUserId = User.GetUserId();
+        var createdByName = await UserDisplayNames.FindAsync(
+            _db, _tenant.BusinessId, currentUserId, ct);
         var payment = new Payment
         {
             CustomerId = req.CustomerId,
@@ -106,6 +112,7 @@ public class PaymentsController : ControllerBase
             payment.ReceivedAt,
             payment.Reference,
             createdByUserId = currentUserId,
+            createdByName,
             voided = false
         };
 
@@ -150,6 +157,9 @@ public class PaymentsController : ControllerBase
         if (payment is null)
             return ApiErrorResults.NotFound("payment_not_found", "Payment not found.");
 
+        var createdByName = await UserDisplayNames.FindAsync(
+            _db, _tenant.BusinessId, payment.CreatedByUserId, ct);
+
         return Ok(new
         {
             payment.Id,
@@ -162,7 +172,8 @@ public class PaymentsController : ControllerBase
             payment.VoidedAt,
             payment.VoidReason,
             payment.VoidedByUserId,
-            payment.CreatedByUserId
+            payment.CreatedByUserId,
+            createdByName
         });
     }
 
@@ -188,6 +199,8 @@ public class PaymentsController : ControllerBase
                 "validation_error", "The void reason cannot be longer than 500 characters.", "reason");
 
         var currentUserId = User.GetUserId();
+        var createdByName = await UserDisplayNames.FindAsync(
+            _db, _tenant.BusinessId, payment.CreatedByUserId, ct);
         var now = DateTime.UtcNow;
 
         // The conditional update is the claim: concurrent double-voids cannot both win.
@@ -213,7 +226,8 @@ public class PaymentsController : ControllerBase
             VoidedAt = now,
             VoidReason = reason,
             VoidedByUserId = currentUserId,
-            payment.CreatedByUserId
+            payment.CreatedByUserId,
+            createdByName
         });
     }
 

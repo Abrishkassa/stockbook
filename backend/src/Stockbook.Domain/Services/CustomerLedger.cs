@@ -30,11 +30,17 @@ public record LedgerEntry(
 
 public record CustomerLedgerReport(IReadOnlyList<LedgerEntry> Entries, AgingReport Aging)
 {
-    /// <summary>Positive: the customer owes this much. Negative: the customer has prepaid.</summary>
-    public decimal Balance => Entries.Count == 0 ? 0 : Entries[^1].Balance;
+    /// <summary>
+    /// The signed closing balance of the statement. Negative means the customer has prepaid;
+    /// the API exposes it through <see cref="CustomerCredit"/> instead of a negative balance.
+    /// </summary>
+    public decimal SignedBalance => Entries.Count == 0 ? 0 : Entries[^1].Balance;
+
+    /// <summary>What the customer still owes. Floored at zero when they have credit.</summary>
+    public decimal Balance => Math.Max(0, SignedBalance);
 
     /// <summary>The part of a prepayment that no invoice has consumed yet. Never negative.</summary>
-    public decimal CustomerCredit => Math.Max(0, -Balance);
+    public decimal CustomerCredit => Math.Max(0, -SignedBalance);
 }
 
 public static class CustomerLedger

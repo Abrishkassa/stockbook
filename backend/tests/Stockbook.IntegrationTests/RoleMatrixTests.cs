@@ -41,9 +41,18 @@ public class RoleMatrixTests
             await TestApi.GetAsync(sales, $"/api/invoices/{data.InvoiceId}"));
         Assert.All(detail.Lines, line => Assert.False(string.IsNullOrWhiteSpace(line.ItemName)));
 
-        var created = await TestApi.PostAsync(sales, "/api/invoices",
+        var createdResponse = await TestApi.PostAsync(sales, "/api/invoices",
             TestData.InvoiceBody("Credit", data.CustomerId, data.ItemId, "bag", 1, 500));
-        AssertStatus(created, HttpStatusCode.Created);
+        AssertStatus(createdResponse, HttpStatusCode.Created);
+        var created = await TestApi.SuccessAsync<InvoiceCreateDto>(createdResponse);
+        Assert.Equal("Sales A", created.CreatedByName);
+
+        var ownerPayment = await TestData.CreatePaymentAsync(
+            owner, data.CustomerId, 10, reference: $"role-{Guid.NewGuid():N}");
+        AssertStatus(await TestApi.GetAsync(owner, $"/api/payments/{ownerPayment.Id}"),
+            HttpStatusCode.OK);
+        AssertStatus(await TestApi.GetAsync(sales, $"/api/payments/{ownerPayment.Id}"),
+            HttpStatusCode.Forbidden);
 
         AssertStatus(await TestApi.PostAsync(sales, "/api/payments", new
         {
@@ -133,6 +142,7 @@ public class RoleMatrixTests
         var detail = await TestApi.SuccessAsync<InvoiceDetailDto>(
             await TestApi.GetAsync(accountant, $"/api/invoices/{data.InvoiceId}"));
         Assert.All(detail.Lines, line => Assert.False(string.IsNullOrWhiteSpace(line.ItemName)));
+        Assert.Equal("Owner A", detail.CreatedByName);
 
         var paymentResponse = await TestApi.PostAsync(accountant, "/api/payments", new
         {
@@ -142,8 +152,17 @@ public class RoleMatrixTests
             reference = $"acc-{Guid.NewGuid():N}"
         });
         var payment = await TestApi.SuccessAsync<PaymentDto>(paymentResponse);
+        Assert.Equal("Accountant A", payment.CreatedByName);
         AssertStatus(await TestApi.GetAsync(accountant, $"/api/payments/{payment.Id}"),
             HttpStatusCode.OK);
+        AssertStatus(await TestApi.GetAsync(owner, $"/api/payments/{payment.Id}"),
+            HttpStatusCode.OK);
+
+        // The response exposes the creator's display name only, not their email or role.
+        var paymentBody = await TestApi.BodyAsync(
+            await TestApi.GetAsync(accountant, $"/api/payments/{payment.Id}"));
+        Assert.Contains("\"createdByName\":\"Accountant A\"", paymentBody);
+        Assert.DoesNotContain("@test.local", paymentBody);
 
         AssertStatus(await TestApi.GetAsync(accountant, "/api/reports/daily-summary"),
             HttpStatusCode.OK);

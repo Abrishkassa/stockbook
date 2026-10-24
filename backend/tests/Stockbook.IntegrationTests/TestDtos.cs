@@ -63,6 +63,7 @@ public record InvoiceCreateDto(
     decimal Total,
     List<InvoiceWarningDto> Warnings,
     Guid CreatedByUserId,
+    string? CreatedByName,
     bool Voided);
 
 public record InvoiceListDto(
@@ -78,6 +79,7 @@ public record InvoiceListDto(
     DateTime? VoidedAt,
     string? VoidReason,
     Guid? CreatedByUserId,
+    string? CreatedByName,
     Guid? VoidedByUserId);
 
 public record InvoiceLineDto(
@@ -104,6 +106,7 @@ public record InvoiceDetailDto(
     string? VoidReason,
     Guid? VoidedByUserId,
     Guid? CreatedByUserId,
+    string? CreatedByName,
     List<InvoiceLineDto> Lines);
 
 public record VoidedInvoiceDto(
@@ -115,7 +118,8 @@ public record VoidedInvoiceDto(
     DateTime? VoidedAt,
     string? VoidReason,
     Guid? VoidedByUserId,
-    Guid? CreatedByUserId);
+    Guid? CreatedByUserId,
+    string? CreatedByName);
 
 public record PaymentDto(
     Guid Id,
@@ -128,7 +132,8 @@ public record PaymentDto(
     DateTime? VoidedAt,
     string? VoidReason,
     Guid? VoidedByUserId,
-    Guid? CreatedByUserId);
+    Guid? CreatedByUserId,
+    string? CreatedByName);
 
 public record LedgerCustomerDto(Guid Id, string Name, string? Phone, decimal? CreditLimit);
 

@@ -35,6 +35,7 @@ public class InvoiceListTests
         Assert.False(all[0].Voided);
         Assert.Equal("Credit", all[0].Type);
         Assert.Equal(20, all[0].Total);
+        Assert.Equal("Owner A", all[0].CreatedByName);
 
         var ranged = await TestData.InvoicesAsync(
             owner,

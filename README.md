@@ -64,6 +64,18 @@ again reuses the data and the running API.
 To look at the raw rows, copy the `psql:` line the script prints, paste it in PowerShell,
 then type `\dt` and `select * from "Invoices";`.
 
+### Reset local development data
+
+```powershell
+.\scripts\reset-dev.ps1
+```
+
+This is destructive and only touches the local `.pgdata` cluster. It stops the local API,
+drops and recreates the `stockbook` database, applies migrations, then runs `dev-up.ps1`
+to create the Development owner and clean demo data. Use `-NoStart` to stop with an empty
+migrated database, or `-NoSeed` to start without demo rows. It removes old smoke records
+by replacing the database, not by editing individual rows.
+
 Requirements: .NET 8 SDK, PostgreSQL installed (the script finds it automatically), and
 
 ```bash
@@ -162,17 +174,20 @@ All business endpoints are under `/api` and require `Authorization: Bearer <toke
 | `POST /api/items` | Create an item (Owner/Warehouse) |
 | `POST /api/stock/receive`, `POST /api/stock/adjust` | Stock movements |
 | `GET /api/stock/bincard/{itemId}` | Movement history |
-| `GET/POST /api/customers`, `GET/PATCH /api/customers/{id}` | Customer list with balance/overdue/last payment |
-| `GET /api/customers/{id}/ledger` | Statement and aging (Owner/Accountant) |
-| `GET/POST /api/invoices`, `GET /api/invoices/{id}` | Invoice list/detail, including item names on lines |
+| `GET/POST /api/customers`, `GET/PATCH /api/customers/{id}` | Customer list with balance/overdue/last payment; `balanceOwed` is never negative and credit is separate |
+| `GET /api/customers/{id}/ledger` | Statement and aging (Owner/Accountant); balance floored at zero, credit separate |
+| `GET/POST /api/invoices`, `GET /api/invoices/{id}` | Invoice list/detail, including item names and `createdByName` |
 | `POST /api/invoices/{id}/void` | Void with a mandatory reason (Owner) |
-| `POST /api/payments`, `GET /api/payments/{id}` | Record/read a payment |
+| `POST /api/payments`, `GET /api/payments/{id}` | Record/read a payment, including `createdByName` |
 | `POST /api/payments/{id}/void` | Void with a mandatory reason (Owner/Accountant) |
 | `GET /api/reports/daily-summary` | Sales, voids, collections, receivables, low stock, adjustments |
 
 `POST /api/invoices` and `POST /api/payments` accept an optional `Idempotency-Key` header.
 The same key and body within 24 hours replay the original response; a different body returns
 `409 idempotency_conflict`. Invoice and payment rows are never deleted or edited.
+
+Invoice and payment responses include `createdByName` (display name only, never email or
+role) so Sales and Accountant screens can show who recorded a row.
 
 Every handled error has one shape; `field` is omitted when it does not apply:
 

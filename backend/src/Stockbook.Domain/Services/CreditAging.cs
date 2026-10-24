@@ -6,8 +6,8 @@ public record AgingReport(decimal Days0To30, decimal Days31To60, decimal Days61T
 {
     /// <summary>
     /// Money the customer has paid beyond every credit invoice. It is not a receivable,
-    /// so it is kept out of the buckets and of <see cref="Total"/>; the customer ledger
-    /// shows it as a negative balance instead of silently rounding it to zero.
+    /// so it is kept out of the buckets and of <see cref="Total"/>. The API reports it
+    /// separately while the customer's outstanding balance stays at zero.
     /// </summary>
     public decimal CustomerCredit { get; init; }
 
