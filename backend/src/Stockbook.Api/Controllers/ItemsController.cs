@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Stockbook.Domain.Entities;
+using Stockbook.Domain.Services;
 using Stockbook.Infrastructure.Persistence;
 
 namespace Stockbook.Api.Controllers;
@@ -34,7 +35,7 @@ public class ItemsController : ControllerBase
             {
                 i.Id, i.Name, i.Sku, i.BaseUnit, i.ReorderLevel,
                 Balance = balance,
-                IsLow = IsLowStock(balance, i.ReorderLevel)
+                IsLow = StockCalculator.IsLowStock(balance, i.ReorderLevel)
             };
         });
         return Ok(result);
@@ -55,7 +56,7 @@ public class ItemsController : ControllerBase
         {
             item.Id, item.Name, item.Sku, item.BaseUnit, item.ReorderLevel,
             Balance = balance,
-            IsLow = IsLowStock(balance, item.ReorderLevel)
+            IsLow = StockCalculator.IsLowStock(balance, item.ReorderLevel)
         });
     }
 
@@ -79,11 +80,4 @@ public class ItemsController : ControllerBase
         await _db.SaveChangesAsync(ct);
         return CreatedAtAction(nameof(GetById), new { id = item.Id }, new { item.Id });
     }
-
-    /// <summary>
-    /// A reorder level of 0 means "no warning configured". Without the first check, every item
-    /// with no movements would have balance 0 and be reported as low stock.
-    /// </summary>
-    private static bool IsLowStock(decimal balance, decimal reorderLevel) =>
-        reorderLevel > 0 && balance <= reorderLevel;
 }
