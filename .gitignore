@@ -490,3 +490,6 @@ node_modules/
 
 # Local password-less PostgreSQL cluster used by scripts/dev-up.ps1
 .pgdata/
+
+# Local agent configuration
+opencode.json

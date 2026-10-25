@@ -1,0 +1,81 @@
+export type Role = "Owner" | "Sales" | "Warehouse" | "Accountant";
+
+export type ApiError = {
+  code: string;
+  message: string;
+  field?: string | null;
+};
+
+export type LoginResponse = {
+  token: string;
+  expiresAt: string;
+  businessId: string;
+  name: string;
+  role: Role | null;
+};
+
+export type MeResponse = {
+  id: string;
+  email: string | null;
+  displayName: string;
+  businessId: string;
+  role: Role | null;
+  isActive: boolean;
+};
+
+export type LowStockItem = {
+  itemId: string;
+  name: string;
+  baseUnit: string;
+  balance: number;
+  reorderLevel: number;
+};
+
+export type StockAdjustment = {
+  id: string;
+  itemId: string;
+  itemName: string | null;
+  unit: string | null;
+  quantity: number;
+  reason: string;
+  occurredAt: string;
+};
+
+export type AgingBuckets = {
+  days0To30: number;
+  days31To60: number;
+  days61To90: number;
+  over90: number;
+};
+
+export type DailySummary = {
+  date: string;
+  timeZone: string;
+  dayStartUtc: string;
+  dayEndUtc: string;
+  cashSales: number;
+  creditSales: number;
+  totalSales: number;
+  voids: number;
+  netSales: number;
+  collections: number;
+  paymentVoids: number;
+  netCollections: number;
+  totalOwed: number;
+  overdue: number;
+  customerCredit: number;
+  aging: AgingBuckets;
+  lowStock: LowStockItem[];
+  adjustments: StockAdjustment[];
+};
+
+export type CustomerSummary = {
+  id: string;
+  name: string;
+  phone: string | null;
+  creditLimit: number | null;
+  balanceOwed: number;
+  overdue: number;
+  customerCredit: number;
+  lastPaymentAt: string | null;
+};
