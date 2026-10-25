@@ -1,59 +1,67 @@
 ---
 name: stockbook-frontend
-description: Design and build rules for the Stockbook web app in web/ (Next.js). Phone-first screens for a Hawassa construction-materials distributor, its owner and staff. Use for any UI, component, form, styling or copy work.
+description: Design and build rules for the Stockbook web app in web/ (Next.js). Phone and desktop screens for a Hawassa construction-materials distributor, its owner and staff. Use for any UI, component, form, styling or copy work.
 ---
 
 # Stockbook frontend
 
 ## Product and users
 Stockbook tracks stock, credit sales and customer debts for small construction-materials distributors in Hawassa, Ethiopia. The owner and every staff member use it: Owner, Sales, Warehouse, Accountant.
-- The owner reads. Phone, a few times a day: "what happened today?", "who owes me?". Calm screens, big numbers.
-- Staff type. Phone or old laptop, many entries a day. Speed and not losing typed data matter more than looks.
-- Success is a sale recorded in under 30 seconds and an owner who trusts the numbers.
+- The owner reads, on a phone or a desktop: "what came in, who owes me, what is running out?" The screen must answer by color and size before the owner reads a word.
+- Staff type, many entries a day, on phones or old laptops. Speed, clear totals and never losing typed data matter most.
+- Success: a sale recorded in under 30 seconds, and an owner who trusts the numbers.
 
-## Design direction (approved mockups)
-Reference: https://claude.ai/artifact/5Utdht622ycqqMcf8hmkGK (sample data). Follow it. If you want to deviate, say why first.
-- Colors: ink #111827, muted #4B5563, ground #FFFFFF, card #F3F4F6, line #D1D5DB, accent #0B57D0, danger #B42318, warning background #FEF3C7 with text #7A4B00.
-- Red means only "money owed late" or "error". One accent color. No other colors.
-- Type: Segoe UI, system-ui, then Nirmala UI (Ethiopic fallback). Page title 26-28px bold; key numbers 24-34px extra bold; body 16px; small text 13px; nothing under 12px.
-- Layout: phone first at 390px wide. Touch targets at least 48px. Phone has a bottom bar (Home, Sale, Customers, Stock). Desktop has a left sidebar whose items depend on role.
-- The number is the hero. Plain, high contrast, readable in sunlight.
-- No gradients, shadows, dark mode, animations, illustrations or decoration. Motion only to confirm an action.
+## Design direction: "Signal"
+Reference: https://claude.ai/artifact/5Utdht622ycqqMcf8hmkGK (boards "B: Signal" for phone and "Signal: desktop Today"). Match it. If you want to deviate, say why first.
+
+Colors (define once as Tailwind theme tokens, never scatter hex values):
+- primary green #0B6B3A (buttons, links, active nav, sidebar, header band); green tint #E7F4EC
+- ink #111827; muted #4B5563; page #F3F6F4; card #FFFFFF; line #D1D5DB (rows #E5E7EB)
+- danger red #B42318; red tint #FEF3F2
+- warning amber text #7A4B00 on #FEF3C7
+
+Meaning of color (strict):
+- Green = money in, healthy, primary action.
+- Red = money owed late, or an error. Nothing else is red.
+- Amber = low stock or a warning.
+- NEVER use color alone. Every status is a pill with a word: "Overdue 62 days", "On time", "Low: 120 kg". Some users cannot tell red from green.
+
+Hierarchy (the screen must not look like a newspaper):
+- One thing leads each screen. On Today it is "Owed to you": the largest tile (44px desktop, 34px phone) with a 10px red left edge, next to a solid red "Overdue" tile.
+- Money in tables uses tabular numerals (`font-variant-numeric: tabular-nums`), right-aligned, two decimals. Money figures are bold; labels are regular and muted.
+- Use at most two weights per screen region. Type: Segoe UI, system-ui, Nirmala UI (Ethiopic fallback). Page title 26-28px bold; key numbers 28-44px bold; body 16px on phone, 14-15px in desktop tables; nothing under 12px. Line height 1.4 so Amharic does not clip.
+- Cards: white or tinted, 1px border, 14px radius, no shadows, no gradients. Inputs and buttons 10-12px radius.
+- Layout: phone first at 390px, touch targets at least 48px. Phone: green header band with a 28px curved bottom, bottom bar with Home, Sale, Customers, Stock (active = green and bold). Desktop: left sidebar in green with white text (active item white with green text); content uses the full width in a grid (tiles in a row, panels side by side), not one narrow column.
+- Empty days must not look dead. Today always shows a "Last 7 days" strip (sales, collected) and "Last sale: <date>". Hide lines that are only zeros (for example voids when 0).
+- Motion only to confirm an action. Icons are allowed when they carry meaning; no decorative illustrations.
 
 ## Money and data rules (non-negotiable)
 - The server is the source of truth for every total, balance and stock number. Client totals are previews only; replace them with the server's response.
 - Never use floating-point math for money. Preview with integer cents or a decimal library. Display as `12,000.00 ETB`.
-- Dates and "today" use the Africa/Addis_Ababa time zone. Never `toISOString().slice(0, 10)`. Backend timestamps are UTC; convert for display.
+- Dates and "today" use Africa/Addis_Ababa. Never `toISOString().slice(0, 10)`. Backend timestamps are UTC; convert for display.
 - Do not add date fields to sale or payment forms. Always use today until the backend backdating rule exists.
-- Create an `Idempotency-Key` (UUID) when a create form OPENS, send it as a header, reuse it on retry, make a new one after success. Disable the submit button while pending.
-- A failed save never clears the form. Show what failed and let the user retry.
-- Errors from the API are `{ code, message, field? }`. Show `message`, attach it to `field` when given. 401 sends the user to login. 403 shows "You don't have access to this."
-- The JWT lives in an httpOnly, Secure, SameSite=Lax cookie, set and read by Next.js route handlers that proxy to the API. Never put it in localStorage or in client code.
-- Read the role from `GET /api/auth/me`. Hide menu items by role, but remember the server is what enforces it.
-- Customer balance is never negative. Show `customerCredit` as a separate line ("Credit: 8,000 ETB"). A ledger entry's running balance can be negative: label it as credit, not as an error.
-- Voided invoices and payments stay visible with a "Voided" badge and are excluded from totals.
+- Create an `Idempotency-Key` (UUID) when a create form OPENS, send it as a header, reuse it on retry, make a new one after success. Disable submit while pending.
+- A failed save never clears the form.
+- API errors are `{ code, message, field? }`. Show `message`, attach to `field` when given. 401 goes to login. 403 shows "You don't have access to this."
+- The JWT lives in an httpOnly cookie set by Next.js route handlers. Never in localStorage or client code.
+- Call `requireSession(roles)` at the top of EVERY page and route handler, before any data fetch. Hiding menu items is not security; the backend enforces roles.
+- Customer balance is never negative; show `customerCredit` as its own line. A ledger entry's running balance can be negative: label it as credit.
+- Voided invoices and payments stay visible with a "Voided" pill and are excluded from totals.
 
 ## Screens and states
-- Every screen has loading, empty and error states. An empty state tells the user the next action.
-- Build order: login, Today (owner), customers and ledger, record payment, new sale, stock and items, invoice history.
-- Before each screen, write one sentence: the screen's one job. List the API calls it uses. Then build.
+Every screen has loading, empty and error states. Empty states say the next action. Build order: login, Today, customers and ledger, record payment, new sale, stock and items, invoice history. Before each screen write one sentence: its one job, and the API calls it uses.
 
 ## Copy
-- Sentence case, plain verbs, the owner's words: "Who owes you", "Running low", not "Accounts receivable".
-- A button names its action ("Save sale"). The confirmation repeats it ("Sale saved").
-- Errors say what happened and how to fix it. No apologies, no vague text.
-- Put all user-facing strings in one place so Amharic can be added later. English first.
+Sentence case, plain verbs, owner words: "Who owes most", "Running low". Buttons name the action ("Save sale"); confirmations repeat it ("Sale saved"). Errors say what happened and how to fix it. All strings live in one file so Amharic can be added later. English first.
 
 ## Avoid (marks of generated UI)
-Cream-and-terracotta palettes, near-black with neon accent, identical rounded cards with soft shadows, all-caps labels above headings, arrows on buttons, numbered markers on things that aren't a sequence, one accented word in a headline, gradient washes.
+Cream-and-terracotta palettes, near-black with neon accent, identical rounded cards with soft shadows, all-caps labels above headings, arrows on buttons, numbered markers on things that are not a sequence, one accented word in a headline, gradient washes, a single narrow text column on a wide screen.
 
 ## Stack limits
-Next.js App Router, TypeScript, Tailwind. shadcn/ui only for components you actually need. React Hook Form with Zod for forms, TanStack Query for client-side API data. No Redux, chart library, extra UI kit, PWA or offline mode. Ask before adding any package.
+Next.js App Router, TypeScript, Tailwind. React Hook Form with Zod for forms. Ask before adding any package. No Redux, chart library, extra UI kit, PWA or offline mode.
 
 ## Working rules
-- One branch per task. Never merge. Never push to main. Do not use stored Git credentials or tokens.
-- Run lint, typecheck and build before reporting. Report real output.
-- Explain non-obvious code, because the owner of this project is learning.
+One branch per task. Never merge. Never push to main. Do not use stored Git credentials or tokens. Run lint, typecheck, test and build before reporting; report real output. Explain non-obvious code; the owner of this project is learning.
 
 ## Done means
-Works at 390px and at desktop width. Keyboard focus visible. Text contrast at least 4.5:1. Loading, empty and error states exist. No console errors. No secrets in the repo. API types come from one typed client, not hand-written per screen.
+Works at 390px and at 1280px. Keyboard focus visible. Text contrast at least 4.5:1. Loading, empty and error states exist. No console errors. No secrets in the repo. API types come from one typed client.
