@@ -35,10 +35,7 @@ export function LoginForm() {
     defaultValues: { email: "", password: "" },
   });
 
-  const passwordDescribedBy =
-    [errors.password ? "password-error" : null, formError ? "form-error" : null]
-      .filter(Boolean)
-      .join(" ") || undefined;
+  const passwordDescribedBy = errors.password ? "password-error" : undefined;
 
   const onSubmit = handleSubmit(async (values) => {
     clearErrors();
@@ -87,7 +84,12 @@ export function LoginForm() {
   });
 
   return (
-    <form className="mt-8 space-y-5" onSubmit={onSubmit} noValidate>
+    <form
+      className="space-y-5"
+      onSubmit={onSubmit}
+      noValidate
+      aria-describedby={formError ? "form-error" : undefined}
+    >
       <div>
         <label
           className="block text-small font-semibold text-ink"
@@ -100,7 +102,7 @@ export function LoginForm() {
           type="email"
           autoComplete="email"
           inputMode="email"
-          className="mt-2 h-12 w-full rounded-md border border-line bg-ground px-3 text-body text-ink"
+          className="mt-2 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink focus-visible:border-primary"
           aria-invalid={errors.email ? "true" : "false"}
           aria-describedby={errors.email ? "email-error" : undefined}
           {...register("email")}
@@ -123,8 +125,8 @@ export function LoginForm() {
           id="password"
           type="password"
           autoComplete="current-password"
-          className="mt-2 h-12 w-full rounded-md border border-line bg-ground px-3 text-body text-ink"
-          aria-invalid={errors.password || formError ? "true" : "false"}
+          className="mt-2 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink focus-visible:border-primary"
+          aria-invalid={errors.password ? "true" : "false"}
           aria-describedby={passwordDescribedBy}
           {...register("password")}
         />
@@ -133,21 +135,22 @@ export function LoginForm() {
             {errors.password.message}
           </p>
         ) : null}
-        {formError ? (
-          <p id="form-error" className="mt-2 text-small text-danger" role="alert">
-            {formError}
-          </p>
-        ) : null}
       </div>
 
       <button
         type="submit"
         disabled={isSubmitting}
         aria-busy={isSubmitting}
-        className="h-14 w-full rounded-md bg-accent text-body font-bold text-white disabled:opacity-60"
+        className="h-14 w-full rounded-control bg-primary text-body font-bold text-white disabled:opacity-60"
       >
         {strings.login.submit}
       </button>
+
+      {formError ? (
+        <p id="form-error" className="text-small text-danger" role="alert">
+          {formError}
+        </p>
+      ) : null}
     </form>
   );
 }

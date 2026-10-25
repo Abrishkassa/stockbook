@@ -29,7 +29,7 @@ export function AppNav({ items, variant }: AppNavProps) {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={`flex min-h-touch flex-1 items-center justify-center px-1 text-small ${
-                active ? "font-bold text-accent" : "font-semibold text-muted"
+                active ? "font-bold text-primary" : "font-semibold text-muted"
               }`}
             >
               {item.label}
@@ -52,8 +52,10 @@ export function AppNav({ items, variant }: AppNavProps) {
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`flex min-h-touch items-center rounded-md px-2 text-body ${
-              active ? "font-bold text-accent" : "font-semibold text-muted"
+            className={`flex min-h-touch items-center rounded-control px-3 text-body ${
+              active
+                ? "bg-card font-bold text-primary"
+                : "font-semibold text-primary-tint hover:bg-primary-tint/10"
             }`}
           >
             {item.label}
