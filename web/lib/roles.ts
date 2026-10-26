@@ -27,6 +27,22 @@ export const OWNER_SALES_WAREHOUSE: readonly Role[] = [
   ROLES.warehouse,
 ];
 
+/**
+ * Role sets used by both the pages and the nav. The pages pass these to requireSession,
+ * so the guard and the test that checks it cannot drift apart.
+ */
+export const CUSTOMER_LIST_ROLES = OWNER_SALES_ACCOUNTANT;
+export const CUSTOMER_CREATE_ROLES = OWNER_SALES;
+export const CUSTOMER_LEDGER_ROLES = OWNER_ACCOUNTANT;
+
+export function canCreateCustomer(role: Role | null): boolean {
+  return role !== null && CUSTOMER_CREATE_ROLES.includes(role);
+}
+
+export function canViewCustomerLedger(role: Role | null): boolean {
+  return role !== null && CUSTOMER_LEDGER_ROLES.includes(role);
+}
+
 export function isRole(value: string | null | undefined): value is Role {
   return (
     value === ROLES.owner ||

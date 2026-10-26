@@ -38,6 +38,14 @@ function toCents(value: MoneyValue): bigint {
   return negative ? -cents : cents;
 }
 
+/**
+ * Exact cents for comparisons. The private `toCents` is the single implementation, so a
+ * comparison can never disagree with what is displayed.
+ */
+export function etbToCents(value: MoneyValue): bigint {
+  return toCents(value);
+}
+
 export function formatEtbAmount(value: MoneyValue): string {
   const { negative, whole, fraction } = parseMoney(value);
   return `${negative ? "-" : ""}${groupThousands(whole)}.${fraction}`;

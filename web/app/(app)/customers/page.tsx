@@ -1,17 +1,34 @@
-import { PlaceholderPage } from "@/components/placeholder-page";
-import { OWNER_SALES_ACCOUNTANT } from "@/lib/roles";
+import { redirect } from "next/navigation";
+import { CustomerListScreen } from "@/components/customers/customer-list-screen";
+import {
+  CUSTOMER_LIST_ROLES,
+  canCreateCustomer,
+  canViewCustomerLedger,
+} from "@/lib/roles";
+import { getCustomers } from "@/lib/server/customers";
+import { UnauthorizedError } from "@/lib/server/errors";
 import { requireSession } from "@/lib/server/session";
-import { strings } from "@/lib/strings";
 
-// One job: reserve /customers without calling customer APIs yet.
-// API calls: /api/auth/me via requireSession only.
+// One job: show who owes money and how late, and open a ledger or a new customer.
+// API calls: /api/auth/me via requireSession, then GET /api/customers.
 export default async function CustomersPage() {
-  await requireSession(OWNER_SALES_ACCOUNTANT);
+  const { token, user } = await requireSession(CUSTOMER_LIST_ROLES);
+
+  let customers;
+  try {
+    customers = await getCustomers(token);
+  } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      redirect("/api/session/expired");
+    }
+    throw error;
+  }
 
   return (
-    <PlaceholderPage
-      title={strings.placeholders.customersTitle}
-      body={strings.placeholders.customersBody}
+    <CustomerListScreen
+      customers={customers}
+      canCreate={canCreateCustomer(user.role)}
+      canViewLedger={canViewCustomerLedger(user.role)}
     />
   );
 }

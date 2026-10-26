@@ -80,6 +80,67 @@ export type CustomerSummary = {
   lastPaymentAt: string | null;
 };
 
+export type CustomerDetail = {
+  id: string;
+  name: string;
+  phone: string | null;
+  creditLimit: number | null;
+};
+
+export type LedgerEntryType = "CashInvoice" | "CreditInvoice" | "Payment";
+
+export type LedgerEntry = {
+  date: string;
+  type: LedgerEntryType;
+  reference: string;
+  amount: number;
+  balance: number;
+  affectsBalance: boolean;
+};
+
+export type CustomerLedger = {
+  customer: CustomerDetail;
+  asOf: string;
+  balance: number;
+  customerCredit: number;
+  aging: {
+    days0To30: number;
+    days31To60: number;
+    days61To90: number;
+    over90: number;
+    total: number;
+    overdue: number;
+  };
+  entries: LedgerEntry[];
+};
+
+export type PaymentMethod = "Cash" | "BankTransfer" | "MobileMoney" | "Cheque";
+
+export type PaymentResponse = {
+  id: string;
+  customerId: string;
+  amount: number;
+  method: PaymentMethod;
+  receivedAt: string;
+  reference: string | null;
+  createdByUserId: string | null;
+  createdByName: string | null;
+  voided: boolean;
+};
+
+export type CreateCustomerInput = {
+  name: string;
+  phone?: string | null;
+  creditLimit?: number | null;
+};
+
+export type CreatePaymentInput = {
+  customerId: string;
+  amount: number;
+  method: PaymentMethod;
+  reference?: string | null;
+};
+
 export type InvoiceListItem = {
   id: string;
   number: string;

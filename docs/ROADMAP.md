@@ -43,6 +43,10 @@ Realistic pace alongside a full-time job. Each phase ends with something you can
 
 ## Known follow-ups
 - If Today takes longer than ~1s to load, add a daily-summary range endpoint.
+- Backend: include voided ledger entries with a `voided` flag (excluded from totals);
+  add a payments list endpoint.
+- Backend bug: `POST /api/customers` must reject `creditLimit` from non-Owner roles (403).
+  Do before any real user.
 
 ## Week 6: pilot
 - [ ] Excel/CSV import for existing stock lists and customer balances

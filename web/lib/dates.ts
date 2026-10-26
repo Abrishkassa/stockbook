@@ -35,6 +35,11 @@ export function formatAddisDate(date: string): string {
   return `${day} ${MONTHS[month - 1]} ${year}`;
 }
 
+/** Converts a UTC instant from the API to the Addis calendar date (YYYY-MM-DD). */
+export function addisDateFromInstant(instant: string): string {
+  return addisToday(new Date(instant));
+}
+
 export function formatAddisShortDate(date: string): string {
   const [, month, day] = date.split("-").map(Number);
 
