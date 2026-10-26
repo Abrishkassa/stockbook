@@ -3,29 +3,39 @@
 @theme {
   --font-sans: "Segoe UI", system-ui, "Nirmala UI", sans-serif;
 
-  --color-ground: #ffffff;
+  --color-primary: #0b6b3a;
+  --color-primary-tint: #e7f4ec;
   --color-ink: #111827;
   --color-muted: #4b5563;
-  --color-card: #f3f4f6;
+  --color-page: #f3f6f4;
+  --color-card: #ffffff;
   --color-line: #d1d5db;
-  --color-accent: #0b57d0;
+  --color-row: #e5e7eb;
   --color-danger: #b42318;
+  --color-danger-tint: #fef3f2;
   --color-warning-bg: #fef3c7;
   --color-warning-text: #7a4b00;
 
   --text-hero: 2.125rem;
-  --text-hero--line-height: 2.5rem;
+  --text-hero--line-height: 1.1;
+  --text-hero-lg: 2.75rem;
+  --text-hero-lg--line-height: 1.1;
   --text-page-title: 1.75rem;
-  --text-page-title--line-height: 2.125rem;
-  --text-stat: 1.875rem;
-  --text-stat--line-height: 2.25rem;
+  --text-page-title--line-height: 1.4;
+  --text-stat: 1.75rem;
+  --text-stat--line-height: 1.2;
   --text-body: 1rem;
-  --text-body--line-height: 1.5rem;
+  --text-body--line-height: 1.4;
+  --text-table: 0.9375rem;
+  --text-table--line-height: 1.4;
   --text-small: 0.8125rem;
-  --text-small--line-height: 1.125rem;
+  --text-small--line-height: 1.4;
 
   --spacing-touch: 3rem;
   --spacing-page: 1rem;
+  --radius-card: 0.875rem;
+  --radius-control: 0.75rem;
+  --radius-header: 1.75rem;
 }
 
 @layer base {
@@ -34,15 +44,16 @@
   }
 
   html {
-    background-color: var(--color-ground);
+    background-color: var(--color-page);
   }
 
   body {
-    background-color: var(--color-ground);
+    background-color: var(--color-page);
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
+    -webkit-font-smoothing: antialiased;
   }
 
   button,
@@ -51,7 +62,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }
 }

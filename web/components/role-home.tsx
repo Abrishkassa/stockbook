@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { strings } from "@/lib/strings";
 
 type RoleHomeProps = {
   title: string;
@@ -14,18 +15,24 @@ export function RoleHome({
   actionHref,
 }: RoleHomeProps) {
   return (
-    <div className="space-y-6">
+    <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
       <header>
-        <h1 className="text-page-title font-bold text-ink">{title}</h1>
-        <p className="mt-2 text-muted">{body}</p>
+        <p className="text-small font-semibold text-primary">{strings.appName}</p>
+        <h1 className="mt-1 text-page-title font-bold text-ink">{title}</h1>
+        <p className="mt-2 max-w-prose text-muted">{body}</p>
       </header>
 
-      <Link
-        href={actionHref}
-        className="flex min-h-touch w-full items-center justify-center rounded-md bg-accent px-4 text-body font-bold text-white"
-      >
-        {actionLabel}
-      </Link>
+      <div className="rounded-card border border-line bg-card p-5 md:p-6">
+        <p className="text-small font-semibold text-muted">
+          {strings.roleHome.nextStep}
+        </p>
+        <Link
+          href={actionHref}
+          className="mt-3 flex min-h-touch w-full items-center justify-center rounded-control bg-primary px-4 text-body font-bold text-white"
+        >
+          {actionLabel}
+        </Link>
+      </div>
     </div>
   );
 }

@@ -41,6 +41,9 @@ Realistic pace alongside a full-time job. Each phase ends with something you can
 - [ ] Daily summary job (hosted service) sending `DailySummaryBuilder.ToMessage` by Telegram
 - [ ] Simple web dashboard: low stock, overdue credit
 
+## Known follow-ups
+- If Today takes longer than ~1s to load, add a daily-summary range endpoint.
+
 ## Week 6: pilot
 - [ ] Excel/CSV import for existing stock lists and customer balances
 - [ ] Deploy to a VPS with HTTPS, daily `pg_dump` backups copied off the server (and restore tested once)

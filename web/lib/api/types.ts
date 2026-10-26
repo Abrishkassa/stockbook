@@ -79,3 +79,20 @@ export type CustomerSummary = {
   customerCredit: number;
   lastPaymentAt: string | null;
 };
+
+export type InvoiceListItem = {
+  id: string;
+  number: string;
+  issuedAt: string;
+  type: "Cash" | "Credit";
+  customerId: string | null;
+  customerName: string | null;
+  dueDate: string | null;
+  total: number;
+  voided: boolean;
+  voidedAt: string | null;
+  voidReason: string | null;
+  createdByUserId: string | null;
+  createdByName: string | null;
+  voidedByUserId: string | null;
+};

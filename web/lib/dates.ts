@@ -34,3 +34,31 @@ export function formatAddisDate(date: string): string {
 
   return `${day} ${MONTHS[month - 1]} ${year}`;
 }
+
+export function formatAddisShortDate(date: string): string {
+  const [, month, day] = date.split("-").map(Number);
+
+  return `${day} ${MONTHS[month - 1]}`;
+}
+
+/**
+ * Returns Addis calendar dates oldest first, ending at endDate. UTC arithmetic keeps the
+ * range at exactly `days` entries even when it crosses a month or year boundary.
+ */
+export function addisDateRange(endDate: string, days: number): string[] {
+  if (!Number.isInteger(days) || days < 1) {
+    throw new Error("days must be a positive integer");
+  }
+
+  const [year, month, day] = endDate.split("-").map(Number);
+  const end = Date.UTC(year, month - 1, day);
+
+  return Array.from({ length: days }, (_, index) => {
+    const date = new Date(end - (days - 1 - index) * 86_400_000);
+    const dateYear = date.getUTCFullYear();
+    const dateMonth = String(date.getUTCMonth() + 1).padStart(2, "0");
+    const dateDay = String(date.getUTCDate()).padStart(2, "0");
+
+    return `${dateYear}-${dateMonth}-${dateDay}`;
+  });
+}
