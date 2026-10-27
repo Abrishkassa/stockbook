@@ -2,7 +2,14 @@ using Stockbook.Domain.Entities;
 
 namespace Stockbook.Domain.Services;
 
-public record BinCardEntry(DateTime Date, MovementType Type, decimal Change, decimal RunningBalance, string? Reason);
+public record BinCardEntry(
+    DateTime Date,
+    MovementType Type,
+    decimal Change,
+    decimal RunningBalance,
+    string? Reason,
+    string? SupplierName,
+    string? DocumentRef);
 
 public static class StockCalculator
 {
@@ -25,7 +32,9 @@ public static class StockCalculator
         foreach (var m in movementsForItem.OrderBy(m => m.OccurredAt))
         {
             running += m.Quantity;
-            result.Add(new BinCardEntry(m.OccurredAt, m.Type, m.Quantity, running, m.Reason));
+            result.Add(new BinCardEntry(
+                m.OccurredAt, m.Type, m.Quantity, running, m.Reason,
+                m.SupplierName, m.DocumentRef));
         }
         return result;
     }

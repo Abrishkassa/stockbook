@@ -48,6 +48,23 @@ public record CustomerDto(
 
 public record CustomerBasicDto(Guid Id, string Name, string? Phone, decimal? CreditLimit);
 
+public record CustomerDetailDto(
+    Guid Id,
+    string Name,
+    string? Phone,
+    decimal? CreditLimit,
+    decimal BalanceOwed,
+    decimal Overdue,
+    decimal CustomerCredit);
+
+public record ReceivingAccountDto(
+    Guid Id,
+    string Name,
+    string AccountNumber,
+    string? HolderName,
+    string Type,
+    bool IsActive);
+
 public record InvoiceWarningDto(
     string Code,
     Guid ItemId,
@@ -64,7 +81,11 @@ public record InvoiceCreateDto(
     List<InvoiceWarningDto> Warnings,
     Guid CreatedByUserId,
     string? CreatedByName,
-    bool Voided);
+    bool Voided,
+    string? PaymentMethod = null,
+    Guid? ReceivingAccountId = null,
+    string? ReceivingAccountName = null,
+    string? PaymentReference = null);
 
 public record InvoiceListDto(
     Guid Id,
@@ -80,7 +101,11 @@ public record InvoiceListDto(
     string? VoidReason,
     Guid? CreatedByUserId,
     string? CreatedByName,
-    Guid? VoidedByUserId);
+    Guid? VoidedByUserId,
+    string? PaymentMethod = null,
+    Guid? ReceivingAccountId = null,
+    string? ReceivingAccountName = null,
+    string? PaymentReference = null);
 
 public record InvoiceLineDto(
     Guid ItemId,
@@ -108,7 +133,11 @@ public record InvoiceDetailDto(
     Guid? CreatedByUserId,
     string? CreatedByName,
     List<InvoiceLineDto> Lines,
-    string? VoidedByName = null);
+    string? VoidedByName = null,
+    string? PaymentMethod = null,
+    Guid? ReceivingAccountId = null,
+    string? ReceivingAccountName = null,
+    string? PaymentReference = null);
 
 public record VoidedInvoiceDto(
     Guid Id,
@@ -143,7 +172,9 @@ public record PaymentDto(
     string? VoidReason,
     Guid? VoidedByUserId,
     Guid? CreatedByUserId,
-    string? CreatedByName);
+    string? CreatedByName,
+    Guid? ReceivingAccountId = null,
+    string? ReceivingAccountName = null);
 
 public record PaymentListDto(
     Guid Id,
@@ -157,7 +188,9 @@ public record PaymentListDto(
     DateTime? VoidedAt,
     string? VoidReason,
     Guid? CreatedByUserId,
-    string? CreatedByName);
+    string? CreatedByName,
+    Guid? ReceivingAccountId = null,
+    string? ReceivingAccountName = null);
 
 public record LedgerCustomerDto(Guid Id, string Name, string? Phone, decimal? CreditLimit);
 
@@ -234,4 +267,92 @@ public record BinCardEntryDto(
     int Type,
     decimal Change,
     decimal RunningBalance,
-    string? Reason);
+    string? Reason,
+    string? SupplierName = null,
+    string? DocumentRef = null);
+
+public record CollectionLineDto(
+    Guid Id,
+    string Kind,
+    string? Number,
+    Guid? CustomerId,
+    string? CustomerName,
+    decimal Amount,
+    string Method,
+    Guid? ReceivingAccountId,
+    string? ReceivingAccountName,
+    string? Reference,
+    DateTime OccurredAt,
+    bool Voided,
+    DateTime? VoidedAt);
+
+public record CollectionAccountTotalDto(
+    Guid? ReceivingAccountId,
+    string? ReceivingAccountName,
+    decimal Amount);
+
+public record CollectionTotalsDto(
+    decimal Cash,
+    List<CollectionAccountTotalDto> Bank,
+    List<CollectionAccountTotalDto> Mobile);
+
+public record CollectionCurrentDto(
+    Guid UserId,
+    decimal ExpectedCash,
+    int ItemCount,
+    List<CollectionLineDto> Items,
+    CollectionTotalsDto Totals);
+
+public record CollectionSubmissionDto(
+    Guid Id,
+    Guid UserId,
+    string? UserName,
+    DateTime SubmittedAt,
+    decimal ExpectedCash,
+    decimal DeclaredCash,
+    decimal Difference,
+    string? Note,
+    string Status,
+    Guid? ConfirmedByUserId,
+    string? ConfirmedByName,
+    DateTime? ConfirmedAt,
+    decimal VoidedAfterSubmission,
+    bool ChangedAfterSubmission,
+    List<CollectionLineDto> Lines);
+
+public record CollectionConfirmDto(
+    Guid Id,
+    Guid UserId,
+    string Status,
+    Guid? ConfirmedByUserId,
+    string? ConfirmedByName,
+    DateTime? ConfirmedAt,
+    decimal ExpectedCash,
+    decimal DeclaredCash,
+    decimal Difference);
+
+public record MovementRowDto(
+    Guid Id,
+    Guid ItemId,
+    string? ItemName,
+    string? Unit,
+    string Type,
+    decimal Quantity,
+    string? Reason,
+    string? SupplierName,
+    string? DocumentRef,
+    DateTime OccurredAt,
+    decimal? UnitCost = null,
+    Guid? InvoiceId = null,
+    string? InvoiceNumber = null,
+    string? CustomerName = null);
+
+public record DailyMovementTotalDto(
+    string Date,
+    decimal Received,
+    decimal Sold,
+    decimal Adjusted);
+
+public record StockMovementsDto(
+    List<MovementRowDto> Movements,
+    List<DailyMovementTotalDto> DailyTotals);

@@ -12,6 +12,7 @@ public static class IdempotencyOperations
     public const string PaymentCreate = "payment.create";
     public const string StockReceive = "stock.receive";
     public const string StockAdjust = "stock.adjust";
+    public const string CollectionSubmit = "collection.submit";
 
     public static string? Location(string operation, Guid? resourceId) => operation switch
     {

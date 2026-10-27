@@ -198,6 +198,55 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
                     b.ToTable("Customers");
                 });
 
+            modelBuilder.Entity("Stockbook.Domain.Entities.DailySubmission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ConfirmedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ConfirmedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("DeclaredCash")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("Difference")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("ExpectedCash")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BusinessId", "SubmittedAt");
+
+                    b.HasIndex("BusinessId", "UserId", "SubmittedAt");
+
+                    b.ToTable("DailySubmissions");
+                });
+
             modelBuilder.Entity("Stockbook.Domain.Entities.Invoice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -219,10 +268,24 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("IssuedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("Method")
+                        .HasColumnType("integer")
+                        .HasColumnName("PaymentMethod");
+
                     b.Property<string>("Number")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
+
+                    b.Property<string>("PaymentReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("ReceivingAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SubmissionId")
+                        .HasColumnType("uuid");
 
                     b.Property<int>("Type")
                         .HasColumnType("integer");
@@ -241,10 +304,16 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CustomerId");
 
+                    b.HasIndex("ReceivingAccountId");
+
+                    b.HasIndex("SubmissionId");
+
                     b.HasIndex("BusinessId", "IssuedAt");
 
                     b.HasIndex("BusinessId", "Number")
                         .IsUnique();
+
+                    b.HasIndex("BusinessId", "SubmissionId");
 
                     b.HasIndex("BusinessId", "CustomerId", "IssuedAt");
 
@@ -322,9 +391,15 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("ReceivedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("ReceivingAccountId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Reference")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("SubmissionId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("VoidReason")
                         .HasMaxLength(500)
@@ -340,11 +415,53 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CustomerId");
 
+                    b.HasIndex("ReceivingAccountId");
+
+                    b.HasIndex("SubmissionId");
+
                     b.HasIndex("BusinessId", "ReceivedAt");
+
+                    b.HasIndex("BusinessId", "SubmissionId");
 
                     b.HasIndex("BusinessId", "CustomerId", "ReceivedAt");
 
                     b.ToTable("Payments");
+                });
+
+            modelBuilder.Entity("Stockbook.Domain.Entities.ReceivingAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("HolderName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BusinessId", "IsActive", "Name");
+
+                    b.ToTable("ReceivingAccounts");
                 });
 
             modelBuilder.Entity("Stockbook.Domain.Entities.StockMovement", b =>
@@ -358,6 +475,10 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("CreatedByUserId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("DocumentRef")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<Guid?>("InvoiceId")
                         .HasColumnType("uuid");
@@ -376,14 +497,24 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<string>("SupplierName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<int>("Type")
                         .HasColumnType("integer");
+
+                    b.Property<decimal?>("UnitCost")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
 
                     b.HasKey("Id");
 
                     b.HasIndex("InvoiceId");
 
                     b.HasIndex("ItemId");
+
+                    b.HasIndex("BusinessId", "OccurredAt");
 
                     b.HasIndex("BusinessId", "ItemId", "OccurredAt");
 
@@ -581,6 +712,15 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Stockbook.Domain.Entities.DailySubmission", b =>
+                {
+                    b.HasOne("Stockbook.Domain.Entities.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Stockbook.Domain.Entities.Invoice", b =>
                 {
                     b.HasOne("Stockbook.Domain.Entities.Business", null)
@@ -592,6 +732,16 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
                     b.HasOne("Stockbook.Domain.Entities.Customer", null)
                         .WithMany()
                         .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Stockbook.Domain.Entities.ReceivingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("ReceivingAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Stockbook.Domain.Entities.DailySubmission", null)
+                        .WithMany()
+                        .HasForeignKey("SubmissionId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.OwnsMany("Stockbook.Domain.Entities.InvoiceLine", "Lines", b1 =>
@@ -711,6 +861,25 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
                     b.HasOne("Stockbook.Domain.Entities.Customer", null)
                         .WithMany()
                         .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Stockbook.Domain.Entities.ReceivingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("ReceivingAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Stockbook.Domain.Entities.DailySubmission", null)
+                        .WithMany()
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Stockbook.Domain.Entities.ReceivingAccount", b =>
+                {
+                    b.HasOne("Stockbook.Domain.Entities.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

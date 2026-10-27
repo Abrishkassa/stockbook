@@ -11,6 +11,14 @@ public class Invoice : TenantEntity
     public DateTime? DueDate { get; set; }
     public List<InvoiceLine> Lines { get; set; } = new();
 
+    /// <summary>Cash is the method for an ordinary paid sale. Credit invoices have no method.</summary>
+    public PaymentMethod? Method { get; set; }
+    public Guid? ReceivingAccountId { get; set; }
+    public string? PaymentReference { get; set; }
+
+    /// <summary>Set when the invoice is included in a daily collection submission.</summary>
+    public Guid? SubmissionId { get; set; }
+
     /// <summary>Who created the invoice. No FK: users are never hard-deleted.</summary>
     public Guid? CreatedByUserId { get; set; }
 
@@ -91,8 +99,12 @@ public class Payment : TenantEntity
     public Guid CustomerId { get; set; }
     public decimal Amount { get; set; }
     public PaymentMethod Method { get; set; }
+    public Guid? ReceivingAccountId { get; set; }
     public DateTime ReceivedAt { get; set; } = DateTime.UtcNow;
     public string? Reference { get; set; }
+
+    /// <summary>Set when the payment is included in a daily collection submission.</summary>
+    public Guid? SubmissionId { get; set; }
 
     /// <summary>Who recorded the payment. No FK: users are never hard-deleted.</summary>
     public Guid? CreatedByUserId { get; set; }

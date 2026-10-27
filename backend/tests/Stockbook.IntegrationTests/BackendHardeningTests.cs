@@ -53,12 +53,13 @@ public class BackendHardeningTests
 
         var olderDate = TestData.Today.AddDays(-30);
         var newerDate = TestData.Today.AddDays(-10);
+        var bank = await TestData.CreateAccountAsync(owner, type: "Bank");
         var older = await TestData.CreatePaymentAsync(
             owner, customer.Id, 100, "Cash", TestData.MiddayUtc(olderDate),
             reference: $"older-{Guid.NewGuid():N}");
         var newer = await TestData.CreatePaymentAsync(
             owner, customer.Id, 250, "BankTransfer", TestData.MiddayUtc(newerDate),
-            reference: $"newer-{Guid.NewGuid():N}");
+            reference: $"newer-{Guid.NewGuid():N}", receivingAccountId: bank.Id);
         await TestData.CreatePaymentAsync(
             owner, otherCustomer.Id, 900, "Cash", TestData.MiddayUtc(newerDate),
             reference: $"other-{Guid.NewGuid():N}");

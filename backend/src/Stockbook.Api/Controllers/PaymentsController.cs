@@ -16,9 +16,10 @@ public record CreatePaymentRequest(
     decimal Amount,
     string? Method,
     DateTime? Date,
-    string? Reference);
+    string? Reference,
+    Guid? ReceivingAccountId);
 
-[Authorize(Roles = Roles.OwnerAccountant)]
+[Authorize(Roles = Roles.OwnerSalesAccountant)]
 [ApiController]
 [Route("api/payments")]
 public class PaymentsController : ControllerBase
@@ -68,7 +69,8 @@ public class PaymentsController : ControllerBase
             return ApiErrorResults.BadRequest(
                 "validation_error", "Amount must be at least 0.01 ETB.", "amount");
 
-        if (!Enum.TryParse<PaymentMethod>(req.Method, ignoreCase: true, out var method))
+        if (!Enum.TryParse<PaymentMethod>(req.Method, ignoreCase: true, out var method)
+            || !Enum.IsDefined(method))
             return ApiErrorResults.BadRequest(
                 "unknown_payment_method",
                 $"Unknown payment method '{req.Method}'. Use Cash, BankTransfer, MobileMoney or Cheque.",
@@ -78,6 +80,12 @@ public class PaymentsController : ControllerBase
         if (reference is { Length: > 100 })
             return ApiErrorResults.BadRequest(
                 "validation_error", "Reference cannot be longer than 100 characters.", "reference");
+
+        var (receivingAccount, ruleError) = await ReceivingAccountRules.ValidateAsync(
+            _db, method, req.ReceivingAccountId, reference, "reference", ct);
+        if (ruleError is not null)
+            return ApiErrorResults.BadRequest(
+                ruleError.Code, ruleError.Message, ruleError.Field);
 
         // The query filter hides other tenants' customers, so another business's id
         // looks exactly like an id that does not exist.
@@ -96,6 +104,7 @@ public class PaymentsController : ControllerBase
             CustomerId = req.CustomerId,
             Amount = amount,
             Method = method,
+            ReceivingAccountId = receivingAccount?.Id,
             // Only the Owner may backdate a receipt; staff input uses server time so a
             // past day's collections report cannot be rewritten after the fact.
             ReceivedAt = Dates.AsUtc(
@@ -115,6 +124,8 @@ public class PaymentsController : ControllerBase
             payment.CustomerId,
             payment.Amount,
             method = payment.Method.ToString(),
+            payment.ReceivingAccountId,
+            receivingAccountName = receivingAccount?.Name,
             payment.ReceivedAt,
             payment.Reference,
             createdByUserId = currentUserId,
@@ -161,6 +172,7 @@ public class PaymentsController : ControllerBase
     /// remain visible so the list can explain a past receipt that was later reversed.
     /// </summary>
     [HttpGet]
+    [Authorize(Roles = Roles.OwnerAccountant)]
     public async Task<IActionResult> List(
         [FromQuery] DateOnly? from,
         [FromQuery] DateOnly? to,
@@ -203,6 +215,15 @@ public class PaymentsController : ControllerBase
             .Where(c => customerIds.Contains(c.Id))
             .ToDictionaryAsync(c => c.Id, c => c.Name, ct);
 
+        var accountIds = payments
+            .Where(p => p.ReceivingAccountId is not null)
+            .Select(p => p.ReceivingAccountId!.Value)
+            .Distinct()
+            .ToList();
+        var accountNames = await _db.ReceivingAccounts.AsNoTracking()
+            .Where(a => accountIds.Contains(a.Id))
+            .ToDictionaryAsync(a => a.Id, a => a.Name, ct);
+
         var createdByNames = await UserDisplayNames.LoadAsync(
             _db, _tenant.BusinessId, payments.Select(p => p.CreatedByUserId), ct);
 
@@ -213,6 +234,10 @@ public class PaymentsController : ControllerBase
             customerName = names.GetValueOrDefault(p.CustomerId),
             p.Amount,
             method = p.Method.ToString(),
+            p.ReceivingAccountId,
+            receivingAccountName = p.ReceivingAccountId is null
+                ? null
+                : accountNames.GetValueOrDefault(p.ReceivingAccountId.Value),
             p.ReceivedAt,
             p.Reference,
             voided = p.IsVoided,
@@ -228,11 +253,19 @@ public class PaymentsController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [Authorize(Roles = Roles.OwnerAccountant)]
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
     {
         var payment = await _db.Payments.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
         if (payment is null)
             return ApiErrorResults.NotFound("payment_not_found", "Payment not found.");
+
+        var receivingAccountName = payment.ReceivingAccountId is null
+            ? null
+            : await _db.ReceivingAccounts.AsNoTracking()
+                .Where(a => a.Id == payment.ReceivingAccountId)
+                .Select(a => a.Name)
+                .FirstOrDefaultAsync(ct);
 
         var createdByName = await UserDisplayNames.FindAsync(
             _db, _tenant.BusinessId, payment.CreatedByUserId, ct);
@@ -243,6 +276,8 @@ public class PaymentsController : ControllerBase
             payment.CustomerId,
             payment.Amount,
             method = payment.Method.ToString(),
+            payment.ReceivingAccountId,
+            receivingAccountName,
             payment.ReceivedAt,
             payment.Reference,
             voided = payment.IsVoided,
@@ -259,6 +294,7 @@ public class PaymentsController : ControllerBase
     /// edited; the void and its reason stay on the row.
     /// </summary>
     [HttpPost("{id:guid}/void")]
+    [Authorize(Roles = Roles.OwnerAccountant)]
     public async Task<IActionResult> Void(Guid id, VoidRequest req, CancellationToken ct)
     {
         var payment = await _db.Payments.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
@@ -266,6 +302,10 @@ public class PaymentsController : ControllerBase
             return ApiErrorResults.NotFound("payment_not_found", "Payment not found.");
         if (payment.IsVoided)
             return ApiErrorResults.Conflict("already_voided", "This payment is already voided.");
+        if (payment.SubmissionId is not null && !User.IsInRole(Roles.Owner))
+            return ApiErrorResults.Forbidden(
+                "forbidden",
+                "Only an Owner can void a payment after it has been submitted for collection.");
 
         var reason = req.Reason?.Trim() ?? "";
         if (reason.Length == 0)

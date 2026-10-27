@@ -118,6 +118,15 @@ public class ReportsController : ControllerBase
             voids = summary.Voids,
             netSales = summary.NetSales,
             collections = summary.Collections,
+            collectionsByMethod = dayPayments
+                .GroupBy(p => p.Method)
+                .OrderBy(g => g.Key)
+                .Select(g => new
+                {
+                    method = g.Key.ToString(),
+                    amount = g.Sum(p => p.Amount)
+                })
+                .ToList(),
             paymentVoids = summary.PaymentVoids,
             netCollections = summary.NetCollections,
             totalOwed = summary.Receivables.Total,
