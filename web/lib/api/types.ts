@@ -96,3 +96,81 @@ export type InvoiceListItem = {
   createdByName: string | null;
   voidedByUserId: string | null;
 };
+
+export type SellingUnit = {
+  unitName: string;
+  factorToBase: number;
+};
+
+export type ItemListItem = {
+  id: string;
+  name: string;
+  sku: string | null;
+  baseUnit: string;
+  reorderLevel: number;
+  balance: number;
+  isLow: boolean;
+  sellingUnits: SellingUnit[];
+};
+
+export type InvoiceWarning = {
+  code: "insufficient_stock";
+  itemId: string;
+  name: string;
+  requested: number;
+  available: number;
+  resultingBalance: number;
+};
+
+export type InvoiceCreateLine = {
+  itemId: string;
+  unit: string;
+  quantity: number;
+  unitPrice: number;
+};
+
+export type InvoiceCreateRequest = {
+  type: "Cash" | "Credit";
+  customerId: string | null;
+  lines: InvoiceCreateLine[];
+};
+
+export type InvoiceCreateResponse = {
+  id: string;
+  number: string;
+  type: "Cash" | "Credit";
+  total: number;
+  warnings: InvoiceWarning[];
+  createdByUserId: string | null;
+  createdByName: string | null;
+  voided: boolean;
+};
+
+export type InvoiceDetailLine = {
+  itemId: string;
+  itemName: string | null;
+  unitName: string;
+  quantity: number;
+  unitPrice: number;
+  factorToBase: number;
+  baseQuantity: number;
+  lineTotal: number;
+};
+
+export type InvoiceDetail = {
+  id: string;
+  number: string;
+  type: "Cash" | "Credit";
+  customerId: string | null;
+  customerName: string | null;
+  issuedAt: string;
+  dueDate: string | null;
+  total: number;
+  voided: boolean;
+  voidedAt: string | null;
+  voidReason: string | null;
+  voidedByUserId: string | null;
+  createdByUserId: string | null;
+  createdByName: string | null;
+  lines: InvoiceDetailLine[];
+};

@@ -1,17 +1,17 @@
-import { PlaceholderPage } from "@/components/placeholder-page";
+import { SaleScreen } from "@/components/sale/sale-screen";
 import { OWNER_SALES } from "@/lib/roles";
+import { getCustomers } from "@/lib/server/customers";
+import { getItems } from "@/lib/server/items";
 import { requireSession } from "@/lib/server/session";
-import { strings } from "@/lib/strings";
 
-// One job: reserve /sale without calling sale or stock APIs yet.
-// API calls: /api/auth/me via requireSession only.
+// One job: record one cash or credit sale with hand-entered prices.
+// API calls: /api/auth/me, GET /api/items, GET /api/customers, POST /api/invoices.
 export default async function SalePage() {
-  await requireSession(OWNER_SALES);
+  const { token } = await requireSession(OWNER_SALES);
+  const [items, customers] = await Promise.all([
+    getItems(token),
+    getCustomers(token),
+  ]);
 
-  return (
-    <PlaceholderPage
-      title={strings.placeholders.saleTitle}
-      body={strings.placeholders.saleBody}
-    />
-  );
+  return <SaleScreen items={items} customers={customers} />;
 }
