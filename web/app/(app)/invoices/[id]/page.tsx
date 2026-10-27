@@ -2,12 +2,13 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PrintButton } from "@/components/invoice/print-button";
 import { SavedSaleBanner } from "@/components/invoice/saved-sale-banner";
+import { VoidInvoicePanel } from "@/components/invoice/void-invoice-panel";
 import { StatusPill } from "@/components/status-pill";
 import type { InvoiceDetail } from "@/lib/api/types";
 import { addisToday, formatAddisDate } from "@/lib/dates";
 import { formatEtb } from "@/lib/money";
 import { formatQuantity } from "@/lib/quantity";
-import { OWNER_SALES_ACCOUNTANT } from "@/lib/roles";
+import { OWNER_SALES_ACCOUNTANT, ROLES } from "@/lib/roles";
 import { ApiRequestError } from "@/lib/server/backend";
 import { UnauthorizedError } from "@/lib/server/errors";
 import { getInvoice } from "@/lib/server/invoices";
@@ -21,7 +22,7 @@ type InvoicePageProps = {
 // One job: show one saved sale without editing it.
 // API calls: /api/auth/me and GET /api/invoices/{id}.
 export default async function InvoicePage({ params }: InvoicePageProps) {
-  const { token } = await requireSession(OWNER_SALES_ACCOUNTANT);
+  const { token, user } = await requireSession(OWNER_SALES_ACCOUNTANT);
   const { id } = await params;
 
   let invoice: InvoiceDetail;
@@ -175,6 +176,15 @@ export default async function InvoicePage({ params }: InvoicePageProps) {
           </span>
         </div>
       </article>
+
+      <VoidInvoicePanel
+        invoiceId={invoice.id}
+        canVoid={user.role === ROLES.owner}
+        voided={invoice.voided}
+        voidedAt={invoice.voidedAt}
+        voidReason={invoice.voidReason}
+        voidedByName={invoice.voidedByName}
+      />
     </div>
   );
 }

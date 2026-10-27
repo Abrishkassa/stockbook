@@ -20,7 +20,10 @@ export function AppNav({ items, variant }: AppNavProps) {
 
   if (variant === "bottom") {
     return (
-      <nav aria-label={strings.nav.primary} className="flex">
+      <nav
+        aria-label={strings.nav.primary}
+        className="flex overflow-x-auto"
+      >
         {items.map((item) => {
           const active = isActive(item.href);
           return (
@@ -28,7 +31,7 @@ export function AppNav({ items, variant }: AppNavProps) {
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
-              className={`flex min-h-touch flex-1 items-center justify-center px-1 text-small ${
+              className={`flex min-h-touch min-w-[4.5rem] flex-1 items-center justify-center whitespace-nowrap px-1 text-small ${
                 active ? "font-bold text-primary" : "font-semibold text-muted"
               }`}
             >

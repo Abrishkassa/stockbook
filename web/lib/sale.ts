@@ -1,4 +1,9 @@
-import type { CustomerSummary, ItemListItem } from "@/lib/api/types";
+import type {
+  CustomerSummary,
+  ItemListItem,
+  LastPrice,
+} from "@/lib/api/types";
+import { formatEtbAmount } from "./money";
 import { strings } from "./strings";
 import {
   baseQuantityMilli,
@@ -83,6 +88,64 @@ export function factorForUnit(
     (unit) => unit.unitName.trim().toLocaleLowerCase() === wanted,
   );
   return match?.factorToBase ?? null;
+}
+
+/** Canonical unit name from the item so a historical price can still be applied today. */
+export function unitForLastPrice(
+  item: ItemListItem,
+  price: LastPrice,
+): string | null {
+  const wanted = price.unitName.trim().toLocaleLowerCase();
+  return (
+    unitsForItem(item).find(
+      (unit) => unit.trim().toLocaleLowerCase() === wanted,
+    ) ?? null
+  );
+}
+
+export function lastPriceForItem(
+  prices: readonly LastPrice[],
+  itemId: string,
+): LastPrice | null {
+  return prices.find((price) => price.itemId === itemId) ?? null;
+}
+
+/**
+ * The muted note under the price field. It only appears when the item still sells in the
+ * unit recorded on that old line, so the owner never sees a per-bag price beside a per-kg
+ * field.
+ */
+export function lastPriceNote(
+  item: ItemListItem,
+  price: LastPrice,
+): string | null {
+  const unit = unitForLastPrice(item, price);
+  if (!unit) return null;
+
+  const amount = formatEtbAmount(price.unitPrice);
+  return price.forCustomer
+    ? strings.sale.lastPriceForCustomer(amount, unit)
+    : strings.sale.lastPriceAnyone(amount, unit);
+}
+
+export function priceInputValue(price: LastPrice): string {
+  return String(price.unitPrice);
+}
+
+export type LastPriceSuggestion = {
+  unit: string;
+  unitPrice: string;
+};
+
+/** The editable unit and price a new line should start with, or null if unavailable. */
+export function lastPriceSuggestion(
+  item: ItemListItem,
+  price: LastPrice,
+): LastPriceSuggestion | null {
+  const unit = unitForLastPrice(item, price);
+  if (!unit) return null;
+
+  return { unit, unitPrice: priceInputValue(price) };
 }
 
 export function validateSaleValues(

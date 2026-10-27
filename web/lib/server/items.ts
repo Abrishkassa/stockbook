@@ -1,4 +1,8 @@
-import type { BinCardEntry, ItemListItem } from "@/lib/api/types";
+import type {
+  BinCardEntry,
+  ItemListItem,
+  LastPrice,
+} from "@/lib/api/types";
 import { authedFetch } from "./backend";
 
 export function getItems(token: string): Promise<ItemListItem[]> {
@@ -15,6 +19,19 @@ export function getBinCard(
 ): Promise<BinCardEntry[]> {
   return authedFetch<BinCardEntry[]>(
     `/api/stock/bincard/${itemId}`,
+    token,
+  );
+}
+
+export function getLastPrices(
+  token: string,
+  customerId?: string,
+): Promise<LastPrice[]> {
+  const query = customerId
+    ? `?customerId=${encodeURIComponent(customerId)}`
+    : "";
+  return authedFetch<LastPrice[]>(
+    `/api/items/last-prices${query}`,
     token,
   );
 }

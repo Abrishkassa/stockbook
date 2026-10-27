@@ -1,4 +1,5 @@
 import type { InvoiceDetail, InvoiceListItem } from "@/lib/api/types";
+import { buildHistoryPath, type HistoryFilters } from "@/lib/history";
 import { authedFetch } from "./backend";
 
 export function getInvoices(
@@ -7,6 +8,16 @@ export function getInvoices(
 ): Promise<InvoiceListItem[]> {
   return authedFetch<InvoiceListItem[]>(
     `/api/invoices?limit=${encodeURIComponent(String(limit))}`,
+    token,
+  );
+}
+
+export function getInvoiceHistory(
+  token: string,
+  filters: HistoryFilters,
+): Promise<InvoiceListItem[]> {
+  return authedFetch<InvoiceListItem[]>(
+    buildHistoryPath("/api/invoices", filters),
     token,
   );
 }

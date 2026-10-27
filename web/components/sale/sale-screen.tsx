@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useFieldArray,
   useForm,
@@ -12,6 +12,7 @@ import type {
   CustomerSummary,
   InvoiceCreateResponse,
   ItemListItem,
+  LastPrice,
 } from "@/lib/api/types";
 import {
   createIdempotencyKey,
@@ -23,6 +24,11 @@ import {
   SALE_TYPES,
   buildSalePreview,
   emptySaleLine,
+  lastPriceForItem,
+  lastPriceNote,
+  lastPriceSuggestion,
+  priceInputValue,
+  unitForLastPrice,
   unitsForItem,
   validateSaleValues,
   type SaleFormValues,
@@ -38,6 +44,7 @@ import { SearchPicker, type SearchOption } from "./search-picker";
 type SaleScreenProps = {
   items: ItemListItem[];
   customers: CustomerSummary[];
+  initialLastPrices: LastPrice[];
 };
 
 type ApiErrorBody = {
@@ -45,17 +52,34 @@ type ApiErrorBody = {
   field?: unknown;
 };
 
-export function SaleScreen({ items, customers }: SaleScreenProps) {
+type AutoPrice = {
+  unit: string;
+  price: string;
+};
+
+const NO_LAST_PRICES: LastPrice[] = [];
+
+export function SaleScreen({
+  items,
+  customers,
+  initialLastPrices,
+}: SaleScreenProps) {
   const router = useRouter();
   const [idempotencyKey, setIdempotencyKey] = useState(createIdempotencyKey);
   const [customerQuery, setCustomerQuery] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [customerPrices, setCustomerPrices] = useState<
+    Record<string, LastPrice[]>
+  >({});
+  const [autoPrices, setAutoPrices] = useState<Record<string, AutoPrice>>({});
+  const autoPricesRef = useRef<Record<string, AutoPrice>>({});
 
   const {
     register,
     control,
     handleSubmit,
+    getValues,
     setValue,
     setError,
     clearErrors,
@@ -98,6 +122,168 @@ export function SaleScreen({ items, customers }: SaleScreenProps) {
     () => buildSalePreview(values, items),
     [items, values],
   );
+
+  const cachedCustomerPrices = customerId
+    ? customerPrices[customerId]
+    : undefined;
+  const usingCustomerPrices =
+    saleType === SALE_TYPES.credit && customerId !== "";
+  const lastPriceLoading =
+    usingCustomerPrices && cachedCustomerPrices === undefined;
+  const activeLastPrices = usingCustomerPrices
+    ? (cachedCustomerPrices ?? NO_LAST_PRICES)
+    : initialLastPrices;
+
+  useEffect(() => {
+    if (!usingCustomerPrices || cachedCustomerPrices !== undefined) return;
+
+    const controller = new AbortController();
+    let cancelled = false;
+
+    void (async () => {
+      let prices = initialLastPrices;
+      try {
+        const response = await fetch(
+          `/api/items/last-prices?customerId=${encodeURIComponent(customerId)}`,
+          { signal: controller.signal },
+        );
+
+        if (response.status === 401) {
+          router.push("/api/session/expired");
+          return;
+        }
+
+        if (response.ok) {
+          const body = (await response.json()) as unknown;
+          if (Array.isArray(body)) prices = body as LastPrice[];
+        }
+      } catch (error) {
+        if (
+          cancelled ||
+          (error instanceof Error && error.name === "AbortError")
+        ) {
+          return;
+        }
+        // Last price is only a suggestion; a failed lookup must not block a sale.
+        prices = initialLastPrices;
+      }
+
+      if (cancelled) return;
+      setCustomerPrices((current) => {
+        if (current[customerId] !== undefined) return current;
+        return { ...current, [customerId]: prices };
+      });
+    })();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [
+    cachedCustomerPrices,
+    customerId,
+    initialLastPrices,
+    router,
+    usingCustomerPrices,
+  ]);
+
+  useEffect(() => {
+    if (lastPriceLoading) return;
+
+    const currentAuto = autoPricesRef.current;
+    const nextAuto = { ...currentAuto };
+    let changed = false;
+
+    fields.forEach((field, index) => {
+      const line = getValues(`lines.${index}`);
+      if (!line?.itemId) {
+        if (nextAuto[field.id]) {
+          delete nextAuto[field.id];
+          changed = true;
+        }
+        return;
+      }
+
+      const item = items.find((candidate) => candidate.id === line.itemId);
+      if (!item) return;
+
+      const price = lastPriceForItem(activeLastPrices, item.id);
+      const unit = price ? unitForLastPrice(item, price) : null;
+      const currentPrice = line.unitPrice.trim();
+      const auto = currentAuto[field.id];
+      const priceIsAuto =
+        auto !== undefined &&
+        currentPrice === auto.price &&
+        line.unit === auto.unit;
+
+      if (!price || !unit) {
+        if (auto && priceIsAuto) {
+          setValue(`lines.${index}.unitPrice`, "", {
+            shouldDirty: true,
+          });
+          delete nextAuto[field.id];
+          changed = true;
+        }
+        return;
+      }
+
+      if (currentPrice !== "" && !priceIsAuto) {
+        if (auto) {
+          delete nextAuto[field.id];
+          changed = true;
+        }
+        return;
+      }
+
+      const defaultUnit = !line.unit || line.unit === item.baseUnit;
+      if (
+        !priceIsAuto &&
+        line.unit &&
+        line.unit !== unit &&
+        !defaultUnit
+      ) {
+        if (auto) {
+          delete nextAuto[field.id];
+          changed = true;
+        }
+        return;
+      }
+
+      const inputValue = priceInputValue(price);
+      if (line.unit !== unit) {
+        setValue(`lines.${index}.unit`, unit, {
+          shouldDirty: true,
+          shouldValidate: true,
+        });
+      }
+      if (currentPrice !== inputValue) {
+        setValue(`lines.${index}.unitPrice`, inputValue, {
+          shouldDirty: true,
+        });
+      }
+
+      if (
+        !auto ||
+        auto.unit !== unit ||
+        auto.price !== inputValue
+      ) {
+        nextAuto[field.id] = { unit, price: inputValue };
+        changed = true;
+      }
+    });
+
+    if (changed) {
+      autoPricesRef.current = nextAuto;
+      setAutoPrices(nextAuto);
+    }
+  }, [
+    activeLastPrices,
+    fields,
+    getValues,
+    items,
+    lastPriceLoading,
+    setValue,
+  ]);
 
   const customerOptions: SearchOption[] = customers.map((customer) => ({
     id: customer.id,
@@ -220,11 +406,27 @@ export function SaleScreen({ items, customers }: SaleScreenProps) {
     }
   });
 
+  function updateAutoPrice(fieldId: string, value: AutoPrice | null) {
+    setAutoPrices((current) => {
+      const next = { ...current };
+      if (value) next[fieldId] = value;
+      else delete next[fieldId];
+      autoPricesRef.current = next;
+      return next;
+    });
+  }
+
   function handleItemQueryChange(index: number, value: string) {
     setValue(`lines.${index}.itemQuery`, value, { shouldDirty: true });
     const current = values.lines[index];
     const item = items.find((candidate) => candidate.id === current?.itemId);
     if (current?.itemId && value !== item?.name) {
+      const fieldId = fields[index]?.id;
+      const auto = fieldId ? autoPrices[fieldId] : undefined;
+      if (auto && current?.unitPrice === auto.price) {
+        setValue(`lines.${index}.unitPrice`, "", { shouldDirty: true });
+      }
+      if (fieldId) updateAutoPrice(fieldId, null);
       setValue(`lines.${index}.itemId`, "", { shouldDirty: true });
       setValue(`lines.${index}.unit`, "", { shouldDirty: true });
       clearErrors([`lines.${index}.itemId`, `lines.${index}.unit`]);
@@ -234,16 +436,38 @@ export function SaleScreen({ items, customers }: SaleScreenProps) {
   function handleItemSelect(index: number, option: SearchOption) {
     const item = items.find((candidate) => candidate.id === option.id);
     if (!item) return;
+    const fieldId = fields[index]?.id;
+    const price = lastPriceForItem(activeLastPrices, item.id);
+    const suggestion = price ? lastPriceSuggestion(item, price) : null;
+    const unit = suggestion?.unit ?? item.baseUnit;
+
     setValue(`lines.${index}.itemId`, item.id, {
       shouldDirty: true,
       shouldValidate: true,
     });
     setValue(`lines.${index}.itemQuery`, item.name, { shouldDirty: true });
-    setValue(`lines.${index}.unit`, item.baseUnit, {
+    setValue(`lines.${index}.unit`, unit, {
       shouldDirty: true,
       shouldValidate: true,
     });
-    clearErrors([`lines.${index}.itemId`, `lines.${index}.unit`]);
+    setValue(
+      `lines.${index}.unitPrice`,
+      suggestion?.unitPrice ?? "",
+      { shouldDirty: true },
+    );
+    if (fieldId) {
+      updateAutoPrice(
+        fieldId,
+        suggestion
+          ? { unit: suggestion.unit, price: suggestion.unitPrice }
+          : null,
+      );
+    }
+    clearErrors([
+      `lines.${index}.itemId`,
+      `lines.${index}.unit`,
+      `lines.${index}.unitPrice`,
+    ]);
   }
 
   function handleCustomerSelect(option: SearchOption) {
@@ -255,7 +479,8 @@ export function SaleScreen({ items, customers }: SaleScreenProps) {
     clearErrors("customerId");
   }
 
-  const saveDisabled = isSubmitting || saved || items.length === 0;
+  const saveDisabled =
+    isSubmitting || saved || items.length === 0 || lastPriceLoading;
 
   return (
     <div className="space-y-5">
@@ -440,6 +665,20 @@ export function SaleScreen({ items, customers }: SaleScreenProps) {
                   linePreview?.stockLeftMilli !== undefined &&
                   linePreview.stockLeftMilli < 0n;
                 const lineErrors = errors.lines?.[index];
+                const lastPrice = item
+                  ? lastPriceForItem(activeLastPrices, item.id)
+                  : null;
+                const lastPriceUnit =
+                  item && lastPrice
+                    ? unitForLastPrice(item, lastPrice)
+                    : null;
+                const priceNote =
+                  item &&
+                  lastPrice &&
+                  lastPriceUnit &&
+                  (!line.unit || line.unit === lastPriceUnit)
+                    ? lastPriceNote(item, lastPrice)
+                    : null;
 
                 return (
                   <fieldset
@@ -496,7 +735,28 @@ export function SaleScreen({ items, customers }: SaleScreenProps) {
                               aria-invalid={
                                 lineErrors?.unit ? "true" : "false"
                               }
-                              {...register(`lines.${index}.unit`)}
+                              {...register(`lines.${index}.unit`, {
+                                onChange: (event) => {
+                                  const auto = autoPrices[field.id];
+                                  if (
+                                    auto &&
+                                    event.target.value !== auto.unit
+                                  ) {
+                                    if (
+                                      getValues(
+                                        `lines.${index}.unitPrice`,
+                                      ) === auto.price
+                                    ) {
+                                      setValue(
+                                        `lines.${index}.unitPrice`,
+                                        "",
+                                        { shouldDirty: true },
+                                      );
+                                    }
+                                    updateAutoPrice(field.id, null);
+                                  }
+                                },
+                              })}
                             >
                               {unitNames.map((unitName) => (
                                 <option key={unitName} value={unitName}>
@@ -554,11 +814,23 @@ export function SaleScreen({ items, customers }: SaleScreenProps) {
                               aria-invalid={
                                 lineErrors?.unitPrice ? "true" : "false"
                               }
-                              {...register(`lines.${index}.unitPrice`)}
+                              {...register(`lines.${index}.unitPrice`, {
+                                onChange: () =>
+                                  updateAutoPrice(field.id, null),
+                              })}
                             />
                             {lineErrors?.unitPrice?.message ? (
                               <p className="mt-1.5 text-small text-danger">
                                 {lineErrors.unitPrice.message}
+                              </p>
+                            ) : null}
+                            {item && lastPriceLoading ? (
+                              <p className="mt-1.5 text-small text-muted">
+                                {strings.sale.lastPriceLoading}
+                              </p>
+                            ) : priceNote ? (
+                              <p className="mt-1.5 text-small text-muted">
+                                {priceNote}
                               </p>
                             ) : null}
                           </div>
