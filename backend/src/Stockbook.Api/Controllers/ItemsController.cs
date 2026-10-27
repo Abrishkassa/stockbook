@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Stockbook.Api.Auth;
 using Stockbook.Api.Errors;
+using Stockbook.Application.Abstractions;
 using Stockbook.Domain.Entities;
 using Stockbook.Domain.Services;
 using Stockbook.Infrastructure.Persistence;
@@ -17,13 +18,35 @@ public record UpdateItemRequest(
     string? BaseUnit,
     decimal? ReorderLevel,
     List<UnitConversionDto>? SellingUnits);
+public record LastPriceDto(
+    Guid ItemId,
+    string UnitName,
+    decimal UnitPrice,
+    Guid? CustomerId,
+    bool ForCustomer,
+    DateTime IssuedAt);
+
+internal sealed class LastPriceRow
+{
+    public Guid ItemId { get; set; }
+    public string UnitName { get; set; } = "";
+    public decimal UnitPrice { get; set; }
+    public Guid? CustomerId { get; set; }
+    public DateTime IssuedAt { get; set; }
+}
 
 [ApiController]
 [Route("api/items")]
 public class ItemsController : ControllerBase
 {
     private readonly AppDbContext _db;
-    public ItemsController(AppDbContext db) => _db = db;
+    private readonly ITenantProvider _tenant;
+
+    public ItemsController(AppDbContext db, ITenantProvider tenant)
+    {
+        _db = db;
+        _tenant = tenant;
+    }
 
     [HttpGet]
     [Authorize(Roles = Roles.AllCsv)]
@@ -54,6 +77,81 @@ public class ItemsController : ControllerBase
 
         var balance = await Balance(id, ct);
         return Ok(Shape(item, balance));
+    }
+
+    /// <summary>
+    /// One effective last price per item. When a customer is supplied, that customer's
+    /// latest line wins even if another customer bought more recently; items with no
+    /// history for that customer fall back to the latest line to anyone. Voided invoices
+    /// are ignored.
+    /// </summary>
+    [HttpGet("last-prices")]
+    [Authorize(Roles = Roles.OwnerSales)]
+    public async Task<IActionResult> LastPrices(
+        [FromQuery] Guid? customerId, CancellationToken ct)
+    {
+        if (customerId is not null)
+        {
+            var exists = await _db.Customers.AnyAsync(c => c.Id == customerId, ct);
+            if (!exists)
+                return ApiErrorResults.BadRequest(
+                    "customer_not_found",
+                    $"Customer '{customerId}' was not found for this business.",
+                    "customerId");
+        }
+
+        var businessId = _tenant.BusinessId;
+        List<LastPriceRow> rows;
+
+        if (customerId is { } customer)
+        {
+            rows = await _db.Database.SqlQuery<LastPriceRow>($"""
+                SELECT x."ItemId", x."UnitName", x."UnitPrice", x."CustomerId", x."IssuedAt"
+                FROM (
+                    SELECT l."ItemId", l."UnitName", l."UnitPrice", i."CustomerId", i."IssuedAt",
+                           ROW_NUMBER() OVER (
+                               PARTITION BY l."ItemId"
+                               ORDER BY CASE WHEN i."CustomerId" = {customer} THEN 0 ELSE 1 END,
+                                        i."IssuedAt" DESC,
+                                        i."Number" DESC,
+                                        l."Id" DESC
+                           ) AS rn
+                    FROM "InvoiceLine" l
+                    JOIN "Invoices" i ON i."Id" = l."InvoiceId"
+                    WHERE i."BusinessId" = {businessId} AND i."VoidedAt" IS NULL
+                ) x
+                WHERE x.rn = 1
+                ORDER BY x."ItemId"
+                """).ToListAsync(ct);
+        }
+        else
+        {
+            rows = await _db.Database.SqlQuery<LastPriceRow>($"""
+                SELECT x."ItemId", x."UnitName", x."UnitPrice", x."CustomerId", x."IssuedAt"
+                FROM (
+                    SELECT l."ItemId", l."UnitName", l."UnitPrice", i."CustomerId", i."IssuedAt",
+                           ROW_NUMBER() OVER (
+                               PARTITION BY l."ItemId"
+                               ORDER BY i."IssuedAt" DESC,
+                                        i."Number" DESC,
+                                        l."Id" DESC
+                           ) AS rn
+                    FROM "InvoiceLine" l
+                    JOIN "Invoices" i ON i."Id" = l."InvoiceId"
+                    WHERE i."BusinessId" = {businessId} AND i."VoidedAt" IS NULL
+                ) x
+                WHERE x.rn = 1
+                ORDER BY x."ItemId"
+                """).ToListAsync(ct);
+        }
+
+        return Ok(rows.Select(row => new LastPriceDto(
+            row.ItemId,
+            row.UnitName,
+            row.UnitPrice,
+            row.CustomerId,
+            customerId is not null && row.CustomerId == customerId,
+            row.IssuedAt)));
     }
 
     [HttpPost]

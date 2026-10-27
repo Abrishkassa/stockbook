@@ -351,6 +351,8 @@ public class InvoicesController : ControllerBase
 
         var createdByName = await UserDisplayNames.FindAsync(
             _db, _tenant.BusinessId, invoice.CreatedByUserId, ct);
+        var voidedByName = await UserDisplayNames.FindAsync(
+            _db, _tenant.BusinessId, invoice.VoidedByUserId, ct);
 
         return Ok(new
         {
@@ -366,6 +368,7 @@ public class InvoicesController : ControllerBase
             invoice.VoidedAt,
             invoice.VoidReason,
             invoice.VoidedByUserId,
+            voidedByName,
             invoice.CreatedByUserId,
             createdByName,
             lines = invoice.Lines.Select(l => new
@@ -409,6 +412,8 @@ public class InvoicesController : ControllerBase
         var currentUserId = User.GetUserId();
         var createdByName = await UserDisplayNames.FindAsync(
             _db, _tenant.BusinessId, invoice.CreatedByUserId, ct);
+        var voidedByName = await UserDisplayNames.FindAsync(
+            _db, _tenant.BusinessId, currentUserId, ct);
         var now = DateTime.UtcNow;
         var movementReason = $"Voided {invoice.Number}: {reason}";
         if (movementReason.Length > 500) movementReason = movementReason[..500];
@@ -455,6 +460,7 @@ public class InvoicesController : ControllerBase
             VoidedAt = now,
             VoidReason = reason,
             VoidedByUserId = currentUserId,
+            voidedByName,
             invoice.CreatedByUserId,
             createdByName
         });

@@ -38,12 +38,14 @@ public class InvoiceVoidTests
         Assert.True(voided.Voided);
         Assert.Equal("Customer returned the cement", voided.VoidReason);
         Assert.Equal(_fixture.UserId("owner@test.local"), voided.VoidedByUserId);
+        Assert.Equal("Owner A", voided.VoidedByName);
         Assert.Equal(_fixture.UserId("owner@test.local"), voided.CreatedByUserId);
         Assert.Equal("Owner A", voided.CreatedByName);
 
         var detail = await TestData.InvoiceAsync(owner, invoice.Id);
         Assert.True(detail.Voided);
         Assert.NotEqual(default, detail.VoidedAt);
+        Assert.Equal("Owner A", detail.VoidedByName);
         Assert.Equal("Owner A", detail.CreatedByName);
         Assert.Single(detail.Lines);
 
