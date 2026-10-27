@@ -10,6 +10,8 @@ public static class IdempotencyOperations
 {
     public const string InvoiceCreate = "invoice.create";
     public const string PaymentCreate = "payment.create";
+    public const string StockReceive = "stock.receive";
+    public const string StockAdjust = "stock.adjust";
 
     public static string? Location(string operation, Guid? resourceId) => operation switch
     {
@@ -20,9 +22,9 @@ public static class IdempotencyOperations
 }
 
 /// <summary>
-/// A 24-hour replay cache for the two create endpoints that move money or stock. The
-/// record is written in the same database transaction as the invoice/payment, so a crash
-/// cannot leave a key marked as used without its resource.
+/// A 24-hour replay cache for the create endpoints that move money or stock. The record
+/// is written in the same database transaction as the invoice, payment or movement, so a
+/// crash cannot leave a key marked as used without its resource.
 /// </summary>
 public sealed class IdempotencyService
 {

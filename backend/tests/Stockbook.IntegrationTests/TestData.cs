@@ -158,6 +158,14 @@ public static class TestData
         await TestApi.SuccessAsync<PaymentDto>(
             await TestApi.GetAsync(client, $"/api/payments/{paymentId}"));
 
+    public static async Task<PaymentListDto[]> PaymentsAsync(
+        HttpClient client, string query = "")
+    {
+        var suffix = string.IsNullOrEmpty(query) ? "" : "?" + query;
+        return await TestApi.SuccessAsync<PaymentListDto[]>(
+            await TestApi.GetAsync(client, "/api/payments" + suffix));
+    }
+
     public static async Task<CreatedUser> CreateUserAsync(
         HttpClient ownerClient,
         string role,

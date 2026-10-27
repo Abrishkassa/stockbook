@@ -75,7 +75,13 @@ public class PaymentVoidTests
         var ledgerAfter = await TestData.LedgerAsync(owner, customer.Id);
         Assert.Equal(1000, ledgerAfter.Balance);
         Assert.Equal(1000, ledgerAfter.Aging.Overdue);
-        Assert.Single(ledgerAfter.Entries);
+        Assert.Equal(2, ledgerAfter.Entries.Count);
+        var voidedEntry = Assert.Single(ledgerAfter.Entries, e => e.Type == "Payment");
+        Assert.True(voidedEntry.Voided);
+        Assert.False(voidedEntry.AffectsBalance);
+        Assert.Equal("Cheque bounced", voidedEntry.VoidReason);
+        Assert.Equal(-400, voidedEntry.Amount);
+        Assert.Equal(1000, voidedEntry.Balance);
 
         // The two frontend endpoints must agree for every customer, not just this one.
         foreach (var listed in await TestData.CustomersAsync(owner))

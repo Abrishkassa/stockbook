@@ -167,7 +167,12 @@ public class InvoicesController : ControllerBase
             .Select(x => x.LastNumber)
             .SingleAsync(ct);
 
-        var issuedAt = Dates.AsUtc(req.IssuedAt ?? DateTime.UtcNow);
+        // Only the Owner may backdate a transaction. Ignoring Sales' supplied date here
+        // keeps every past daily report fixed even if an old client posts one.
+        var issuedAt = Dates.AsUtc(
+            User.IsInRole(Roles.Owner) && req.IssuedAt is not null
+                ? req.IssuedAt.Value
+                : DateTime.UtcNow);
         var currentUserId = User.GetUserId();
         var createdByName = await UserDisplayNames.FindAsync(
             _db, _tenant.BusinessId, currentUserId, ct);
