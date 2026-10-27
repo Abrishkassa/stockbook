@@ -5,6 +5,7 @@ using Stockbook.Api.Auth;
 using Stockbook.Api.Errors;
 using Stockbook.Api.Idempotency;
 using Stockbook.Application.Abstractions;
+using Stockbook.Application.Reports;
 using Stockbook.Domain.Entities;
 using Stockbook.Infrastructure.Persistence;
 
@@ -95,7 +96,12 @@ public class PaymentsController : ControllerBase
             CustomerId = req.CustomerId,
             Amount = amount,
             Method = method,
-            ReceivedAt = Dates.AsUtc(req.Date ?? DateTime.UtcNow),
+            // Only the Owner may backdate a receipt; staff input uses server time so a
+            // past day's collections report cannot be rewritten after the fact.
+            ReceivedAt = Dates.AsUtc(
+                User.IsInRole(Roles.Owner) && req.Date is not null
+                    ? req.Date.Value
+                    : DateTime.UtcNow),
             Reference = reference,
             CreatedByUserId = currentUserId
         };
@@ -148,6 +154,77 @@ public class PaymentsController : ControllerBase
         }
 
         return CreatedAtAction(nameof(GetById), new { id = payment.Id }, response);
+    }
+
+    /// <summary>
+    /// Newest first, with optional business-day range, customer and limit. Voided rows
+    /// remain visible so the list can explain a past receipt that was later reversed.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> List(
+        [FromQuery] DateOnly? from,
+        [FromQuery] DateOnly? to,
+        [FromQuery] Guid? customerId,
+        [FromQuery] int? limit,
+        CancellationToken ct)
+    {
+        if (from is not null && to is not null && from > to)
+            return ApiErrorResults.BadRequest(
+                "validation_error", "'from' cannot be after 'to'.", "from");
+
+        var take = limit ?? 50;
+        if (take is < 1 or > 200)
+            return ApiErrorResults.BadRequest(
+                "validation_error", "limit must be between 1 and 200.", "limit");
+
+        var query = _db.Payments.AsNoTracking().AsQueryable();
+
+        if (from is not null)
+        {
+            var startUtc = BusinessTime.DayRangeUtc(from.Value).StartUtc;
+            query = query.Where(p => p.ReceivedAt >= startUtc);
+        }
+        if (to is not null)
+        {
+            var endUtc = BusinessTime.DayRangeUtc(to.Value).EndUtc;
+            query = query.Where(p => p.ReceivedAt < endUtc);
+        }
+        if (customerId is not null)
+            query = query.Where(p => p.CustomerId == customerId);
+
+        var payments = await query
+            .OrderByDescending(p => p.ReceivedAt)
+            .ThenByDescending(p => p.Id)
+            .Take(take)
+            .ToListAsync(ct);
+
+        var customerIds = payments.Select(p => p.CustomerId).Distinct().ToList();
+        var names = await _db.Customers.AsNoTracking()
+            .Where(c => customerIds.Contains(c.Id))
+            .ToDictionaryAsync(c => c.Id, c => c.Name, ct);
+
+        var createdByNames = await UserDisplayNames.LoadAsync(
+            _db, _tenant.BusinessId, payments.Select(p => p.CreatedByUserId), ct);
+
+        var result = payments.Select(p => new
+        {
+            p.Id,
+            p.CustomerId,
+            customerName = names.GetValueOrDefault(p.CustomerId),
+            p.Amount,
+            method = p.Method.ToString(),
+            p.ReceivedAt,
+            p.Reference,
+            voided = p.IsVoided,
+            p.VoidedAt,
+            p.VoidReason,
+            p.CreatedByUserId,
+            createdByName = p.CreatedByUserId is null
+                ? null
+                : createdByNames.GetValueOrDefault(p.CreatedByUserId.Value)
+        });
+
+        return Ok(result);
     }
 
     [HttpGet("{id:guid}")]

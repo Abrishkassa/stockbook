@@ -34,6 +34,34 @@ function Step($m) { Write-Host ""; Write-Host "== $m" -ForegroundColor Cyan }
 function Info($m) { Write-Host "   $m" }
 function Fail($m) { Write-Host ""; Write-Host "ERROR: $m" -ForegroundColor Red; exit 1 }
 
+# ---- hard safety guard: this script is destructive, so the target must be proven local ----
+$expectedData = [IO.Path]::GetFullPath((Join-Path $root ".pgdata"))
+if ([IO.Path]::GetFullPath($data) -ne $expectedData) {
+    Fail "Refusing to reset: the target data directory must be the repo's .pgdata."
+}
+if ($dbPort -ne 5435 -or $dbName -ne "stockbook") {
+    Fail "Refusing to reset: target must be database '$dbName' on 127.0.0.1:5435."
+}
+
+# libpq environment variables can silently retarget a command. Reject any non-local
+# override instead of trusting that -h/-p win in every caller.
+$envHost = [Environment]::GetEnvironmentVariable("PGHOST")
+if ($envHost -and $envHost -ne "127.0.0.1") {
+    Fail "Refusing to reset: PGHOST points at '$envHost', not 127.0.0.1."
+}
+$envPort = [Environment]::GetEnvironmentVariable("PGPORT")
+if ($envPort -and $envPort -ne "5435") {
+    Fail "Refusing to reset: PGPORT points at '$envPort', not 5435."
+}
+$envDatabase = [Environment]::GetEnvironmentVariable("PGDATABASE")
+if ($envDatabase -and $envDatabase -ne $dbName) {
+    Fail "Refusing to reset: PGDATABASE points at '$envDatabase', not '$dbName'."
+}
+if ([Environment]::GetEnvironmentVariable("PGSERVICE") -or
+    [Environment]::GetEnvironmentVariable("PGSERVICEFILE")) {
+    Fail "Refusing to reset while PGSERVICE or PGSERVICEFILE is set."
+}
+
 # ---- locate PostgreSQL (same discovery rule as dev-up.ps1) ----
 $pgBin = $null
 if (Get-Command pg_config -ErrorAction SilentlyContinue) {

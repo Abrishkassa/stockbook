@@ -85,8 +85,15 @@ public class InvoiceVoidTests
 
         var ledger = await TestData.LedgerAsync(owner, customer.Id);
         Assert.Equal(0, ledger.Balance);
-        Assert.Empty(ledger.Entries);
         Assert.Equal(0, ledger.Aging.Total);
+
+        // The voided invoice stays on the statement for audit, with its reason, but does
+        // not move the balance or aging buckets.
+        var voidedEntry = Assert.Single(ledger.Entries);
+        Assert.True(voidedEntry.Voided);
+        Assert.False(voidedEntry.AffectsBalance);
+        Assert.Equal("Customer returned the cement", voidedEntry.VoidReason);
+        Assert.Equal(0, voidedEntry.Balance);
     }
 
     [Fact]

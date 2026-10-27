@@ -19,13 +19,16 @@ public record LedgerEntry(
     LedgerEntryType Type,
     string Reference,
     decimal Amount,
-    decimal Balance)
+    decimal Balance,
+    bool Voided = false,
+    string? VoidReason = null)
 {
     /// <summary>
     /// Cash invoices are listed so the statement is complete, but they were paid on the
-    /// spot and therefore do not move the credit balance.
+    /// spot and therefore do not move the credit balance. Voided rows stay visible for
+    /// audit but are excluded from the running balance in the same way.
     /// </summary>
-    public bool AffectsBalance => Type != LedgerEntryType.CashInvoice;
+    public bool AffectsBalance => Type != LedgerEntryType.CashInvoice && !Voided;
 }
 
 public record CustomerLedgerReport(IReadOnlyList<LedgerEntry> Entries, AgingReport Aging)
@@ -89,7 +92,9 @@ public static class CustomerLedger
                 Type = i.Type == InvoiceType.Cash ? LedgerEntryType.CashInvoice : LedgerEntryType.CreditInvoice,
                 Reference = i.Number,
                 Amount = i.Total,
-                AffectsBalance = i.Type == InvoiceType.Credit
+                AffectsBalance = i.Type == InvoiceType.Credit && !i.IsVoided,
+                Voided = i.IsVoided,
+                VoidReason = i.VoidReason
             })
             .Concat(paymentList.Select(p => new
             {
@@ -98,7 +103,9 @@ public static class CustomerLedger
                 Type = LedgerEntryType.Payment,
                 Reference = p.Reference ?? p.Method.ToString(),
                 Amount = p.Amount,
-                AffectsBalance = true
+                AffectsBalance = !p.IsVoided,
+                Voided = p.IsVoided,
+                VoidReason = p.VoidReason
             }))
             .OrderBy(r => r.Date)
             .ThenBy(r => r.Sort);
@@ -116,13 +123,20 @@ public static class CustomerLedger
                 row.Type,
                 row.Reference,
                 row.Type == LedgerEntryType.Payment ? -row.Amount : row.Amount,
-                balance));
+                balance,
+                row.Voided,
+                row.VoidReason));
         }
 
         // The aging buckets are counted in business-local calendar days. When a converter
-        // is supplied, the "as of" date must be local too, not the UTC date.
+        // is supplied, the "as of" date must be local too, not the UTC date. Voided rows
+        // stay on the statement but never contribute to what is still owed.
         var agingAsOf = toLocalDate is null ? asOfUtc : toLocalDate(asOfUtc);
-        var aging = CreditAging.Calculate(invoiceList, paymentList, agingAsOf, toLocalDate);
+        var aging = CreditAging.Calculate(
+            invoiceList.Where(i => !i.IsVoided),
+            paymentList.Where(p => !p.IsVoided),
+            agingAsOf,
+            toLocalDate);
         return new CustomerLedgerReport(entries, aging);
     }
 }

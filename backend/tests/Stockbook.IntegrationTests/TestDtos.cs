@@ -135,6 +135,20 @@ public record PaymentDto(
     Guid? CreatedByUserId,
     string? CreatedByName);
 
+public record PaymentListDto(
+    Guid Id,
+    Guid CustomerId,
+    string? CustomerName,
+    decimal Amount,
+    string Method,
+    DateTime ReceivedAt,
+    string? Reference,
+    bool Voided,
+    DateTime? VoidedAt,
+    string? VoidReason,
+    Guid? CreatedByUserId,
+    string? CreatedByName);
+
 public record LedgerCustomerDto(Guid Id, string Name, string? Phone, decimal? CreditLimit);
 
 public record LedgerAgingDto(
@@ -151,7 +165,9 @@ public record LedgerEntryDto(
     string Reference,
     decimal Amount,
     decimal Balance,
-    bool AffectsBalance);
+    bool AffectsBalance,
+    bool Voided,
+    string? VoidReason);
 
 public record LedgerDto(
     LedgerCustomerDto Customer,

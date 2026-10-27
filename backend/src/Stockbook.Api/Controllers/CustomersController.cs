@@ -105,6 +105,9 @@ public class CustomersController : ControllerBase
         if (req.CreditLimit is < 0)
             return ApiErrorResults.BadRequest(
                 "validation_error", "CreditLimit cannot be negative.", "creditLimit");
+        if (req.CreditLimit is not null && !User.IsInRole(Roles.Owner))
+            return ApiErrorResults.Forbidden(
+                "forbidden", "Only an Owner can change the credit limit.");
 
         var customer = new Customer
         {
@@ -151,8 +154,9 @@ public class CustomersController : ControllerBase
     }
 
     /// <summary>
-    /// The customer's credit statement: every non-voided invoice and payment in date order
-    /// with a running balance, plus the aging buckets from <see cref="CreditAging"/>.
+    /// The customer's credit statement: every invoice and payment in date order with a
+    /// running balance, plus the aging buckets from <see cref="CreditAging"/>. Voided rows
+    /// stay visible (with their reason) but never move the balance or aging buckets.
     /// balance is floored at zero; an overpayment is returned separately as customerCredit.
     /// The individual entries keep their signed running balance so the statement still
     /// explains how a prepayment arose.
@@ -176,12 +180,12 @@ public class CustomersController : ControllerBase
         // would silently come back as 0 and every balance would be wrong.
         var invoices = await _db.Invoices.AsNoTracking()
             .Include(i => i.Lines)
-            .Where(i => i.CustomerId == id && i.VoidedAt == null)
+            .Where(i => i.CustomerId == id)
             .OrderBy(i => i.IssuedAt)
             .ToListAsync(ct);
 
         var payments = await _db.Payments.AsNoTracking()
-            .Where(p => p.CustomerId == id && p.VoidedAt == null)
+            .Where(p => p.CustomerId == id)
             .OrderBy(p => p.ReceivedAt)
             .ToListAsync(ct);
 
@@ -210,7 +214,9 @@ public class CustomersController : ControllerBase
                 e.Reference,
                 e.Amount,
                 e.Balance,
-                e.AffectsBalance
+                e.AffectsBalance,
+                e.Voided,
+                e.VoidReason
             })
         });
     }

@@ -117,6 +117,42 @@ public class CustomerLedgerTests
     }
 
     [Fact]
+    public void Voided_rows_are_listed_with_their_reason_but_do_not_move_balance_or_aging()
+    {
+        var voidedInvoice = Invoice(5, 900);
+        voidedInvoice.VoidedAt = AsOf;
+        voidedInvoice.VoidReason = "Customer returned the goods";
+
+        var payment = Payment(1, 100, "CASH-VOID");
+        payment.VoidedAt = AsOf;
+        payment.VoidReason = "Cheque bounced";
+
+        var report = CustomerLedger.Build(
+            new[] { voidedInvoice, Invoice(2, 500) },
+            new[] { payment },
+            AsOf);
+
+        Assert.Equal(3, report.Entries.Count);
+
+        var invoiceEntry = report.Entries[0];
+        Assert.True(invoiceEntry.Voided);
+        Assert.False(invoiceEntry.AffectsBalance);
+        Assert.Equal("Customer returned the goods", invoiceEntry.VoidReason);
+        Assert.Equal(0m, invoiceEntry.Balance);
+
+        var paymentEntry = report.Entries[2];
+        Assert.True(paymentEntry.Voided);
+        Assert.False(paymentEntry.AffectsBalance);
+        Assert.Equal("Cheque bounced", paymentEntry.VoidReason);
+        Assert.Equal(-100m, paymentEntry.Amount);
+        Assert.Equal(500m, paymentEntry.Balance);
+
+        Assert.Equal(500m, report.Balance);
+        Assert.Equal(0m, report.CustomerCredit);
+        Assert.Equal(500m, report.Aging.Total);
+    }
+
+    [Fact]
     public void Transactions_after_the_as_of_date_are_excluded_from_balance_and_aging()
     {
         var report = CustomerLedger.Build(

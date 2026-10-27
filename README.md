@@ -152,9 +152,9 @@ One user has exactly one role:
 | Role | Can do |
 | --- | --- |
 | Owner | Everything, including user management, credit limits and voids |
-| Sales | Create invoices and customers, read customers/items/invoices; correct customer name/phone |
+| Sales | Create invoices and customers, read customers/items/invoices/stock; correct customer name/phone |
 | Warehouse | Create/update items, receive and adjust stock, read items and bin cards |
-| Accountant | Read customers/invoices/reports, record and void payments |
+| Accountant | Read customers/invoices/reports/stock, record and void payments |
 
 Role and password changes rotate a security stamp, so an already-issued token stops working
 on its next request. A deactivated user cannot log in and their open token stops working too.
@@ -175,16 +175,19 @@ All business endpoints are under `/api` and require `Authorization: Bearer <toke
 | `POST /api/stock/receive`, `POST /api/stock/adjust` | Stock movements |
 | `GET /api/stock/bincard/{itemId}` | Movement history |
 | `GET/POST /api/customers`, `GET/PATCH /api/customers/{id}` | Customer list with balance/overdue/last payment; `balanceOwed` is never negative and credit is separate |
-| `GET /api/customers/{id}/ledger` | Statement and aging (Owner/Accountant); balance floored at zero, credit separate |
+| `GET /api/customers/{id}/ledger` | Statement and aging (Owner/Accountant); voided rows stay visible with `voided`/`voidReason` but never move balance or aging |
 | `GET/POST /api/invoices`, `GET /api/invoices/{id}` | Invoice list/detail, including item names and `createdByName` |
 | `POST /api/invoices/{id}/void` | Void with a mandatory reason (Owner) |
-| `POST /api/payments`, `GET /api/payments/{id}` | Record/read a payment, including `createdByName` |
+| `GET/POST /api/payments`, `GET /api/payments/{id}` | List (newest first, customer/day range, limit) or record a payment, including `createdByName` and `voided` |
 | `POST /api/payments/{id}/void` | Void with a mandatory reason (Owner/Accountant) |
 | `GET /api/reports/daily-summary` | Sales, voids, collections, receivables, low stock, adjustments |
 
-`POST /api/invoices` and `POST /api/payments` accept an optional `Idempotency-Key` header.
-The same key and body within 24 hours replay the original response; a different body returns
-`409 idempotency_conflict`. Invoice and payment rows are never deleted or edited.
+`POST /api/invoices`, `POST /api/payments`, `POST /api/stock/receive` and
+`POST /api/stock/adjust` accept an optional `Idempotency-Key` header. The same key and body
+within 24 hours replay the original response; a different body returns
+`409 idempotency_conflict`. Invoice, payment and stock movement rows are never deleted or
+edited. Only an Owner may supply a transaction date on an invoice or payment; other roles
+always use server time so past daily reports stay fixed.
 
 Invoice and payment responses include `createdByName` (display name only, never email or
 role) so Sales and Accountant screens can show who recorded a row.
