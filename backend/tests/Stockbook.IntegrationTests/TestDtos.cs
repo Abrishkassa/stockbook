@@ -107,7 +107,8 @@ public record InvoiceDetailDto(
     Guid? VoidedByUserId,
     Guid? CreatedByUserId,
     string? CreatedByName,
-    List<InvoiceLineDto> Lines);
+    List<InvoiceLineDto> Lines,
+    string? VoidedByName = null);
 
 public record VoidedInvoiceDto(
     Guid Id,
@@ -119,7 +120,16 @@ public record VoidedInvoiceDto(
     string? VoidReason,
     Guid? VoidedByUserId,
     Guid? CreatedByUserId,
-    string? CreatedByName);
+    string? CreatedByName,
+    string? VoidedByName = null);
+
+public record LastPriceDto(
+    Guid ItemId,
+    string UnitName,
+    decimal UnitPrice,
+    Guid? CustomerId,
+    bool ForCustomer,
+    DateTime IssuedAt);
 
 public record PaymentDto(
     Guid Id,

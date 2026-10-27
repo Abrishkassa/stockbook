@@ -41,6 +41,18 @@ export function formatAddisShortDate(date: string): string {
   return `${day} ${MONTHS[month - 1]}`;
 }
 
+export function formatAddisDateTime(value: string | Date): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  const addis = new Date(date.getTime() + ADDIS_OFFSET_MS);
+  const day = addis.getUTCDate();
+  const month = MONTHS[addis.getUTCMonth()];
+  const year = addis.getUTCFullYear();
+  const hours = String(addis.getUTCHours()).padStart(2, "0");
+  const minutes = String(addis.getUTCMinutes()).padStart(2, "0");
+
+  return `${day} ${month} ${year}, ${hours}:${minutes}`;
+}
+
 /**
  * Returns Addis calendar dates oldest first, ending at endDate. UTC arithmetic keeps the
  * range at exactly `days` entries even when it crosses a month or year boundary.

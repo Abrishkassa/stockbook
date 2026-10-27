@@ -158,6 +158,14 @@ public static class TestData
         await TestApi.SuccessAsync<PaymentDto>(
             await TestApi.GetAsync(client, $"/api/payments/{paymentId}"));
 
+    public static async Task<LastPriceDto[]> LastPricesAsync(
+        HttpClient client, Guid? customerId = null) =>
+        await TestApi.SuccessAsync<LastPriceDto[]>(
+            await TestApi.GetAsync(
+                client,
+                "/api/items/last-prices" +
+                (customerId is null ? "" : $"?customerId={customerId}")));
+
     public static async Task<PaymentListDto[]> PaymentsAsync(
         HttpClient client, string query = "")
     {

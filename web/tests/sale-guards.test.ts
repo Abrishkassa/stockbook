@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import InvoicePage from "../app/(app)/invoices/[id]/page";
 import SalePage from "../app/(app)/sale/page";
@@ -10,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   requireSession: vi.fn(),
   getItems: vi.fn(),
   getCustomers: vi.fn(),
+  getLastPrices: vi.fn(),
   getInvoice: vi.fn(),
   notFound: vi.fn(),
 }));
@@ -20,6 +22,7 @@ vi.mock("@/lib/server/session", () => ({
 
 vi.mock("@/lib/server/items", () => ({
   getItems: mocks.getItems,
+  getLastPrices: mocks.getLastPrices,
 }));
 
 vi.mock("@/lib/server/customers", () => ({
@@ -55,6 +58,7 @@ const invoice: InvoiceDetail = {
   voidedAt: null,
   voidReason: null,
   voidedByUserId: null,
+  voidedByName: null,
   createdByUserId: "user-1",
   createdByName: "Dev Owner",
   lines: [],
@@ -68,6 +72,7 @@ beforeEach(() => {
   });
   mocks.getItems.mockResolvedValue([]);
   mocks.getCustomers.mockResolvedValue([]);
+  mocks.getLastPrices.mockResolvedValue([]);
   mocks.getInvoice.mockResolvedValue(invoice);
   mocks.notFound.mockImplementation(() => {
     throw new Error("NEXT_NOT_FOUND");
@@ -81,6 +86,7 @@ describe("sale page guard", () => {
     expect(mocks.requireSession).toHaveBeenCalledWith(OWNER_SALES);
     expect(mocks.getItems).toHaveBeenCalledWith("token-1");
     expect(mocks.getCustomers).toHaveBeenCalledWith("token-1");
+    expect(mocks.getLastPrices).toHaveBeenCalledWith("token-1");
   });
 
   it("stops before loading data when the session is rejected", async () => {
@@ -89,6 +95,17 @@ describe("sale page guard", () => {
     await expect(SalePage()).rejects.toThrow("forbidden");
     expect(mocks.getItems).not.toHaveBeenCalled();
     expect(mocks.getCustomers).not.toHaveBeenCalled();
+    expect(mocks.getLastPrices).not.toHaveBeenCalled();
+  });
+
+  it("still opens the sale when the last-price suggestion fails", async () => {
+    mocks.getLastPrices.mockRejectedValueOnce(new Error("lookup failed"));
+
+    const element = (await SalePage()) as ReactElement<{
+      initialLastPrices: unknown[];
+    }>;
+
+    expect(element.props.initialLastPrices).toEqual([]);
   });
 });
 

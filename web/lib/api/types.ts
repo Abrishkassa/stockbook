@@ -179,7 +179,113 @@ export type InvoiceDetail = {
   voidedAt: string | null;
   voidReason: string | null;
   voidedByUserId: string | null;
+  voidedByName: string | null;
   createdByUserId: string | null;
   createdByName: string | null;
   lines: InvoiceDetailLine[];
+};
+
+export type PaymentMethod =
+  | "Cash"
+  | "BankTransfer"
+  | "MobileMoney"
+  | "Cheque";
+
+export type PaymentListItem = {
+  id: string;
+  customerId: string;
+  customerName: string | null;
+  amount: number;
+  method: PaymentMethod;
+  receivedAt: string;
+  reference: string | null;
+  voided: boolean;
+  voidedAt: string | null;
+  voidReason: string | null;
+  createdByUserId: string | null;
+  createdByName: string | null;
+};
+
+export type PaymentDetail = PaymentListItem & {
+  voidedByUserId: string | null;
+};
+
+export type InvoiceVoidResponse = {
+  id: string;
+  number: string;
+  type: "Cash" | "Credit";
+  total: number;
+  voided: true;
+  voidedAt: string;
+  voidReason: string;
+  voidedByUserId: string;
+  voidedByName: string | null;
+  createdByUserId: string | null;
+  createdByName: string | null;
+};
+
+export type PaymentVoidResponse = {
+  id: string;
+  customerId: string;
+  amount: number;
+  method: PaymentMethod;
+  receivedAt: string;
+  reference: string | null;
+  voided: true;
+  voidedAt: string;
+  voidReason: string;
+  voidedByUserId: string;
+  createdByUserId: string | null;
+  createdByName: string | null;
+};
+
+export type LastPrice = {
+  itemId: string;
+  unitName: string;
+  unitPrice: number;
+  customerId: string | null;
+  forCustomer: boolean;
+  issuedAt: string;
+};
+
+export type LedgerEntryType = "CashInvoice" | "CreditInvoice" | "Payment";
+
+export type CustomerLedgerEntry = {
+  date: string;
+  type: LedgerEntryType;
+  reference: string;
+  amount: number;
+  balance: number;
+  affectsBalance: boolean;
+  voided: boolean;
+  voidReason: string | null;
+};
+
+export type CustomerLedger = {
+  customer: {
+    id: string;
+    name: string;
+    phone: string | null;
+    creditLimit: number | null;
+  };
+  asOf: string;
+  balance: number;
+  customerCredit: number;
+  aging: {
+    days0To30: number;
+    days31To60: number;
+    days61To90: number;
+    over90: number;
+    total: number;
+    overdue: number;
+  };
+  entries: CustomerLedgerEntry[];
+};
+
+export type UserSummary = {
+  id: string;
+  email: string | null;
+  displayName: string;
+  role: Role | null;
+  isActive: boolean;
 };

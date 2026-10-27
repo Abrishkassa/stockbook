@@ -3,6 +3,7 @@ import {
   addisDateRange,
   addisToday,
   formatAddisDate,
+  formatAddisDateTime,
   formatAddisShortDate,
 } from "../lib/dates";
 
@@ -29,6 +30,14 @@ describe("formatAddisDate", () => {
 describe("formatAddisShortDate", () => {
   it("formats a day and month for the seven-day strip", () => {
     expect(formatAddisShortDate("2026-10-24")).toBe("24 Oct");
+  });
+});
+
+describe("formatAddisDateTime", () => {
+  it("formats an audit timestamp in Addis time", () => {
+    expect(formatAddisDateTime("2026-10-24T21:05:00Z")).toBe(
+      "25 Oct 2026, 00:05",
+    );
   });
 });
 
