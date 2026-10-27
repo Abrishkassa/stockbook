@@ -1,0 +1,705 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
+import {
+  useFieldArray,
+  useForm,
+  useWatch,
+  type FieldPath,
+} from "react-hook-form";
+import type {
+  CustomerSummary,
+  InvoiceCreateResponse,
+  ItemListItem,
+} from "@/lib/api/types";
+import {
+  createIdempotencyKey,
+  IDEMPOTENCY_HEADER,
+} from "@/lib/idempotency";
+import { formatEtb } from "@/lib/money";
+import { formatQuantity } from "@/lib/quantity";
+import {
+  SALE_TYPES,
+  buildSalePreview,
+  emptySaleLine,
+  unitsForItem,
+  validateSaleValues,
+  type SaleFormValues,
+} from "@/lib/sale";
+import {
+  formatCentsEtb,
+  formatQuantityMilli,
+} from "@/lib/sale-math";
+import { writeLastSaleNotice } from "@/lib/saved-sale";
+import { strings } from "@/lib/strings";
+import { SearchPicker, type SearchOption } from "./search-picker";
+
+type SaleScreenProps = {
+  items: ItemListItem[];
+  customers: CustomerSummary[];
+};
+
+type ApiErrorBody = {
+  message?: unknown;
+  field?: unknown;
+};
+
+export function SaleScreen({ items, customers }: SaleScreenProps) {
+  const router = useRouter();
+  const [idempotencyKey, setIdempotencyKey] = useState(createIdempotencyKey);
+  const [customerQuery, setCustomerQuery] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    setValue,
+    setError,
+    clearErrors,
+    formState: { errors, isSubmitting },
+  } = useForm<SaleFormValues>({
+    defaultValues: {
+      type: SALE_TYPES.cash,
+      customerId: "",
+      lines: [emptySaleLine()],
+    },
+  });
+
+  const { fields, append, remove } = useFieldArray({
+    control,
+    name: "lines",
+  });
+
+  const saleType = useWatch({ control, name: "type" }) ?? SALE_TYPES.cash;
+  const customerId = useWatch({ control, name: "customerId" }) ?? "";
+  const watchedLines = useWatch({ control, name: "lines" });
+  const values = useMemo<SaleFormValues>(
+    () => ({
+      type: saleType,
+      customerId,
+      lines:
+        watchedLines?.map((line) => ({
+          itemId: line?.itemId ?? "",
+          itemQuery: line?.itemQuery ?? "",
+          unit: line?.unit ?? "",
+          quantity: line?.quantity ?? "",
+          unitPrice: line?.unitPrice ?? "",
+        })) ?? [emptySaleLine()],
+    }),
+    [customerId, saleType, watchedLines],
+  );
+  const selectedCustomer = customers.find(
+    (customer) => customer.id === values.customerId,
+  );
+  const preview = useMemo(
+    () => buildSalePreview(values, items),
+    [items, values],
+  );
+
+  const customerOptions: SearchOption[] = customers.map((customer) => ({
+    id: customer.id,
+    label: customer.name,
+    meta: [customer.phone, strings.sale.customerOwes(formatEtb(customer.balanceOwed))]
+      .filter(Boolean)
+      .join(" · "),
+  }));
+
+  const itemOptions: SearchOption[] = items.map((item) => ({
+    id: item.id,
+    label: item.name,
+    meta: [
+      item.sku,
+      strings.sale.inStock(
+        formatQuantity(item.balance),
+        item.baseUnit,
+      ),
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  }));
+
+  const total = formatCentsEtb(preview.totalCents);
+  const lines = strings.sale.lineCount(values.lines.length);
+
+  let summary = strings.sale.summaryCash(total, lines);
+  if (saleType === SALE_TYPES.credit) {
+    summary = selectedCustomer
+      ? strings.sale.summaryCredit(selectedCustomer.name, total, lines)
+      : strings.sale.summaryCreditPending;
+  }
+
+  const onSubmit = handleSubmit(async (formValues) => {
+    setFormError(null);
+    clearErrors();
+
+    const parsed = validateSaleValues(formValues, items, customers);
+    if (!parsed.ok) {
+      for (const issue of parsed.issues) {
+        if (issue.path === "lines") {
+          setFormError(issue.message);
+        } else {
+          setError(issue.path as FieldPath<SaleFormValues>, {
+            type: "validate",
+            message: issue.message,
+          });
+        }
+      }
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/invoices", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          [IDEMPOTENCY_HEADER]: idempotencyKey,
+        },
+        body: JSON.stringify(parsed.data),
+      });
+
+      if (response.status === 401) {
+        router.push("/api/session/expired");
+        return;
+      }
+
+      const body = (await response
+        .json()
+        .catch(() => null)) as (InvoiceCreateResponse & ApiErrorBody) | null;
+
+      if (!response.ok) {
+        const message =
+          typeof body?.message === "string"
+            ? body.message
+            : strings.sale.saveError;
+        const field = typeof body?.field === "string" ? body.field : null;
+
+        if (
+          field === "type" ||
+          field === "customerId" ||
+          field?.startsWith("lines.")
+        ) {
+          setError(field as FieldPath<SaleFormValues>, {
+            type: "server",
+            message,
+          });
+        } else {
+          setFormError(message);
+        }
+        return;
+      }
+
+      if (!body || typeof body.id !== "string") {
+        setFormError(strings.errors.requestFailed);
+        return;
+      }
+
+      const baseUnits: Record<string, string> = {};
+      for (const warning of body.warnings) {
+        const item = items.find((candidate) => candidate.id === warning.itemId);
+        if (item) baseUnits[warning.itemId] = item.baseUnit;
+      }
+
+      try {
+        writeLastSaleNotice(window.sessionStorage, {
+          invoiceId: body.id,
+          warnings: body.warnings,
+          baseUnits,
+        });
+      } catch {
+        // The sale is saved even if the browser blocks sessionStorage.
+      }
+
+      setSaved(true);
+      setIdempotencyKey(createIdempotencyKey());
+      router.push(`/invoices/${body.id}`);
+    } catch {
+      setFormError(strings.errors.backendUnavailable);
+    }
+  });
+
+  function handleItemQueryChange(index: number, value: string) {
+    setValue(`lines.${index}.itemQuery`, value, { shouldDirty: true });
+    const current = values.lines[index];
+    const item = items.find((candidate) => candidate.id === current?.itemId);
+    if (current?.itemId && value !== item?.name) {
+      setValue(`lines.${index}.itemId`, "", { shouldDirty: true });
+      setValue(`lines.${index}.unit`, "", { shouldDirty: true });
+      clearErrors([`lines.${index}.itemId`, `lines.${index}.unit`]);
+    }
+  }
+
+  function handleItemSelect(index: number, option: SearchOption) {
+    const item = items.find((candidate) => candidate.id === option.id);
+    if (!item) return;
+    setValue(`lines.${index}.itemId`, item.id, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setValue(`lines.${index}.itemQuery`, item.name, { shouldDirty: true });
+    setValue(`lines.${index}.unit`, item.baseUnit, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    clearErrors([`lines.${index}.itemId`, `lines.${index}.unit`]);
+  }
+
+  function handleCustomerSelect(option: SearchOption) {
+    setValue("customerId", option.id, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setCustomerQuery(option.label);
+    clearErrors("customerId");
+  }
+
+  const saveDisabled = isSubmitting || saved || items.length === 0;
+
+  return (
+    <div className="space-y-5">
+      <header>
+        <p className="text-small font-semibold text-primary">
+          {strings.sale.eyebrow}
+        </p>
+        <h1 className="mt-1 text-page-title font-bold text-ink">
+          {strings.sale.title}
+        </h1>
+        <p className="mt-2 max-w-prose text-muted">{strings.sale.subtitle}</p>
+      </header>
+
+      {items.length === 0 ? (
+        <div
+          className="rounded-card border border-warning-text/30 bg-warning-bg p-4 text-warning-text"
+          role="status"
+        >
+          <p className="font-semibold">{strings.sale.noItemsTitle}</p>
+          <p className="mt-1 text-small">{strings.sale.noItemsBody}</p>
+        </div>
+      ) : null}
+
+      <form
+        className="grid gap-5 pb-36 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:pb-0"
+        onSubmit={onSubmit}
+        noValidate
+      >
+        <div className="space-y-4">
+          <section
+            aria-labelledby="sale-type-heading"
+            className="rounded-card border border-line bg-card p-4 md:p-5"
+          >
+            <h2 id="sale-type-heading" className="text-body font-bold text-ink">
+              {strings.sale.typeLabel}
+            </h2>
+
+            <div
+              role="radiogroup"
+              aria-label={strings.sale.typeLabel}
+              className="mt-3 grid grid-cols-2 gap-2 rounded-control bg-page p-1"
+            >
+              {[SALE_TYPES.cash, SALE_TYPES.credit].map((type) => (
+                <label key={type} className="relative">
+                  <input
+                    type="radio"
+                    value={type}
+                    className="peer sr-only"
+                    {...register("type", {
+                      onChange: (event) => {
+                        if (event.target.value === SALE_TYPES.cash) {
+                          setValue("customerId", "");
+                          setCustomerQuery("");
+                          clearErrors("customerId");
+                        }
+                      },
+                    })}
+                  />
+                  <span className="flex min-h-touch cursor-pointer items-center justify-center rounded-control border border-transparent text-body font-bold text-muted peer-checked:border-line peer-checked:bg-card peer-checked:text-primary peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-primary peer-focus-visible:outline-offset-2">
+                    {type === SALE_TYPES.cash
+                      ? strings.sale.cash
+                      : strings.sale.credit}
+                  </span>
+                </label>
+              ))}
+            </div>
+
+            {errors.type?.message ? (
+              <p className="mt-2 text-small text-danger">
+                {errors.type.message}
+              </p>
+            ) : null}
+
+            {saleType === SALE_TYPES.cash ? (
+              <p className="mt-3 text-small text-muted">
+                {strings.sale.cashHint}
+              </p>
+            ) : (
+              <div className="mt-4">
+                {customers.length === 0 ? (
+                  <div
+                    className="rounded-control border border-warning-text/30 bg-warning-bg p-3 text-small text-warning-text"
+                    role="status"
+                  >
+                    {strings.sale.customerMissing}
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-end gap-2">
+                      <div className="min-w-0 flex-1">
+                        <SearchPicker
+                          inputId="sale-customer"
+                          label={strings.sale.customerLabel}
+                          placeholder={strings.sale.customerPlaceholder}
+                          query={customerQuery}
+                          onQueryChange={(value) => {
+                            setCustomerQuery(value);
+                            if (value !== selectedCustomer?.name) {
+                              setValue("customerId", "");
+                            }
+                          }}
+                          options={customerOptions}
+                          selectedId={values.customerId}
+                          onSelect={handleCustomerSelect}
+                          emptyText={strings.sale.customerEmpty}
+                          error={errors.customerId?.message}
+                        />
+                      </div>
+                      {selectedCustomer ? (
+                        <button
+                          type="button"
+                          className="mb-0.5 min-h-touch rounded-control border border-line px-3 text-small font-semibold text-muted"
+                          onClick={() => {
+                            setValue("customerId", "");
+                            setCustomerQuery("");
+                            clearErrors("customerId");
+                          }}
+                        >
+                          {strings.sale.clearCustomer}
+                        </button>
+                      ) : null}
+                    </div>
+                    {selectedCustomer ? (
+                      <p className="mt-2 text-small text-muted">
+                        {strings.sale.customerOwes(
+                          formatEtb(selectedCustomer.balanceOwed),
+                        )}
+                      </p>
+                    ) : null}
+                  </>
+                )}
+              </div>
+            )}
+          </section>
+
+          <section
+            aria-labelledby="sale-lines-heading"
+            className="rounded-card border border-line bg-card p-4 md:p-5"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2
+                  id="sale-lines-heading"
+                  className="text-body font-bold text-ink"
+                >
+                  {strings.sale.linesTitle}
+                </h2>
+                <p className="mt-1 text-small text-muted">
+                  {strings.sale.linesHint}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="min-h-touch rounded-control border border-primary/30 bg-primary-tint px-3 text-small font-bold text-primary"
+                onClick={() => append(emptySaleLine())}
+              >
+                {strings.sale.addItem}
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              {fields.map((field, index) => {
+                const line = values.lines[index] ?? emptySaleLine();
+                const item = items.find(
+                  (candidate) => candidate.id === line.itemId,
+                );
+                const unitNames = item ? unitsForItem(item) : [];
+                const linePreview = preview.lines[index];
+                const lineTotal =
+                  linePreview?.cents !== null &&
+                  linePreview?.cents !== undefined
+                    ? formatCentsEtb(linePreview.cents)
+                    : "—";
+                const stockLeft =
+                  linePreview?.stockLeftMilli !== null &&
+                  linePreview?.stockLeftMilli !== undefined &&
+                  item
+                    ? formatQuantityMilli(linePreview.stockLeftMilli)
+                    : null;
+                const stockWarning =
+                  linePreview?.stockLeftMilli !== null &&
+                  linePreview?.stockLeftMilli !== undefined &&
+                  linePreview.stockLeftMilli < 0n;
+                const lineErrors = errors.lines?.[index];
+
+                return (
+                  <fieldset
+                    key={field.id}
+                    className="rounded-card border border-line bg-page/60 p-3 md:p-4"
+                  >
+                    <legend className="px-1 text-small font-semibold text-muted">
+                      {strings.sale.lineLabel(index + 1)}
+                    </legend>
+
+                    <div className="flex items-start gap-2">
+                      <div className="min-w-0 flex-1">
+                        <SearchPicker
+                          inputId={`sale-item-${field.id}`}
+                          label={strings.sale.itemLabel}
+                          placeholder={strings.sale.itemPlaceholder}
+                          query={line.itemQuery}
+                          onQueryChange={(value) =>
+                            handleItemQueryChange(index, value)
+                          }
+                          options={itemOptions}
+                          selectedId={line.itemId}
+                          onSelect={(option) =>
+                            handleItemSelect(index, option)
+                          }
+                          emptyText={strings.sale.itemEmpty}
+                          error={lineErrors?.itemId?.message}
+                        />
+                      </div>
+                      {fields.length > 1 ? (
+                        <button
+                          type="button"
+                          className="mt-7 min-h-touch rounded-control border border-line px-3 text-small font-semibold text-muted"
+                          onClick={() => remove(index)}
+                        >
+                          {strings.sale.removeItem}
+                        </button>
+                      ) : null}
+                    </div>
+
+                    {item ? (
+                      <>
+                        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                          <div>
+                            <label
+                              htmlFor={`sale-unit-${field.id}`}
+                              className="block text-small font-semibold text-ink"
+                            >
+                              {strings.sale.unitLabel}
+                            </label>
+                            <select
+                              id={`sale-unit-${field.id}`}
+                              className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
+                              aria-invalid={
+                                lineErrors?.unit ? "true" : "false"
+                              }
+                              {...register(`lines.${index}.unit`)}
+                            >
+                              {unitNames.map((unitName) => (
+                                <option key={unitName} value={unitName}>
+                                  {unitName}
+                                </option>
+                              ))}
+                            </select>
+                            {lineErrors?.unit?.message ? (
+                              <p className="mt-1.5 text-small text-danger">
+                                {lineErrors.unit.message}
+                              </p>
+                            ) : null}
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor={`sale-quantity-${field.id}`}
+                              className="block text-small font-semibold text-ink"
+                            >
+                              {strings.sale.quantityLabel}
+                            </label>
+                            <input
+                              id={`sale-quantity-${field.id}`}
+                              type="text"
+                              inputMode="decimal"
+                              autoComplete="off"
+                              placeholder="0"
+                              className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body tabular-nums text-ink"
+                              aria-invalid={
+                                lineErrors?.quantity ? "true" : "false"
+                              }
+                              {...register(`lines.${index}.quantity`)}
+                            />
+                            {lineErrors?.quantity?.message ? (
+                              <p className="mt-1.5 text-small text-danger">
+                                {lineErrors.quantity.message}
+                              </p>
+                            ) : null}
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor={`sale-price-${field.id}`}
+                              className="block text-small font-semibold text-ink"
+                            >
+                              {strings.sale.priceLabel}
+                            </label>
+                            <input
+                              id={`sale-price-${field.id}`}
+                              type="text"
+                              inputMode="decimal"
+                              autoComplete="off"
+                              placeholder="0.00"
+                              className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body tabular-nums text-ink"
+                              aria-invalid={
+                                lineErrors?.unitPrice ? "true" : "false"
+                              }
+                              {...register(`lines.${index}.unitPrice`)}
+                            />
+                            {lineErrors?.unitPrice?.message ? (
+                              <p className="mt-1.5 text-small text-danger">
+                                {lineErrors.unitPrice.message}
+                              </p>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                          {stockLeft !== null && line.unit ? (
+                            <p
+                              className={`text-small font-semibold ${
+                                stockWarning
+                                  ? "text-warning-text"
+                                  : "text-muted"
+                              }`}
+                            >
+                              {strings.sale.stockLeft(stockLeft, line.unit)}
+                            </p>
+                          ) : (
+                            <span />
+                          )}
+                          <p className="text-small text-muted">
+                            {strings.sale.lineTotal}
+                            <span className="ml-2 text-body font-bold tabular-nums text-ink">
+                              {lineTotal}
+                            </span>
+                          </p>
+                        </div>
+                      </>
+                    ) : null}
+                  </fieldset>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+
+        <aside
+          aria-labelledby="sale-summary-heading"
+          className="rounded-card border border-line bg-card p-4 md:p-5 lg:sticky lg:top-8"
+        >
+          <h2
+            id="sale-summary-heading"
+            className="text-body font-bold text-ink"
+          >
+            {strings.sale.summary}
+          </h2>
+
+          <div className="mt-4 space-y-2 text-small">
+            <div className="flex justify-between gap-3">
+              <span className="text-muted">{strings.sale.saleType}</span>
+              <span className="font-semibold text-ink">
+                {saleType === SALE_TYPES.cash
+                  ? strings.sale.cash
+                  : strings.sale.credit}
+              </span>
+            </div>
+            {saleType === SALE_TYPES.credit ? (
+              <div className="flex justify-between gap-3">
+                <span className="text-muted">{strings.sale.customerLabel}</span>
+                <span className="text-right font-semibold text-ink">
+                  {selectedCustomer?.name ?? "—"}
+                </span>
+              </div>
+            ) : null}
+            <div className="flex justify-between gap-3">
+              <span className="text-muted">{strings.sale.linesTitle}</span>
+              <span className="font-semibold text-ink">{lines}</span>
+            </div>
+          </div>
+
+          <p className="mt-4 text-body font-semibold text-ink">{summary}</p>
+
+          <div className="mt-4 flex items-end justify-between gap-3 border-t border-row pt-4">
+            <span className="text-body font-semibold text-muted">
+              {strings.sale.total}
+            </span>
+            <span className="text-stat font-bold tabular-nums text-ink">
+              {total}
+            </span>
+          </div>
+
+          {preview.stockWarnings.length > 0 ? (
+            <div
+              className="mt-4 rounded-control border border-warning-text/30 bg-warning-bg p-3 text-small text-warning-text"
+              role="status"
+            >
+              <p className="font-semibold">{strings.sale.stockBelowZero}</p>
+              <ul className="mt-1 space-y-0.5">
+                {preview.stockWarnings.map((warning) => (
+                  <li key={warning.item.id}>{warning.item.name}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {formError ? (
+            <p className="mt-4 text-small text-danger" role="alert">
+              {formError}
+            </p>
+          ) : null}
+
+          <button
+            type="submit"
+            disabled={saveDisabled}
+            aria-busy={isSubmitting}
+            className="mt-5 hidden min-h-touch w-full rounded-control bg-primary px-4 text-body font-bold text-white disabled:opacity-60 lg:flex lg:items-center lg:justify-center"
+          >
+            {saved
+              ? strings.sale.saved
+              : isSubmitting
+                ? strings.sale.saving
+                : strings.sale.save}
+          </button>
+
+          <p className="mt-3 text-small text-muted">{strings.sale.previewNote}</p>
+        </aside>
+
+        <div className="fixed inset-x-0 bottom-[49px] z-30 border-t border-line bg-card p-3 lg:hidden print:hidden">
+          <div className="mx-auto flex max-w-3xl items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-small font-semibold text-muted">
+                {strings.sale.total}
+              </p>
+              <p className="truncate text-body font-bold tabular-nums text-ink">
+                {total}
+              </p>
+            </div>
+            <button
+              type="submit"
+              disabled={saveDisabled}
+              aria-busy={isSubmitting}
+              className="min-h-touch rounded-control bg-primary px-6 text-body font-bold text-white disabled:opacity-60"
+            >
+              {saved
+                ? strings.sale.saved
+                : isSubmitting
+                  ? strings.sale.saving
+                  : strings.sale.save}
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}
