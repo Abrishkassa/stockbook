@@ -3,7 +3,6 @@ import {
   ALL_ROLES,
   OWNER_SALES,
   OWNER_SALES_ACCOUNTANT,
-  OWNER_SALES_WAREHOUSE,
 } from "@/lib/roles";
 import { strings } from "@/lib/strings";
 
@@ -35,7 +34,7 @@ const definitions: readonly NavDefinition[] = [
   {
     href: "/stock",
     label: strings.nav.stock,
-    roles: OWNER_SALES_WAREHOUSE,
+    roles: ALL_ROLES,
   },
 ];
 

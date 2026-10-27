@@ -113,6 +113,15 @@ export type ItemListItem = {
   sellingUnits: SellingUnit[];
 };
 
+/** The backend serializes MovementType as its numeric enum value. */
+export type BinCardEntry = {
+  date: string;
+  type: number;
+  change: number;
+  runningBalance: number;
+  reason: string | null;
+};
+
 export type InvoiceWarning = {
   code: "insufficient_stock";
   itemId: string;

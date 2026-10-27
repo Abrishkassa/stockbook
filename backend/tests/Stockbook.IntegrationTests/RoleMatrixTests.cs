@@ -34,6 +34,8 @@ public class RoleMatrixTests
         var data = await SetupAsync(owner);
 
         AssertStatus(await TestApi.GetAsync(sales, "/api/items"), HttpStatusCode.OK);
+        AssertStatus(await TestApi.GetAsync(sales,
+            $"/api/stock/bincard/{data.ItemId}"), HttpStatusCode.OK);
         AssertStatus(await TestApi.GetAsync(sales, "/api/customers"), HttpStatusCode.OK);
         AssertStatus(await TestApi.GetAsync(sales, "/api/invoices"), HttpStatusCode.OK);
 
@@ -126,7 +128,7 @@ public class RoleMatrixTests
     }
 
     [Fact]
-    public async Task Accountant_reads_money_and_invoices_but_not_stock()
+    public async Task Accountant_reads_money_and_stock_but_cannot_change_stock_or_sell()
     {
         using var owner = await _fixture.ClientForAsync("owner@test.local");
         using var accountant = await _fixture.ClientForAsync("accountant@test.local");
@@ -167,7 +169,11 @@ public class RoleMatrixTests
         AssertStatus(await TestApi.GetAsync(accountant, "/api/reports/daily-summary"),
             HttpStatusCode.OK);
         AssertStatus(await TestApi.GetAsync(accountant, "/api/items"),
-            HttpStatusCode.Forbidden);
+            HttpStatusCode.OK);
+        AssertStatus(await TestApi.GetAsync(accountant, $"/api/items/{data.ItemId}"),
+            HttpStatusCode.OK);
+        AssertStatus(await TestApi.GetAsync(accountant,
+            $"/api/stock/bincard/{data.ItemId}"), HttpStatusCode.OK);
         AssertStatus(await TestApi.PostAsync(accountant, "/api/invoices",
             TestData.InvoiceBody("Credit", data.CustomerId, data.ItemId, "bag", 1, 500)),
             HttpStatusCode.Forbidden);

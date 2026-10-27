@@ -39,7 +39,7 @@ export default async function HomePage() {
         title={strings.roleHome.warehouseTitle}
         body={strings.roleHome.warehouseBody}
         actionLabel={strings.roleHome.warehouseAction}
-        actionHref="/stock"
+        actionHref="/stock/receive"
       />
     );
   }

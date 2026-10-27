@@ -13,7 +13,6 @@ namespace Stockbook.Api.Controllers;
 public record ReceiveStockRequest(Guid ItemId, decimal Quantity, string Unit, string? Note);
 public record AdjustStockRequest(Guid ItemId, decimal Quantity, string Unit, string Reason);
 
-[Authorize(Roles = Roles.OwnerWarehouse)]
 [ApiController]
 [Route("api/stock")]
 public class StockController : ControllerBase
@@ -33,6 +32,7 @@ public class StockController : ControllerBase
     /// key on an adjustment is independent.
     /// </summary>
     [HttpPost("receive")]
+    [Authorize(Roles = Roles.OwnerWarehouse)]
     public async Task<IActionResult> Receive(ReceiveStockRequest req, CancellationToken ct)
     {
         if (!IdempotencyService.TryReadKey(Request, out var idempotencyKey, out var keyError))
@@ -77,6 +77,7 @@ public class StockController : ControllerBase
 
     /// <summary>Signed: negative removes stock (damage, loss), positive adds (count correction). Reason is required.</summary>
     [HttpPost("adjust")]
+    [Authorize(Roles = Roles.OwnerWarehouse)]
     public async Task<IActionResult> Adjust(AdjustStockRequest req, CancellationToken ct)
     {
         if (!IdempotencyService.TryReadKey(Request, out var idempotencyKey, out var keyError))
@@ -124,6 +125,7 @@ public class StockController : ControllerBase
     }
 
     [HttpGet("bincard/{itemId:guid}")]
+    [Authorize(Roles = Roles.AllCsv)]
     public async Task<IActionResult> BinCard(Guid itemId, CancellationToken ct)
     {
         // An empty bin card for another tenant's item would be misleading. The item query

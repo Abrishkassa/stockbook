@@ -152,9 +152,9 @@ One user has exactly one role:
 | Role | Can do |
 | --- | --- |
 | Owner | Everything, including user management, credit limits and voids |
-| Sales | Create invoices and customers, read customers/items/invoices; correct customer name/phone |
+| Sales | Create invoices and customers, read customers/items/invoices/stock; correct customer name/phone |
 | Warehouse | Create/update items, receive and adjust stock, read items and bin cards |
-| Accountant | Read customers/invoices/reports, record and void payments |
+| Accountant | Read customers/invoices/reports/stock, record and void payments |
 
 Role and password changes rotate a security stamp, so an already-issued token stops working
 on its next request. A deactivated user cannot log in and their open token stops working too.

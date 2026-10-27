@@ -1,17 +1,33 @@
-import { PlaceholderPage } from "@/components/placeholder-page";
-import { OWNER_SALES_WAREHOUSE } from "@/lib/roles";
+import { redirect } from "next/navigation";
+import { StockList } from "@/components/stock/stock-list";
+import { ALL_ROLES, ROLES } from "@/lib/roles";
+import { ApiRequestError } from "@/lib/server/backend";
+import { UnauthorizedError } from "@/lib/server/errors";
+import { getItems } from "@/lib/server/items";
 import { requireSession } from "@/lib/server/session";
-import { strings } from "@/lib/strings";
 
-// One job: reserve /stock without calling item or stock APIs yet.
-// API calls: /api/auth/me via requireSession only.
+// One job: show every item with its base-unit balance and low-stock signal.
+// API calls: /api/auth/me and GET /api/items.
 export default async function StockPage() {
-  await requireSession(OWNER_SALES_WAREHOUSE);
+  const { token, user } = await requireSession(ALL_ROLES);
+
+  let items;
+  try {
+    items = await getItems(token);
+  } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      redirect("/api/session/expired");
+    }
+    if (error instanceof ApiRequestError && error.status === 403) {
+      redirect("/forbidden");
+    }
+    throw error;
+  }
 
   return (
-    <PlaceholderPage
-      title={strings.placeholders.stockTitle}
-      body={strings.placeholders.stockBody}
+    <StockList
+      items={items}
+      canWrite={user.role === ROLES.owner || user.role === ROLES.warehouse}
     />
   );
 }

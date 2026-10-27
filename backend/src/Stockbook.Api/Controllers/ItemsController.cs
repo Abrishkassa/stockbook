@@ -18,7 +18,6 @@ public record UpdateItemRequest(
     decimal? ReorderLevel,
     List<UnitConversionDto>? SellingUnits);
 
-[Authorize(Roles = Roles.OwnerSalesWarehouse)]
 [ApiController]
 [Route("api/items")]
 public class ItemsController : ControllerBase
@@ -27,6 +26,7 @@ public class ItemsController : ControllerBase
     public ItemsController(AppDbContext db) => _db = db;
 
     [HttpGet]
+    [Authorize(Roles = Roles.AllCsv)]
     public async Task<IActionResult> List(CancellationToken ct)
     {
         var items = await _db.Items.AsNoTracking().OrderBy(i => i.Name).ToListAsync(ct);
@@ -45,6 +45,7 @@ public class ItemsController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [Authorize(Roles = Roles.AllCsv)]
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
     {
         var item = await _db.Items.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id, ct);
