@@ -4,7 +4,7 @@ import {
   IDEMPOTENCY_HEADER,
   isValidIdempotencyKey,
 } from "@/lib/idempotency";
-import { OWNER_WAREHOUSE } from "@/lib/roles";
+import { OWNER_WAREHOUSE, ROLES } from "@/lib/roles";
 import { authedFetch } from "@/lib/server/backend";
 import {
   jsonError,
@@ -17,12 +17,15 @@ const receiveSchema = z.object({
   itemId: z.string().uuid(),
   quantity: z.number().finite().positive(),
   unit: z.string().trim().min(1),
+  supplierName: z.string().trim().max(200).nullish(),
+  documentRef: z.string().trim().max(100).nullish(),
+  unitCost: z.number().finite().min(0).nullish(),
   note: z.string().trim().max(500).nullable().optional(),
 });
 
 export async function POST(request: Request): Promise<NextResponse> {
   try {
-    const { token } = await requireSession(OWNER_WAREHOUSE, "api");
+    const { token, user } = await requireSession(OWNER_WAREHOUSE, "api");
 
     const idempotencyKey =
       request.headers.get(IDEMPOTENCY_HEADER)?.trim() ?? null;
@@ -60,7 +63,18 @@ export async function POST(request: Request): Promise<NextResponse> {
     await authedFetch<void>("/api/stock/receive", token, {
       method: "POST",
       headers: { [IDEMPOTENCY_HEADER]: idempotencyKey },
-      body: JSON.stringify(parsed.data),
+      body: JSON.stringify({
+        itemId: parsed.data.itemId,
+        quantity: parsed.data.quantity,
+        unit: parsed.data.unit,
+        supplierName: parsed.data.supplierName?.trim() || null,
+        documentRef: parsed.data.documentRef?.trim() || null,
+        note: parsed.data.note?.trim() || null,
+        ...(user.role === ROLES.owner && parsed.data.unitCost !== null &&
+        parsed.data.unitCost !== undefined
+          ? { unitCost: parsed.data.unitCost }
+          : {}),
+      }),
     });
 
     return new NextResponse(null, {

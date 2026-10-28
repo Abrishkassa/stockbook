@@ -4,6 +4,7 @@ import {
   OWNER_ACCOUNTANT,
   OWNER_SALES,
   OWNER_SALES_ACCOUNTANT,
+  OWNER_WAREHOUSE_ACCOUNTANT,
   ROLES,
 } from "@/lib/roles";
 import { strings } from "@/lib/strings";
@@ -29,6 +30,11 @@ const definitions: readonly NavDefinition[] = [
     roles: OWNER_SALES,
   },
   {
+    href: "/collections",
+    label: strings.nav.collections,
+    roles: OWNER_SALES_ACCOUNTANT,
+  },
+  {
     href: "/invoices",
     label: strings.nav.invoices,
     roles: OWNER_SALES_ACCOUNTANT,
@@ -49,8 +55,18 @@ const definitions: readonly NavDefinition[] = [
     roles: ALL_ROLES,
   },
   {
+    href: "/stock/movements",
+    label: strings.nav.movements,
+    roles: OWNER_WAREHOUSE_ACCOUNTANT,
+  },
+  {
     href: "/settings/users",
     label: strings.nav.users,
+    roles: [ROLES.owner],
+  },
+  {
+    href: "/settings/accounts",
+    label: strings.nav.accounts,
     roles: [ROLES.owner],
   },
 ];

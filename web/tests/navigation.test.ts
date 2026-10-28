@@ -11,36 +11,46 @@ describe("role-aware navigation", () => {
     expect(labels(ROLES.owner)).toEqual([
       "Home",
       "Sale",
+      "Collections",
       "Invoices",
       "Payments",
       "Customers",
       "Stock",
+      "Movements",
       "Users",
+      "Accounts",
     ]);
   });
 
-  it("keeps Sales out of payments and user settings", () => {
+  it("keeps Sales out of payments, movements and settings", () => {
     expect(labels(ROLES.sales)).toEqual([
       "Home",
       "Sale",
+      "Collections",
       "Invoices",
       "Customers",
       "Stock",
     ]);
   });
 
-  it("keeps the Accountant out of selling and user settings", () => {
+  it("keeps the Accountant out of selling and settings", () => {
     expect(labels(ROLES.accountant)).toEqual([
       "Home",
+      "Collections",
       "Invoices",
       "Payments",
       "Customers",
       "Stock",
+      "Movements",
     ]);
   });
 
-  it("keeps Warehouse to home and stock", () => {
-    expect(labels(ROLES.warehouse)).toEqual(["Home", "Stock"]);
+  it("keeps Warehouse to home, stock and movements", () => {
+    expect(labels(ROLES.warehouse)).toEqual([
+      "Home",
+      "Stock",
+      "Movements",
+    ]);
   });
 
   it("shows nothing without a role", () => {

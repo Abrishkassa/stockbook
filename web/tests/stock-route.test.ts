@@ -71,7 +71,10 @@ const itemBody = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.requireSession.mockResolvedValue({ token: "token-1" });
+  mocks.requireSession.mockResolvedValue({
+    token: "token-1",
+    user: { id: "user-1", role: "Owner" },
+  });
 });
 
 describe("item write routes", () => {
@@ -190,8 +193,69 @@ describe("stock movement routes", () => {
       itemId: ITEM_ID,
       quantity: 2,
       unit: "bag",
+      supplierName: null,
+      documentRef: null,
       note: "truck",
     });
+  });
+
+  it("forwards supplier, document and owner cost on receipt", async () => {
+    mocks.authedFetch.mockResolvedValueOnce(undefined);
+
+    const response = await receiveStock(
+      request(
+        "/api/stock/receive",
+        {
+          itemId: ITEM_ID,
+          quantity: 2,
+          unit: "bag",
+          supplierName: " Messebo ",
+          documentRef: " DN-42 ",
+          unitCost: 1200,
+          note: null,
+        },
+        "key-cost",
+      ),
+    );
+
+    expect(response.status).toBe(204);
+    expect(JSON.parse(mocks.authedFetch.mock.calls[0][2].body)).toMatchObject({
+      supplierName: "Messebo",
+      documentRef: "DN-42",
+      unitCost: 1200,
+    });
+  });
+
+  it("strips unit cost from a Warehouse receipt", async () => {
+    mocks.requireSession.mockResolvedValueOnce({
+      token: "token-1",
+      user: { id: "user-1", role: "Warehouse" },
+    });
+    mocks.authedFetch.mockResolvedValueOnce(undefined);
+
+    const response = await receiveStock(
+      request(
+        "/api/stock/receive",
+        {
+          itemId: ITEM_ID,
+          quantity: 2,
+          unit: "bag",
+          supplierName: "Messebo",
+          documentRef: "DN-42",
+          unitCost: 1200,
+          note: null,
+        },
+        "key-warehouse",
+      ),
+    );
+
+    expect(response.status).toBe(204);
+    const body = JSON.parse(mocks.authedFetch.mock.calls[0][2].body);
+    expect(body).toMatchObject({
+      supplierName: "Messebo",
+      documentRef: "DN-42",
+    });
+    expect(body).not.toHaveProperty("unitCost");
   });
 
   it("forwards a signed adjustment and required reason", async () => {

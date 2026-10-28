@@ -14,6 +14,7 @@ import { strings } from "@/lib/strings";
 type StockListProps = {
   items: ItemListItem[];
   canWrite: boolean;
+  canSeeMovements: boolean;
 };
 
 function SellingUnits({ item }: { item: ItemListItem }) {
@@ -46,7 +47,11 @@ function LowPill({ item }: { item: ItemListItem }) {
   );
 }
 
-export function StockList({ items, canWrite }: StockListProps) {
+export function StockList({
+  items,
+  canWrite,
+  canSeeMovements,
+}: StockListProps) {
   const [query, setQuery] = useState("");
   const sorted = useMemo(
     () =>
@@ -74,20 +79,32 @@ export function StockList({ items, canWrite }: StockListProps) {
           </p>
         </div>
 
-        {canWrite ? (
+        {canWrite || canSeeMovements ? (
           <div className="flex flex-wrap gap-2">
-            <Link
-              href="/stock/receive"
-              className="inline-flex min-h-touch items-center rounded-control border border-primary/30 bg-primary-tint px-4 text-body font-bold text-primary"
-            >
-              {strings.stock.receiveStock}
-            </Link>
-            <Link
-              href="/stock/new"
-              className="inline-flex min-h-touch items-center rounded-control bg-primary px-4 text-body font-bold text-white"
-            >
-              {strings.stock.addItem}
-            </Link>
+            {canSeeMovements ? (
+              <Link
+                href="/stock/movements"
+                className="inline-flex min-h-touch items-center rounded-control border border-line px-4 text-body font-semibold text-ink"
+              >
+                {strings.stock.viewMovements}
+              </Link>
+            ) : null}
+            {canWrite ? (
+              <>
+                <Link
+                  href="/stock/receive"
+                  className="inline-flex min-h-touch items-center rounded-control border border-primary/30 bg-primary-tint px-4 text-body font-bold text-primary"
+                >
+                  {strings.stock.receiveStock}
+                </Link>
+                <Link
+                  href="/stock/new"
+                  className="inline-flex min-h-touch items-center rounded-control bg-primary px-4 text-body font-bold text-white"
+                >
+                  {strings.stock.addItem}
+                </Link>
+              </>
+            ) : null}
           </div>
         ) : null}
       </header>

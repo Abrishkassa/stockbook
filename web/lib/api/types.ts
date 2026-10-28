@@ -59,6 +59,7 @@ export type DailySummary = {
   voids: number;
   netSales: number;
   collections: number;
+  collectionsByMethod: { method: PaymentMethod; amount: number }[];
   paymentVoids: number;
   netCollections: number;
   totalOwed: number;
@@ -89,6 +90,10 @@ export type InvoiceListItem = {
   customerName: string | null;
   dueDate: string | null;
   total: number;
+  paymentMethod: PaymentMethod | null;
+  receivingAccountId: string | null;
+  receivingAccountName: string | null;
+  paymentReference: string | null;
   voided: boolean;
   voidedAt: string | null;
   voidReason: string | null;
@@ -120,6 +125,8 @@ export type BinCardEntry = {
   change: number;
   runningBalance: number;
   reason: string | null;
+  supplierName?: string | null;
+  documentRef?: string | null;
 };
 
 export type InvoiceWarning = {
@@ -138,9 +145,14 @@ export type InvoiceCreateLine = {
   unitPrice: number;
 };
 
+export type InvoicePaymentMethod = Exclude<PaymentMethod, "Cheque">;
+
 export type InvoiceCreateRequest = {
   type: "Cash" | "Credit";
   customerId: string | null;
+  paymentMethod?: InvoicePaymentMethod | null;
+  receivingAccountId?: string | null;
+  paymentReference?: string | null;
   lines: InvoiceCreateLine[];
 };
 
@@ -149,6 +161,10 @@ export type InvoiceCreateResponse = {
   number: string;
   type: "Cash" | "Credit";
   total: number;
+  paymentMethod: InvoicePaymentMethod | null;
+  receivingAccountId: string | null;
+  receivingAccountName: string | null;
+  paymentReference: string | null;
   warnings: InvoiceWarning[];
   createdByUserId: string | null;
   createdByName: string | null;
@@ -175,6 +191,10 @@ export type InvoiceDetail = {
   issuedAt: string;
   dueDate: string | null;
   total: number;
+  paymentMethod: InvoicePaymentMethod | null;
+  receivingAccountId: string | null;
+  receivingAccountName: string | null;
+  paymentReference: string | null;
   voided: boolean;
   voidedAt: string | null;
   voidReason: string | null;
@@ -197,6 +217,8 @@ export type PaymentListItem = {
   customerName: string | null;
   amount: number;
   method: PaymentMethod;
+  receivingAccountId: string | null;
+  receivingAccountName: string | null;
   receivedAt: string;
   reference: string | null;
   voided: boolean;
@@ -208,6 +230,19 @@ export type PaymentListItem = {
 
 export type PaymentDetail = PaymentListItem & {
   voidedByUserId: string | null;
+};
+
+export type PaymentCreateRequest = {
+  customerId: string;
+  amount: number;
+  method: PaymentMethod;
+  receivingAccountId: string | null;
+  reference: string | null;
+  date?: string | null;
+};
+
+export type PaymentCreateResponse = PaymentListItem & {
+  voided: false;
 };
 
 export type InvoiceVoidResponse = {
@@ -229,6 +264,8 @@ export type PaymentVoidResponse = {
   customerId: string;
   amount: number;
   method: PaymentMethod;
+  receivingAccountId: string | null;
+  receivingAccountName: string | null;
   receivedAt: string;
   reference: string | null;
   voided: true;
@@ -280,6 +317,118 @@ export type CustomerLedger = {
     overdue: number;
   };
   entries: CustomerLedgerEntry[];
+};
+
+export type ReceivingAccountType = "Bank" | "MobileMoney";
+
+export type ReceivingAccount = {
+  id: string;
+  name: string;
+  accountNumber: string;
+  holderName: string | null;
+  type: ReceivingAccountType;
+  isActive: boolean;
+};
+
+export type CollectionLine = {
+  id: string;
+  kind: "Invoice" | "Payment";
+  number: string | null;
+  customerId: string | null;
+  customerName: string | null;
+  amount: number;
+  method: string;
+  receivingAccountId: string | null;
+  receivingAccountName: string | null;
+  reference: string | null;
+  occurredAt: string;
+  voided: boolean;
+  voidedAt: string | null;
+};
+
+export type CollectionAccountTotal = {
+  receivingAccountId: string | null;
+  receivingAccountName: string | null;
+  amount: number;
+};
+
+export type CollectionTotals = {
+  cash: number;
+  bank: CollectionAccountTotal[];
+  mobile: CollectionAccountTotal[];
+};
+
+export type CollectionCurrent = {
+  userId: string;
+  expectedCash: number;
+  itemCount: number;
+  items: CollectionLine[];
+  totals: CollectionTotals;
+};
+
+export type CollectionSubmission = {
+  id: string;
+  userId: string;
+  userName: string | null;
+  submittedAt: string;
+  expectedCash: number;
+  declaredCash: number;
+  difference: number;
+  note: string | null;
+  status: "Submitted" | "Confirmed";
+  confirmedByUserId: string | null;
+  confirmedByName: string | null;
+  confirmedAt: string | null;
+  voidedAfterSubmission: number;
+  changedAfterSubmission: boolean;
+  lines: CollectionLine[];
+};
+
+export type CollectionConfirmResponse = {
+  id: string;
+  userId: string;
+  status: "Submitted" | "Confirmed";
+  confirmedByUserId: string | null;
+  confirmedByName: string | null;
+  confirmedAt: string | null;
+  expectedCash: number;
+  declaredCash: number;
+  difference: number;
+};
+
+export type StockMovementType =
+  | "Received"
+  | "Sold"
+  | "Adjusted"
+  | "VoidReversal";
+
+export type StockMovementRow = {
+  id: string;
+  itemId: string;
+  itemName: string | null;
+  unit: string | null;
+  type: StockMovementType;
+  quantity: number;
+  reason: string | null;
+  supplierName: string | null;
+  documentRef: string | null;
+  occurredAt: string;
+  unitCost?: number | null;
+  invoiceId?: string | null;
+  invoiceNumber?: string | null;
+  customerName?: string | null;
+};
+
+export type DailyMovementTotal = {
+  date: string;
+  received: number;
+  sold: number;
+  adjusted: number;
+};
+
+export type StockMovements = {
+  movements: StockMovementRow[];
+  dailyTotals: DailyMovementTotal[];
 };
 
 export type UserSummary = {

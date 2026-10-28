@@ -147,7 +147,43 @@ describe("POST /api/invoices", () => {
       ...creditBody,
       type: "Cash",
       customerId: null,
+      paymentMethod: "Cash",
+      receivingAccountId: null,
+      paymentReference: null,
     });
+  });
+
+  it("requires an account and reference for a bank cash sale", async () => {
+    const response = await POST(
+      request({
+        ...creditBody,
+        type: "Cash",
+        paymentMethod: "BankTransfer",
+      }),
+    );
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      field: "receivingAccountId",
+    });
+    expect(mocks.authedFetch).not.toHaveBeenCalled();
+  });
+
+  it("rejects a receiving account on a physical cash sale", async () => {
+    const response = await POST(
+      request({
+        ...creditBody,
+        type: "Cash",
+        paymentMethod: "Cash",
+        receivingAccountId: CUSTOMER_ID,
+      }),
+    );
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      field: "receivingAccountId",
+    });
+    expect(mocks.authedFetch).not.toHaveBeenCalled();
   });
 
   it("passes a backend idempotency conflict through unchanged", async () => {

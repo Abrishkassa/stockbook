@@ -25,6 +25,11 @@ const invoiceSchema = z
   .object({
     type: z.enum(["Cash", "Credit"]),
     customerId: z.string().uuid().nullish(),
+    paymentMethod: z
+      .enum(["Cash", "BankTransfer", "MobileMoney"])
+      .nullish(),
+    receivingAccountId: z.string().uuid().nullish(),
+    paymentReference: z.string().trim().max(100).nullish(),
     lines: z.array(lineSchema).min(1),
   })
   .superRefine((value, context) => {
@@ -33,6 +38,35 @@ const invoiceSchema = z
         code: "custom",
         message: strings.sale.validation.customerRequired,
         path: ["customerId"],
+      });
+      return;
+    }
+
+    if (value.type !== "Cash") return;
+    const method = value.paymentMethod ?? "Cash";
+    if (method === "Cash") {
+      if (value.receivingAccountId) {
+        context.addIssue({
+          code: "custom",
+          message: strings.sale.validation.receivingAccount,
+          path: ["receivingAccountId"],
+        });
+      }
+      return;
+    }
+
+    if (!value.receivingAccountId) {
+      context.addIssue({
+        code: "custom",
+        message: strings.sale.validation.receivingAccount,
+        path: ["receivingAccountId"],
+      });
+    }
+    if (!value.paymentReference) {
+      context.addIssue({
+        code: "custom",
+        message: strings.sale.validation.paymentReference,
+        path: ["paymentReference"],
       });
     }
   });
@@ -85,6 +119,14 @@ export async function POST(request: Request): Promise<NextResponse> {
           type: parsed.data.type,
           customerId:
             parsed.data.type === "Credit" ? parsed.data.customerId : null,
+          ...(parsed.data.type === "Cash"
+            ? {
+                paymentMethod: parsed.data.paymentMethod ?? "Cash",
+                receivingAccountId: parsed.data.receivingAccountId ?? null,
+                paymentReference:
+                  parsed.data.paymentReference?.trim() || null,
+              }
+            : {}),
           lines: parsed.data.lines,
         }),
       },

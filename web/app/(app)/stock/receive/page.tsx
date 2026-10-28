@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { ReceiveForm } from "@/components/stock/receive-form";
-import { OWNER_WAREHOUSE } from "@/lib/roles";
+import { OWNER_WAREHOUSE, ROLES } from "@/lib/roles";
 import { ApiRequestError } from "@/lib/server/backend";
 import { UnauthorizedError } from "@/lib/server/errors";
 import { getItems } from "@/lib/server/items";
@@ -15,7 +15,7 @@ type ReceiveStockPageProps = {
 export default async function ReceiveStockPage({
   searchParams,
 }: ReceiveStockPageProps) {
-  const { token } = await requireSession(OWNER_WAREHOUSE);
+  const { token, user } = await requireSession(OWNER_WAREHOUSE);
   const query = await searchParams;
   const initialItemId =
     typeof query.itemId === "string" ? query.itemId : undefined;
@@ -33,5 +33,11 @@ export default async function ReceiveStockPage({
     throw error;
   }
 
-  return <ReceiveForm items={items} initialItemId={initialItemId} />;
+  return (
+    <ReceiveForm
+      items={items}
+      initialItemId={initialItemId}
+      canSetCost={user.role === ROLES.owner}
+    />
+  );
 }

@@ -13,12 +13,19 @@ import type {
   InvoiceCreateResponse,
   ItemListItem,
   LastPrice,
+  ReceivingAccount,
 } from "@/lib/api/types";
 import {
   createIdempotencyKey,
   IDEMPOTENCY_HEADER,
 } from "@/lib/idempotency";
 import { formatEtb } from "@/lib/money";
+import {
+  INVOICE_PAYMENT_METHODS,
+  activeAccountsForMethod,
+  paymentMethodLabel,
+  receivingAccountLabel,
+} from "@/lib/payment-methods";
 import { formatQuantity } from "@/lib/quantity";
 import {
   SALE_TYPES,
@@ -45,6 +52,7 @@ type SaleScreenProps = {
   items: ItemListItem[];
   customers: CustomerSummary[];
   initialLastPrices: LastPrice[];
+  accounts: ReceivingAccount[];
 };
 
 type ApiErrorBody = {
@@ -63,6 +71,7 @@ export function SaleScreen({
   items,
   customers,
   initialLastPrices,
+  accounts,
 }: SaleScreenProps) {
   const router = useRouter();
   const [idempotencyKey, setIdempotencyKey] = useState(createIdempotencyKey);
@@ -88,6 +97,9 @@ export function SaleScreen({
     defaultValues: {
       type: SALE_TYPES.cash,
       customerId: "",
+      paymentMethod: "Cash",
+      receivingAccountId: "",
+      paymentReference: "",
       lines: [emptySaleLine()],
     },
   });
@@ -99,11 +111,20 @@ export function SaleScreen({
 
   const saleType = useWatch({ control, name: "type" }) ?? SALE_TYPES.cash;
   const customerId = useWatch({ control, name: "customerId" }) ?? "";
+  const paymentMethod =
+    useWatch({ control, name: "paymentMethod" }) ?? "Cash";
+  const receivingAccountId =
+    useWatch({ control, name: "receivingAccountId" }) ?? "";
+  const paymentReference =
+    useWatch({ control, name: "paymentReference" }) ?? "";
   const watchedLines = useWatch({ control, name: "lines" });
   const values = useMemo<SaleFormValues>(
     () => ({
       type: saleType,
       customerId,
+      paymentMethod,
+      receivingAccountId,
+      paymentReference,
       lines:
         watchedLines?.map((line) => ({
           itemId: line?.itemId ?? "",
@@ -113,7 +134,18 @@ export function SaleScreen({
           unitPrice: line?.unitPrice ?? "",
         })) ?? [emptySaleLine()],
     }),
-    [customerId, saleType, watchedLines],
+    [
+      customerId,
+      paymentMethod,
+      paymentReference,
+      receivingAccountId,
+      saleType,
+      watchedLines,
+    ],
+  );
+  const methodAccounts = activeAccountsForMethod(accounts, paymentMethod);
+  const selectedAccount = methodAccounts.find(
+    (account) => account.id === receivingAccountId,
   );
   const selectedCustomer = customers.find(
     (customer) => customer.id === values.customerId,
@@ -321,7 +353,7 @@ export function SaleScreen({
     setFormError(null);
     clearErrors();
 
-    const parsed = validateSaleValues(formValues, items, customers);
+    const parsed = validateSaleValues(formValues, items, customers, accounts);
     if (!parsed.ok) {
       for (const issue of parsed.issues) {
         if (issue.path === "lines") {
@@ -365,6 +397,9 @@ export function SaleScreen({
         if (
           field === "type" ||
           field === "customerId" ||
+          field === "paymentMethod" ||
+          field === "receivingAccountId" ||
+          field === "paymentReference" ||
           field?.startsWith("lines.")
         ) {
           setError(field as FieldPath<SaleFormValues>, {
@@ -555,9 +590,135 @@ export function SaleScreen({
             ) : null}
 
             {saleType === SALE_TYPES.cash ? (
-              <p className="mt-3 text-small text-muted">
-                {strings.sale.cashHint}
-              </p>
+              <>
+                <p className="mt-3 text-small text-muted">
+                  {strings.sale.cashHint}
+                </p>
+                <div className="mt-4 rounded-control border border-line bg-page/60 p-3">
+                  <h3 className="text-small font-bold text-ink">
+                    {strings.sale.paymentTitle}
+                  </h3>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="sale-payment-method"
+                        className="block text-small font-semibold text-ink"
+                      >
+                        {strings.sale.paymentMethodLabel}
+                      </label>
+                      <select
+                        id="sale-payment-method"
+                        className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
+                        aria-invalid={
+                          errors.paymentMethod ? "true" : "false"
+                        }
+                        {...register("paymentMethod", {
+                          onChange: () => {
+                            setValue("receivingAccountId", "", {
+                              shouldDirty: true,
+                            });
+                            clearErrors([
+                              "receivingAccountId",
+                              "paymentReference",
+                            ]);
+                          },
+                        })}
+                      >
+                        {INVOICE_PAYMENT_METHODS.map((method) => (
+                          <option key={method} value={method}>
+                            {paymentMethodLabel(method)}
+                          </option>
+                        ))}
+                      </select>
+                      {errors.paymentMethod?.message ? (
+                        <p className="mt-1.5 text-small text-danger">
+                          {errors.paymentMethod.message}
+                        </p>
+                      ) : null}
+                    </div>
+
+                    {paymentMethod !== "Cash" ? (
+                      <div>
+                        <label
+                          htmlFor="sale-receiving-account"
+                          className="block text-small font-semibold text-ink"
+                        >
+                          {strings.sale.receivingAccountLabel}
+                        </label>
+                        <select
+                          id="sale-receiving-account"
+                          className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
+                          aria-invalid={
+                            errors.receivingAccountId ? "true" : "false"
+                          }
+                          {...register("receivingAccountId")}
+                        >
+                          <option value="">
+                            {strings.sale.receivingAccountPlaceholder}
+                          </option>
+                          {methodAccounts.map((account) => (
+                            <option key={account.id} value={account.id}>
+                              {receivingAccountLabel(account)}
+                            </option>
+                          ))}
+                        </select>
+                        {errors.receivingAccountId?.message ? (
+                          <p className="mt-1.5 text-small text-danger">
+                            {errors.receivingAccountId.message}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    <div
+                      className={
+                        paymentMethod === "Cash" ? "" : "sm:col-span-2"
+                      }
+                    >
+                      <label
+                        htmlFor="sale-payment-reference"
+                        className="block text-small font-semibold text-ink"
+                      >
+                        {strings.sale.paymentReferenceLabel}
+                      </label>
+                      <input
+                        id="sale-payment-reference"
+                        type="text"
+                        autoComplete="off"
+                        maxLength={100}
+                        placeholder={strings.sale.paymentReferencePlaceholder}
+                        className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
+                        aria-invalid={
+                          errors.paymentReference ? "true" : "false"
+                        }
+                        {...register("paymentReference")}
+                      />
+                      {errors.paymentReference?.message ? (
+                        <p className="mt-1.5 text-small text-danger">
+                          {errors.paymentReference.message}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <p className="mt-2 text-small text-muted">
+                    {strings.sale.paymentMethodHint}
+                  </p>
+                  {paymentMethod !== "Cash" &&
+                  methodAccounts.length === 0 ? (
+                    <p className="mt-2 text-small font-semibold text-warning-text">
+                      {strings.sale.noActiveAccounts(
+                        paymentMethodLabel(paymentMethod),
+                      )}
+                    </p>
+                  ) : null}
+                  {selectedAccount?.holderName ? (
+                    <p className="mt-2 text-small text-muted">
+                      {selectedAccount.holderName}
+                    </p>
+                  ) : null}
+                </div>
+              </>
             ) : (
               <div className="mt-4">
                 {customers.length === 0 ? (
@@ -893,7 +1054,30 @@ export function SaleScreen({
                   {selectedCustomer?.name ?? "—"}
                 </span>
               </div>
-            ) : null}
+            ) : (
+              <>
+                <div className="flex justify-between gap-3">
+                  <span className="text-muted">
+                    {strings.sale.paymentMethodLabel}
+                  </span>
+                  <span className="text-right font-semibold text-ink">
+                    {paymentMethodLabel(paymentMethod)}
+                  </span>
+                </div>
+                {paymentMethod !== "Cash" ? (
+                  <div className="flex justify-between gap-3">
+                    <span className="text-muted">
+                      {strings.sale.receivingAccountLabel}
+                    </span>
+                    <span className="text-right font-semibold text-ink">
+                      {selectedAccount
+                        ? receivingAccountLabel(selectedAccount)
+                        : "—"}
+                    </span>
+                  </div>
+                ) : null}
+              </>
+            )}
             <div className="flex justify-between gap-3">
               <span className="text-muted">{strings.sale.linesTitle}</span>
               <span className="font-semibold text-ink">{lines}</span>

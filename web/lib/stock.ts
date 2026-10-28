@@ -38,6 +38,8 @@ export type StockValidationIssue = {
   message: string;
 };
 
+const MONEY_2 = /^\d+(\.\d{1,2})?$/;
+
 export type ItemValidationResult =
   | { ok: true; data: ItemSubmission }
   | { ok: false; issues: StockValidationIssue[] };
@@ -209,6 +211,9 @@ export type ReceiveFormValues = {
   itemQuery: string;
   quantity: string;
   unit: string;
+  supplierName: string;
+  documentRef: string;
+  unitCost: string;
   note: string;
 };
 
@@ -216,6 +221,9 @@ export type ReceiveSubmission = {
   itemId: string;
   quantity: number;
   unit: string;
+  supplierName?: string;
+  documentRef?: string;
+  unitCost?: number;
   note: string | null;
 };
 
@@ -229,6 +237,9 @@ export function emptyReceiveForm(initial?: ItemListItem): ReceiveFormValues {
     itemQuery: initial?.name ?? "",
     quantity: "",
     unit: initial?.baseUnit ?? "",
+    supplierName: "",
+    documentRef: "",
+    unitCost: "",
     note: "",
   };
 }
@@ -266,6 +277,30 @@ export function validateReceiveValues(
     });
   }
 
+  const supplierName = values.supplierName.trim();
+  if (supplierName.length > 200) {
+    issues.push({
+      path: "supplierName",
+      message: strings.stock.receive.validation.supplier,
+    });
+  }
+
+  const documentRef = values.documentRef.trim();
+  if (documentRef.length > 100) {
+    issues.push({
+      path: "documentRef",
+      message: strings.stock.receive.validation.documentRef,
+    });
+  }
+
+  const unitCost = values.unitCost.trim();
+  if (unitCost !== "" && !MONEY_2.test(unitCost)) {
+    issues.push({
+      path: "unitCost",
+      message: strings.stock.receive.validation.unitCost,
+    });
+  }
+
   if (issues.length > 0 || !item || quantity === null) {
     return { ok: false, issues };
   }
@@ -276,6 +311,9 @@ export function validateReceiveValues(
       itemId: item.id,
       quantity: Number(values.quantity),
       unit: values.unit,
+      ...(supplierName ? { supplierName } : {}),
+      ...(documentRef ? { documentRef } : {}),
+      ...(unitCost ? { unitCost: Number(unitCost) } : {}),
       note: values.note.trim() || null,
     },
   };

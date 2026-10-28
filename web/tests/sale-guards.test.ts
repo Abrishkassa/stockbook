@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   requireSession: vi.fn(),
   getItems: vi.fn(),
   getCustomers: vi.fn(),
+  getAccounts: vi.fn(),
   getLastPrices: vi.fn(),
   getInvoice: vi.fn(),
   notFound: vi.fn(),
@@ -27,6 +28,10 @@ vi.mock("@/lib/server/items", () => ({
 
 vi.mock("@/lib/server/customers", () => ({
   getCustomers: mocks.getCustomers,
+}));
+
+vi.mock("@/lib/server/accounts", () => ({
+  getAccounts: mocks.getAccounts,
 }));
 
 vi.mock("@/lib/server/invoices", () => ({
@@ -54,6 +59,10 @@ const invoice: InvoiceDetail = {
   issuedAt: "2026-10-26T10:00:00Z",
   dueDate: null,
   total: 1300,
+  paymentMethod: null,
+  receivingAccountId: null,
+  receivingAccountName: null,
+  paymentReference: null,
   voided: false,
   voidedAt: null,
   voidReason: null,
@@ -72,6 +81,7 @@ beforeEach(() => {
   });
   mocks.getItems.mockResolvedValue([]);
   mocks.getCustomers.mockResolvedValue([]);
+  mocks.getAccounts.mockResolvedValue([]);
   mocks.getLastPrices.mockResolvedValue([]);
   mocks.getInvoice.mockResolvedValue(invoice);
   mocks.notFound.mockImplementation(() => {
@@ -86,6 +96,7 @@ describe("sale page guard", () => {
     expect(mocks.requireSession).toHaveBeenCalledWith(OWNER_SALES);
     expect(mocks.getItems).toHaveBeenCalledWith("token-1");
     expect(mocks.getCustomers).toHaveBeenCalledWith("token-1");
+    expect(mocks.getAccounts).toHaveBeenCalledWith("token-1");
     expect(mocks.getLastPrices).toHaveBeenCalledWith("token-1");
   });
 

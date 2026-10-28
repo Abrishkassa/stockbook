@@ -20,6 +20,11 @@ export const OWNER_WAREHOUSE: readonly Role[] = [
   ROLES.owner,
   ROLES.warehouse,
 ];
+export const OWNER_WAREHOUSE_ACCOUNTANT: readonly Role[] = [
+  ROLES.owner,
+  ROLES.warehouse,
+  ROLES.accountant,
+];
 export const OWNER_SALES_ACCOUNTANT: readonly Role[] = [
   ROLES.owner,
   ROLES.sales,
