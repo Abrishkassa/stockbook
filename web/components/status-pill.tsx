@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-type StatusPillTone = "danger" | "warning" | "success" | "neutral";
+export type StatusPillTone = "danger" | "warning" | "success" | "neutral";
 
 const toneClasses: Record<StatusPillTone, string> = {
   danger: "bg-danger-tint text-danger",
