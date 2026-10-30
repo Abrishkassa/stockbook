@@ -152,7 +152,7 @@ describe("validateSaleValues", () => {
 
   it("requires at least one line", () => {
     expect(issuesOf(validateSaleValues(values({ lines: [] }), [cement], []))).toEqual([
-      { path: "lines", message: "Add at least one item." },
+      { path: "lines", message: "Add at least one product." },
     ]);
   });
 

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  activeGroupId,
+  canStartSale,
   navEntriesForRole,
+  nextOpenGroup,
   phoneNavForRole,
   type NavEntry,
 } from "../lib/navigation";
@@ -8,70 +11,87 @@ import { ROLES } from "../lib/roles";
 
 type Shape = {
   links: string[];
-  groups: { label: string; children: string[] }[];
+  groups: { label: string; children: string[]; reports: string[] }[];
 };
 
 function shape(entries: NavEntry[]): Shape {
   return {
-    links: entries
-      .filter((entry) => entry.kind === "link")
-      .map((entry) => (entry.kind === "link" ? entry.link.label : "")),
-    groups: entries
-      .filter((entry) => entry.kind === "group")
-      .map((entry) =>
-        entry.kind === "group"
-          ? {
+    links: entries.flatMap((entry) =>
+      entry.kind === "link" ? [entry.link.label] : [],
+    ),
+    groups: entries.flatMap((entry) =>
+      entry.kind === "group"
+        ? [
+            {
               label: entry.group.label,
               children: entry.group.children.map((child) => child.label),
-            }
-          : { label: "", children: [] },
-      ),
+              reports: (entry.group.reports ?? []).map((child) => child.label),
+            },
+          ]
+        : [],
+    ),
   };
+}
+
+function allLabels(role: (typeof ROLES)[keyof typeof ROLES]): string[] {
+  const entries = navEntriesForRole(role);
+  return entries.flatMap((entry) =>
+    entry.kind === "link"
+      ? [entry.link.label]
+      : [
+          entry.group.label,
+          ...entry.group.children.map((child) => child.label),
+          ...(entry.group.reports ?? []).map((child) => child.label),
+        ],
+  );
 }
 
 describe("role-aware navigation", () => {
   it("gives the owner every screen", () => {
     expect(shape(navEntriesForRole(ROLES.owner))).toEqual({
-      links: [
-        "Home",
-        "Sale",
-        "Collections",
-        "Invoices",
-        "Payments",
-        "Customers",
-      ],
+      links: ["Home"],
       groups: [
+        { label: "Sales", children: ["Invoices", "Customers"], reports: [] },
+        { label: "Money", children: ["Collections", "Payments"], reports: [] },
         {
           label: "Stock",
-          children: ["Add product", "Product list", "Receive stock", "Adjust stock"],
+          children: ["Products", "Add product", "Receive stock", "Adjust stock"],
+          reports: ["Stock balance", "Movements", "Bin card"],
         },
         {
-          label: "Stock reports",
-          children: ["Stock balance", "Movements", "Bin card"],
+          label: "Settings",
+          children: ["Users", "Receiving accounts"],
+          reports: [],
         },
-        { label: "Settings", children: ["Users", "Accounts"] },
       ],
     });
   });
 
-  it("keeps Sales out of payments and settings", () => {
+  it("keeps Sales to sales, collections and read-only stock", () => {
     expect(shape(navEntriesForRole(ROLES.sales))).toEqual({
-      links: ["Home", "Sale", "Collections", "Invoices", "Customers"],
+      links: ["Home"],
       groups: [
-        { label: "Stock", children: ["Product list"] },
-        { label: "Stock reports", children: ["Stock balance", "Bin card"] },
+        { label: "Sales", children: ["Invoices", "Customers"], reports: [] },
+        { label: "Money", children: ["Collections"], reports: [] },
+        {
+          label: "Stock",
+          children: ["Products"],
+          reports: ["Stock balance", "Bin card"],
+        },
       ],
     });
   });
 
   it("keeps the Accountant out of selling and settings", () => {
     expect(shape(navEntriesForRole(ROLES.accountant))).toEqual({
-      links: ["Home", "Collections", "Invoices", "Payments", "Customers"],
+      links: ["Home"],
       groups: [
-        { label: "Stock", children: ["Product list"] },
+        { label: "Sales", children: ["Invoices", "Customers"], reports: [] },
+        { label: "Money", children: ["Collections", "Payments"], reports: [] },
         {
-          label: "Stock reports",
-          children: ["Stock balance", "Movements", "Bin card"],
+          label: "Stock",
+          children: ["Products"],
+          reports: ["Stock balance", "Movements", "Bin card"],
         },
       ],
     });
@@ -83,27 +103,38 @@ describe("role-aware navigation", () => {
       groups: [
         {
           label: "Stock",
-          children: ["Add product", "Product list", "Receive stock", "Adjust stock"],
-        },
-        {
-          label: "Stock reports",
-          children: ["Stock balance", "Movements", "Bin card"],
+          children: ["Products", "Add product", "Receive stock", "Adjust stock"],
+          reports: ["Stock balance", "Movements", "Bin card"],
         },
       ],
     });
   });
 
-  it("never shows Warehouse prices, customers or invoices", () => {
-    const entries = navEntriesForRole(ROLES.warehouse);
-    const labels = [
-      ...entries.flatMap((entry) =>
-        entry.kind === "link"
-          ? [entry.link.label]
-          : entry.group.children.map((child) => child.label),
-      ),
-    ].join(" ");
+  it("allows only Owner and Sales to start a sale", () => {
+    expect(canStartSale(ROLES.owner)).toBe(true);
+    expect(canStartSale(ROLES.sales)).toBe(true);
+    expect(canStartSale(ROLES.warehouse)).toBe(false);
+    expect(canStartSale(ROLES.accountant)).toBe(false);
+    expect(canStartSale(null)).toBe(false);
+  });
 
-    expect(labels).not.toMatch(/customers|invoices|payments|price|cost|sale/i);
+  it("never shows Warehouse sales or money screens", () => {
+    const labels = allLabels(ROLES.warehouse).join(" ");
+
+    expect(labels).not.toMatch(/sale|customers|invoices|payments|collections|money/i);
+  });
+
+  it("never shows Sales payments or settings", () => {
+    const labels = allLabels(ROLES.sales).join(" ");
+
+    expect(labels).not.toMatch(/payments|settings|users|receiving accounts/i);
+  });
+
+  it("never shows the Accountant a way to sell or open settings", () => {
+    const labels = allLabels(ROLES.accountant).join(" ");
+
+    expect(labels).not.toMatch(/new sale|settings|users|receiving accounts/i);
+    expect(canStartSale(ROLES.accountant)).toBe(false);
   });
 
   it("shows nothing without a role", () => {
@@ -113,6 +144,45 @@ describe("role-aware navigation", () => {
       groups: [],
       links: [],
     });
+  });
+});
+
+describe("accordion", () => {
+  const owner = navEntriesForRole(ROLES.owner);
+
+  it("opens the group that owns the current page", () => {
+    expect(activeGroupId(owner, "/stock/movements")).toBe("stock");
+    expect(activeGroupId(owner, "/stock/balance")).toBe("stock");
+    expect(activeGroupId(owner, "/invoices")).toBe("sales");
+    expect(activeGroupId(owner, "/payments")).toBe("money");
+    expect(activeGroupId(owner, "/settings/users")).toBe("settings");
+    expect(activeGroupId(owner, "/")).toBeNull();
+  });
+
+  it("keeps at most one group open", () => {
+    expect(nextOpenGroup(null, "money")).toBe("money");
+    expect(nextOpenGroup("money", "money")).toBeNull();
+    expect(nextOpenGroup("money", "stock")).toBe("stock");
+    expect(nextOpenGroup("stock", "sales")).toBe("sales");
+  });
+});
+
+describe("navigation vocabulary", () => {
+  it("says Products and Movements, never item or Movement register", () => {
+    for (const role of Object.values(ROLES)) {
+      const labels = allLabels(role);
+      const text = labels.join(" ");
+
+      expect(text).not.toMatch(/\bitem(s)?\b/i);
+      expect(text).not.toMatch(/movement register/i);
+      expect(text).not.toMatch(/product list/i);
+    }
+
+    const ownerLabels = allLabels(ROLES.owner);
+    expect(ownerLabels).toContain("Products");
+    expect(ownerLabels).toContain("Movements");
+    expect(ownerLabels).toContain("Stock balance");
+    expect(ownerLabels).toContain("Bin card");
   });
 });
 
@@ -126,34 +196,48 @@ describe("phone more-sheet grouping", () => {
       "Customers",
       "Stock",
     ]);
-    expect(nav.links.map((link) => link.label)).toEqual([
-      "Collections",
-      "Invoices",
-      "Payments",
-    ]);
+    expect(nav.links).toEqual([]);
     expect(
       nav.groups.map((group) => ({
         label: group.label,
         children: group.children.map((child) => child.label),
+        reports: (group.reports ?? []).map((child) => child.label),
       })),
     ).toEqual([
-      { label: "Stock", children: ["Add product", "Receive stock", "Adjust stock"] },
+      { label: "Sales", children: ["Invoices"], reports: [] },
+      { label: "Money", children: ["Collections", "Payments"], reports: [] },
       {
-        label: "Stock reports",
-        children: ["Stock balance", "Movements", "Bin card"],
+        label: "Stock",
+        children: ["Add product", "Receive stock", "Adjust stock"],
+        reports: ["Stock balance", "Movements", "Bin card"],
       },
-      { label: "Settings", children: ["Users", "Accounts"] },
+      {
+        label: "Settings",
+        children: ["Users", "Receiving accounts"],
+        reports: [],
+      },
     ]);
   });
 
   it("filters the bar and the sheet by role", () => {
-    const nav = phoneNavForRole(ROLES.warehouse);
-
-    expect(nav.primary.map((link) => link.label)).toEqual(["Home", "Stock"]);
-    expect(nav.links).toEqual([]);
-    expect(nav.groups.map((group) => group.label)).toEqual([
+    const warehouse = phoneNavForRole(ROLES.warehouse);
+    expect(warehouse.primary.map((link) => link.label)).toEqual([
+      "Home",
       "Stock",
-      "Stock reports",
+    ]);
+    expect(warehouse.groups.map((group) => group.label)).toEqual(["Stock"]);
+
+    const sales = phoneNavForRole(ROLES.sales);
+    expect(sales.primary.map((link) => link.label)).toEqual([
+      "Home",
+      "Sale",
+      "Customers",
+      "Stock",
+    ]);
+    expect(sales.groups.map((group) => group.label)).toEqual([
+      "Sales",
+      "Money",
+      "Stock",
     ]);
   });
 });
