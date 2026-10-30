@@ -20,6 +20,7 @@ public static class Roles
     public const string OwnerAccountant = "Owner,Accountant";
     public const string OwnerSalesAccountant = "Owner,Sales,Accountant";
     public const string OwnerSalesWarehouse = "Owner,Sales,Warehouse";
+    public const string OwnerWarehouseAccountant = "Owner,Warehouse,Accountant";
 
     public static readonly string[] All = { Owner, Sales, Warehouse, Accountant };
 

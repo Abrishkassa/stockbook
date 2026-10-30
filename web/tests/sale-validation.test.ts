@@ -98,11 +98,29 @@ describe("validateSaleValues", () => {
       data: {
         type: "Cash",
         customerId: null,
+        paymentMethod: "Cash",
+        receivingAccountId: null,
+        paymentReference: null,
         lines: [
           { itemId: cement.id, unit: "bag", quantity: 2, unitPrice: 650 },
         ],
       },
     });
+  });
+
+  it("does not send a stale receiving account on physical cash", () => {
+    const result = validateSaleValues(
+      values({
+        paymentMethod: "Cash",
+        receivingAccountId: "bank-1",
+      }),
+      [cement],
+      [customer],
+      [],
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.data.receivingAccountId).toBeNull();
   });
 
   it("accepts a credit sale with a known customer", () => {

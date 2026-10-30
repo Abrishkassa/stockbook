@@ -27,7 +27,7 @@ public class RoleMatrixTests
         Assert.Equal(expected, response.StatusCode);
 
     [Fact]
-    public async Task Sales_can_sell_but_cannot_take_money_report_or_void()
+    public async Task Sales_can_sell_and_record_repayments_but_cannot_read_payments_report_or_void()
     {
         using var owner = await _fixture.ClientForAsync("owner@test.local");
         using var sales = await _fixture.ClientForAsync("sales@test.local");
@@ -56,12 +56,25 @@ public class RoleMatrixTests
         AssertStatus(await TestApi.GetAsync(sales, $"/api/payments/{ownerPayment.Id}"),
             HttpStatusCode.Forbidden);
 
-        AssertStatus(await TestApi.PostAsync(sales, "/api/payments", new
+        var salesPayment = await TestApi.PostAsync(sales, "/api/payments", new
         {
             customerId = data.CustomerId,
             amount = 10,
             method = "Cash"
-        }), HttpStatusCode.Forbidden);
+        });
+        AssertStatus(salesPayment, HttpStatusCode.Created);
+        var salesPaymentDto = await TestApi.SuccessAsync<PaymentDto>(salesPayment);
+        Assert.Equal("Sales A", salesPaymentDto.CreatedByName);
+
+        // Sales may create a repayment but does not get the payment list or receipt detail.
+        AssertStatus(await TestApi.GetAsync(sales, "/api/payments"),
+            HttpStatusCode.Forbidden);
+        AssertStatus(await TestApi.GetAsync(sales, $"/api/payments/{salesPaymentDto.Id}"),
+            HttpStatusCode.Forbidden);
+        AssertStatus(await TestApi.GetAsync(sales, "/api/collections/current"),
+            HttpStatusCode.OK);
+        AssertStatus(await TestApi.GetAsync(sales, "/api/collections"),
+            HttpStatusCode.OK);
         AssertStatus(await TestApi.PostAsync(sales, "/api/stock/adjust", new
         {
             itemId = data.ItemId,

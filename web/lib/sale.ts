@@ -1,9 +1,16 @@
 import type {
   CustomerSummary,
+  InvoicePaymentMethod,
   ItemListItem,
   LastPrice,
+  ReceivingAccount,
 } from "@/lib/api/types";
 import { formatEtbAmount } from "./money";
+import {
+  INVOICE_PAYMENT_METHODS,
+  cleanReference,
+  validateReceiptChoice,
+} from "./payment-methods";
 import { strings } from "./strings";
 import {
   baseQuantityMilli,
@@ -32,6 +39,9 @@ export type SaleLineValues = {
 export type SaleFormValues = {
   type: SaleType;
   customerId: string;
+  paymentMethod?: InvoicePaymentMethod;
+  receivingAccountId?: string;
+  paymentReference?: string;
   lines: SaleLineValues[];
 };
 
@@ -54,6 +64,9 @@ export type SaleValidationIssue = {
 export type SaleSubmission = {
   type: SaleType;
   customerId: string | null;
+  paymentMethod: InvoicePaymentMethod | null;
+  receivingAccountId: string | null;
+  paymentReference: string | null;
   lines: {
     itemId: string;
     unit: string;
@@ -152,6 +165,7 @@ export function validateSaleValues(
   values: SaleFormValues,
   items: ItemListItem[],
   customers: CustomerSummary[],
+  accounts: ReceivingAccount[] = [],
 ): SaleValidationResult {
   const issues: SaleValidationIssue[] = [];
   const itemById = new Map(items.map((item) => [item.id, item]));
@@ -170,6 +184,40 @@ export function validateSaleValues(
       issues.push({
         path: "customerId",
         message: strings.sale.validation.customerRequired,
+      });
+    }
+  }
+
+  const paymentMethod = values.paymentMethod ?? "Cash";
+  if (
+    values.type === SALE_TYPES.cash &&
+    !INVOICE_PAYMENT_METHODS.includes(paymentMethod)
+  ) {
+    issues.push({
+      path: "paymentMethod",
+      message: strings.sale.validation.paymentMethod,
+    });
+  } else if (values.type === SALE_TYPES.cash) {
+    for (const issue of validateReceiptChoice(
+      paymentMethod,
+      values.receivingAccountId ?? "",
+      values.paymentReference ?? "",
+      accounts,
+      {
+        method: strings.sale.validation.paymentMethod,
+        account: strings.sale.validation.receivingAccount,
+        reference: strings.sale.validation.paymentReference,
+        referenceLength: strings.payments.newPayment.validation.referenceLength,
+      },
+    )) {
+      issues.push({
+        path:
+          issue.field === "reference"
+            ? "paymentReference"
+            : issue.field === "receivingAccountId"
+              ? "receivingAccountId"
+              : "paymentMethod",
+        message: issue.message,
       });
     }
   }
@@ -237,12 +285,21 @@ export function validateSaleValues(
     return { ok: false, issues };
   }
 
+  const isCash = values.type === SALE_TYPES.cash;
   return {
     ok: true,
     data: {
       type: values.type,
-      customerId:
-        values.type === SALE_TYPES.credit ? values.customerId : null,
+      customerId: isCash ? null : values.customerId,
+      paymentMethod: isCash ? paymentMethod : null,
+      receivingAccountId: isCash
+        ? paymentMethod === "Cash"
+          ? null
+          : values.receivingAccountId?.trim() || null
+        : null,
+      paymentReference: isCash
+        ? cleanReference(values.paymentReference ?? "")
+        : null,
       lines: payloadLines,
     },
   };

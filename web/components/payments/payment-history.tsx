@@ -92,16 +92,24 @@ export function PaymentHistory({
 
   return (
     <div className="space-y-5">
-      <header>
-        <p className="text-small font-semibold text-primary">
-          {strings.payments.eyebrow}
-        </p>
-        <h1 className="mt-1 text-page-title font-bold text-ink">
-          {strings.payments.title}
-        </h1>
-        <p className="mt-2 max-w-prose text-muted">
-          {strings.payments.subtitle}
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-small font-semibold text-primary">
+            {strings.payments.eyebrow}
+          </p>
+          <h1 className="mt-1 text-page-title font-bold text-ink">
+            {strings.payments.title}
+          </h1>
+          <p className="mt-2 max-w-prose text-muted">
+            {strings.payments.subtitle}
+          </p>
+        </div>
+        <Link
+          href="/payments/new"
+          className="inline-flex min-h-touch items-center rounded-control bg-primary px-4 text-body font-bold text-white"
+        >
+          {strings.payments.recordPayment}
+        </Link>
       </header>
 
       <form
@@ -271,7 +279,12 @@ export function PaymentHistory({
                       ) : null}
                     </td>
                     <td className="py-3 pr-3 align-top text-muted">
-                      {paymentMethodLabel(payment.method)}
+                      <p>{paymentMethodLabel(payment.method)}</p>
+                      {payment.receivingAccountName ? (
+                        <p className="mt-1 text-small">
+                          {payment.receivingAccountName}
+                        </p>
+                      ) : null}
                     </td>
                     <td className="py-3 pr-3 align-top text-muted">
                       {payment.reference ?? strings.payments.noReference}
@@ -327,6 +340,9 @@ export function PaymentHistory({
                         addisToday(new Date(payment.receivedAt)),
                       )}{" "}
                       · {paymentMethodLabel(payment.method)}
+                      {payment.receivingAccountName
+                        ? ` · ${payment.receivingAccountName}`
+                        : ""}
                     </p>
                     <p className="mt-1 break-words text-small text-muted">
                       {payment.reference ?? strings.payments.noReference}

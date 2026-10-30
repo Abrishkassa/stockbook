@@ -19,7 +19,10 @@ public record CreateInvoiceRequest(
     Guid? CustomerId,
     DateTime? IssuedAt,
     DateTime? DueDate,
-    List<CreateInvoiceLineRequest>? Lines);
+    List<CreateInvoiceLineRequest>? Lines,
+    string? PaymentMethod,
+    Guid? ReceivingAccountId,
+    string? PaymentReference);
 
 public record VoidRequest(string Reason);
 
@@ -87,6 +90,60 @@ public class InvoicesController : ControllerBase
         if (type == InvoiceType.Credit && req.CustomerId is null)
             return ApiErrorResults.BadRequest(
                 "validation_error", "A credit invoice needs a customerId.", "customerId");
+
+        var paymentReference = string.IsNullOrWhiteSpace(req.PaymentReference)
+            ? null
+            : req.PaymentReference.Trim();
+        if (paymentReference is { Length: > 100 })
+            return ApiErrorResults.BadRequest(
+                "validation_error",
+                "Payment reference cannot be longer than 100 characters.",
+                "paymentReference");
+
+        PaymentMethod? paymentMethod = null;
+        ReceivingAccount? receivingAccount = null;
+        if (type == InvoiceType.Credit)
+        {
+            // A credit sale is unpaid, so it cannot carry a method, account or reference.
+            if (!string.IsNullOrWhiteSpace(req.PaymentMethod)
+                || req.ReceivingAccountId is not null
+                || paymentReference is not null)
+            {
+                return ApiErrorResults.BadRequest(
+                    "validation_error",
+                    "A credit invoice cannot have a payment method, receiving account or reference.",
+                    "paymentMethod");
+            }
+        }
+        else
+        {
+            // Old clients that only sent type=Cash keep working; cash is the default method.
+            if (string.IsNullOrWhiteSpace(req.PaymentMethod))
+            {
+                paymentMethod = PaymentMethod.Cash;
+            }
+            else if (!Enum.TryParse<PaymentMethod>(req.PaymentMethod, ignoreCase: true, out var parsed)
+                     || !Enum.IsDefined(parsed)
+                     || parsed == PaymentMethod.Cheque)
+            {
+                return ApiErrorResults.BadRequest(
+                    "unknown_payment_method",
+                    $"Unknown payment method '{req.PaymentMethod}'. Use Cash, BankTransfer or MobileMoney.",
+                    "paymentMethod");
+            }
+            else
+            {
+                paymentMethod = parsed;
+            }
+
+            var (account, ruleError) = await ReceivingAccountRules.ValidateAsync(
+                _db, paymentMethod.Value, req.ReceivingAccountId, paymentReference,
+                "paymentReference", ct);
+            if (ruleError is not null)
+                return ApiErrorResults.BadRequest(
+                    ruleError.Code, ruleError.Message, ruleError.Field);
+            receivingAccount = account;
+        }
 
         // Every statement below runs inside this transaction. Anything that throws or
         // returns without CommitAsync leaves no invoice, no movements and no number use.
@@ -184,6 +241,9 @@ public class InvoicesController : ControllerBase
             CustomerId = req.CustomerId,
             IssuedAt = issuedAt,
             DueDate = req.DueDate is null ? null : Dates.AsUtc(req.DueDate.Value),
+            Method = paymentMethod,
+            ReceivingAccountId = receivingAccount?.Id,
+            PaymentReference = paymentReference,
             Lines = lines,
             CreatedByUserId = currentUserId
         };
@@ -201,6 +261,10 @@ public class InvoicesController : ControllerBase
             invoice.Number,
             type = invoice.Type.ToString(),
             invoice.Total,
+            paymentMethod = paymentMethod?.ToString(),
+            receivingAccountId = receivingAccount?.Id,
+            receivingAccountName = receivingAccount?.Name,
+            paymentReference,
             warnings,
             createdByUserId = currentUserId,
             createdByName,
@@ -300,6 +364,15 @@ public class InvoicesController : ControllerBase
             .Where(c => customerIds.Contains(c.Id))
             .ToDictionaryAsync(c => c.Id, c => c.Name, ct);
 
+        var accountIds = invoices
+            .Where(i => i.ReceivingAccountId is not null)
+            .Select(i => i.ReceivingAccountId!.Value)
+            .Distinct()
+            .ToList();
+        var accountNames = await _db.ReceivingAccounts.AsNoTracking()
+            .Where(a => accountIds.Contains(a.Id))
+            .ToDictionaryAsync(a => a.Id, a => a.Name, ct);
+
         var createdByNames = await UserDisplayNames.LoadAsync(
             _db, _tenant.BusinessId, invoices.Select(i => i.CreatedByUserId), ct);
 
@@ -313,6 +386,14 @@ public class InvoicesController : ControllerBase
             customerName = i.CustomerId is null ? null : names.GetValueOrDefault(i.CustomerId.Value),
             i.DueDate,
             i.Total,
+            paymentMethod = i.Type == InvoiceType.Credit
+                ? null
+                : (i.Method ?? PaymentMethod.Cash).ToString(),
+            i.ReceivingAccountId,
+            receivingAccountName = i.ReceivingAccountId is null
+                ? null
+                : accountNames.GetValueOrDefault(i.ReceivingAccountId.Value),
+            i.PaymentReference,
             voided = i.IsVoided,
             i.VoidedAt,
             i.VoidReason,
@@ -349,6 +430,13 @@ public class InvoicesController : ControllerBase
                 .Select(c => c.Name)
                 .FirstOrDefaultAsync(ct);
 
+        var receivingAccountName = invoice.ReceivingAccountId is null
+            ? null
+            : await _db.ReceivingAccounts.AsNoTracking()
+                .Where(a => a.Id == invoice.ReceivingAccountId)
+                .Select(a => a.Name)
+                .FirstOrDefaultAsync(ct);
+
         var createdByName = await UserDisplayNames.FindAsync(
             _db, _tenant.BusinessId, invoice.CreatedByUserId, ct);
         var voidedByName = await UserDisplayNames.FindAsync(
@@ -364,6 +452,12 @@ public class InvoicesController : ControllerBase
             invoice.IssuedAt,
             invoice.DueDate,
             invoice.Total,
+            paymentMethod = invoice.Type == InvoiceType.Credit
+                ? null
+                : (invoice.Method ?? PaymentMethod.Cash).ToString(),
+            invoice.ReceivingAccountId,
+            receivingAccountName,
+            invoice.PaymentReference,
             voided = invoice.IsVoided,
             invoice.VoidedAt,
             invoice.VoidReason,

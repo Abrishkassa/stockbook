@@ -21,6 +21,8 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<ReceivingAccount> ReceivingAccounts => Set<ReceivingAccount>();
+    public DbSet<DailySubmission> DailySubmissions => Set<DailySubmission>();
     public DbSet<InvoiceSequence> InvoiceSequences => Set<InvoiceSequence>();
     public DbSet<IdempotencyRecord> IdempotencyKeys => Set<IdempotencyRecord>();
 
@@ -45,6 +47,8 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
         b.Entity<Customer>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
         b.Entity<Invoice>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
         b.Entity<Payment>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
+        b.Entity<ReceivingAccount>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
+        b.Entity<DailySubmission>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
         b.Entity<InvoiceSequence>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
         b.Entity<IdempotencyRecord>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
 
@@ -62,6 +66,10 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
             .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<Payment>().HasOne<Business>().WithMany()
             .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<ReceivingAccount>().HasOne<Business>().WithMany()
+            .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<DailySubmission>().HasOne<Business>().WithMany()
+            .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<IdempotencyRecord>().HasOne<Business>().WithMany()
             .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Restrict);
 
@@ -73,6 +81,14 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
             .HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<Payment>().HasOne<Customer>().WithMany()
             .HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<Invoice>().HasOne<ReceivingAccount>().WithMany()
+            .HasForeignKey(x => x.ReceivingAccountId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<Payment>().HasOne<ReceivingAccount>().WithMany()
+            .HasForeignKey(x => x.ReceivingAccountId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<Invoice>().HasOne<DailySubmission>().WithMany()
+            .HasForeignKey(x => x.SubmissionId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<Payment>().HasOne<DailySubmission>().WithMany()
+            .HasForeignKey(x => x.SubmissionId).OnDelete(DeleteBehavior.Restrict);
 
         b.Entity<Item>(e =>
         {
@@ -91,7 +107,11 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
         {
             e.Property(x => x.Quantity).HasPrecision(18, 3);
             e.Property(x => x.Reason).HasMaxLength(500);
+            e.Property(x => x.SupplierName).HasMaxLength(200);
+            e.Property(x => x.DocumentRef).HasMaxLength(100);
+            e.Property(x => x.UnitCost).HasPrecision(18, 4);
             e.HasIndex(x => new { x.BusinessId, x.ItemId, x.OccurredAt });
+            e.HasIndex(x => new { x.BusinessId, x.OccurredAt });
         });
 
         b.Entity<Customer>(e =>
@@ -103,6 +123,8 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
         b.Entity<Invoice>(e =>
         {
             e.Property(x => x.Number).HasMaxLength(50).IsRequired();
+            e.Property(x => x.Method).HasColumnName("PaymentMethod");
+            e.Property(x => x.PaymentReference).HasMaxLength(100);
             e.Property(x => x.VoidReason).HasMaxLength(500);
             e.Ignore(x => x.Total);
             e.Ignore(x => x.IsVoided);
@@ -121,6 +143,7 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
             e.HasIndex(x => new { x.BusinessId, x.Number }).IsUnique();
             e.HasIndex(x => new { x.BusinessId, x.IssuedAt });
             e.HasIndex(x => new { x.BusinessId, x.CustomerId, x.IssuedAt });
+            e.HasIndex(x => new { x.BusinessId, x.SubmissionId });
         });
 
         b.Entity<Payment>(e =>
@@ -131,6 +154,25 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
             e.Ignore(x => x.IsVoided);
             e.HasIndex(x => new { x.BusinessId, x.ReceivedAt });
             e.HasIndex(x => new { x.BusinessId, x.CustomerId, x.ReceivedAt });
+            e.HasIndex(x => new { x.BusinessId, x.SubmissionId });
+        });
+
+        b.Entity<ReceivingAccount>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.AccountNumber).HasMaxLength(100).IsRequired();
+            e.Property(x => x.HolderName).HasMaxLength(200);
+            e.HasIndex(x => new { x.BusinessId, x.IsActive, x.Name });
+        });
+
+        b.Entity<DailySubmission>(e =>
+        {
+            e.Property(x => x.ExpectedCash).HasPrecision(18, 2);
+            e.Property(x => x.DeclaredCash).HasPrecision(18, 2);
+            e.Property(x => x.Difference).HasPrecision(18, 2);
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.HasIndex(x => new { x.BusinessId, x.SubmittedAt });
+            e.HasIndex(x => new { x.BusinessId, x.UserId, x.SubmittedAt });
         });
 
         b.Entity<IdempotencyRecord>(e =>

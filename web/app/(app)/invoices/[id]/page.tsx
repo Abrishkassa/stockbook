@@ -7,6 +7,7 @@ import { StatusPill } from "@/components/status-pill";
 import type { InvoiceDetail } from "@/lib/api/types";
 import { addisToday, formatAddisDate } from "@/lib/dates";
 import { formatEtb } from "@/lib/money";
+import { paymentMethodLabel } from "@/lib/payment-methods";
 import { formatQuantity } from "@/lib/quantity";
 import { OWNER_SALES_ACCOUNTANT, ROLES } from "@/lib/roles";
 import { ApiRequestError } from "@/lib/server/backend";
@@ -132,6 +133,35 @@ export default async function InvoicePage({ params }: InvoicePageProps) {
             <dd className="mt-1 font-semibold text-ink">{invoice.type}</dd>
           </div>
         </dl>
+
+        {invoice.type === "Cash" ? (
+          <dl className="mt-4 grid gap-4 border-t border-row pt-4 sm:grid-cols-3">
+            <div>
+              <dt className="text-small font-semibold text-muted">
+                {strings.invoice.paymentMethod}
+              </dt>
+              <dd className="mt-1 font-semibold text-ink">
+                {paymentMethodLabel(invoice.paymentMethod)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-small font-semibold text-muted">
+                {strings.invoice.receivingAccount}
+              </dt>
+              <dd className="mt-1 break-words font-semibold text-ink">
+                {invoice.receivingAccountName ?? "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-small font-semibold text-muted">
+                {strings.invoice.paymentReference}
+              </dt>
+              <dd className="mt-1 break-words font-semibold text-ink">
+                {invoice.paymentReference ?? "—"}
+              </dd>
+            </div>
+          </dl>
+        ) : null}
 
         <table className="mt-6 w-full table-fixed text-table">
           <thead>

@@ -54,7 +54,8 @@ npm run build
 ```
 
 On Windows, run these from the real `Desktop` path. A lowercase `desktop` alias can make
-Next load two copies of React and fail the build with `useContext`.
+Next load two copies of React and fail the build with `useContext`. Always run web commands
+from the capital-`D` path, `C:\Users\FALCON COMPUTERS\Desktop\stockbook\web`.
 
 ## Confirm the token is not readable from browser JavaScript
 

@@ -36,12 +36,40 @@ public static class TestData
     }
 
     public static async Task ReceiveStockAsync(
-        HttpClient client, Guid itemId, decimal quantity, string unit = "kg", string? note = null)
+        HttpClient client,
+        Guid itemId,
+        decimal quantity,
+        string unit = "kg",
+        string? note = null,
+        string? supplierName = null,
+        string? documentRef = null,
+        decimal? unitCost = null)
     {
         var response = await TestApi.PostAsync(client, "/api/stock/receive",
-            new { itemId, quantity, unit, note });
+            new { itemId, quantity, unit, note, supplierName, documentRef, unitCost });
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
     }
+
+    public static async Task<ReceivingAccountDto> CreateAccountAsync(
+        HttpClient client,
+        string? name = null,
+        string accountNumber = "1000123456",
+        string? holderName = "Stockbook Test",
+        string type = "Bank")
+    {
+        var response = await TestApi.PostAsync(client, "/api/accounts", new
+        {
+            name = name ?? $"Account {Guid.NewGuid():N}",
+            accountNumber,
+            holderName,
+            type
+        });
+        return await TestApi.SuccessAsync<ReceivingAccountDto>(response);
+    }
+
+    public static async Task<ReceivingAccountDto[]> AccountsAsync(HttpClient client) =>
+        await TestApi.SuccessAsync<ReceivingAccountDto[]>(
+            await TestApi.GetAsync(client, "/api/accounts"));
 
     public static async Task AdjustStockAsync(
         HttpClient client, Guid itemId, decimal quantity, string unit, string reason)
@@ -69,11 +97,17 @@ public static class TestData
         string unit,
         decimal quantity,
         decimal unitPrice,
-        DateTime? issuedAt = null) => new
+        DateTime? issuedAt = null,
+        string? paymentMethod = null,
+        Guid? receivingAccountId = null,
+        string? paymentReference = null) => new
     {
         type,
         customerId,
         issuedAt,
+        paymentMethod,
+        receivingAccountId,
+        paymentReference,
         lines = new[]
         {
             new { itemId, unit, quantity, unitPrice }
@@ -89,12 +123,17 @@ public static class TestData
         decimal quantity,
         decimal unitPrice,
         DateTime? issuedAt = null,
-        string? idempotencyKey = null)
+        string? idempotencyKey = null,
+        string? paymentMethod = null,
+        Guid? receivingAccountId = null,
+        string? paymentReference = null)
     {
         var response = await TestApi.PostAsync(
             client,
             "/api/invoices",
-            InvoiceBody(type, customerId, itemId, unit, quantity, unitPrice, issuedAt),
+            InvoiceBody(
+                type, customerId, itemId, unit, quantity, unitPrice, issuedAt,
+                paymentMethod, receivingAccountId, paymentReference),
             idempotencyKey);
 
         return await TestApi.SuccessAsync<InvoiceCreateDto>(response);
@@ -107,16 +146,58 @@ public static class TestData
         string method = "Cash",
         DateTime? date = null,
         string? reference = null,
-        string? idempotencyKey = null)
+        string? idempotencyKey = null,
+        Guid? receivingAccountId = null)
     {
         var response = await TestApi.PostAsync(
             client,
             "/api/payments",
-            new { customerId, amount, method, date, reference },
+            new { customerId, amount, method, date, reference, receivingAccountId },
             idempotencyKey);
 
         return await TestApi.SuccessAsync<PaymentDto>(response);
     }
+
+    public static async Task<CustomerDetailDto> CustomerDetailAsync(
+        HttpClient client, Guid customerId) =>
+        await TestApi.SuccessAsync<CustomerDetailDto>(
+            await TestApi.GetAsync(client, $"/api/customers/{customerId}"));
+
+    public static async Task<CollectionCurrentDto> CurrentCollectionAsync(HttpClient client) =>
+        await TestApi.SuccessAsync<CollectionCurrentDto>(
+            await TestApi.GetAsync(client, "/api/collections/current"));
+
+    public static async Task<CollectionSubmissionDto> SubmitCollectionAsync(
+        HttpClient client,
+        decimal declaredCash,
+        string? note = null,
+        string? idempotencyKey = null)
+    {
+        var response = await TestApi.PostAsync(
+            client, "/api/collections/submit",
+            new { declaredCash, note }, idempotencyKey);
+        return await TestApi.SuccessAsync<CollectionSubmissionDto>(response);
+    }
+
+    public static async Task<CollectionSubmissionDto[]> CollectionsAsync(
+        HttpClient client, string query = "")
+    {
+        var suffix = string.IsNullOrEmpty(query) ? "" : "?" + query;
+        return await TestApi.SuccessAsync<CollectionSubmissionDto[]>(
+            await TestApi.GetAsync(client, "/api/collections" + suffix));
+    }
+
+    public static async Task<StockMovementsDto> StockMovementsAsync(
+        HttpClient client, string query = "")
+    {
+        var suffix = string.IsNullOrEmpty(query) ? "" : "?" + query;
+        return await TestApi.SuccessAsync<StockMovementsDto>(
+            await TestApi.GetAsync(client, "/api/stock/movements" + suffix));
+    }
+
+    public static async Task<BinCardEntryDto[]> BinCardAsync(HttpClient client, Guid itemId) =>
+        await TestApi.SuccessAsync<BinCardEntryDto[]>(
+            await TestApi.GetAsync(client, $"/api/stock/bincard/{itemId}"));
 
     public static async Task<CustomerDto[]> CustomersAsync(HttpClient client) =>
         await TestApi.SuccessAsync<CustomerDto[]>(

@@ -23,13 +23,33 @@ public class StockMovement : TenantEntity
     public Guid? InvoiceId { get; set; }
     public DateTime OccurredAt { get; set; } = DateTime.UtcNow;
 
-    public static StockMovement Receive(Guid itemId, decimal baseQuantity, Guid? userId, string? note = null)
+    /// <summary>Purchase tracing. Only received movements normally carry these.</summary>
+    public string? SupplierName { get; set; }
+    public string? DocumentRef { get; set; }
+
+    /// <summary>Purchase cost per base unit. Visible to Owner and Accountant only.</summary>
+    public decimal? UnitCost { get; set; }
+
+    public static StockMovement Receive(
+        Guid itemId,
+        decimal baseQuantity,
+        Guid? userId,
+        string? note = null,
+        string? supplierName = null,
+        string? documentRef = null,
+        decimal? unitCost = null)
     {
         if (baseQuantity <= 0) throw new ArgumentException("Received quantity must be positive.");
+        if (unitCost is < 0) throw new ArgumentException("Unit cost cannot be negative.");
         return new StockMovement
         {
             ItemId = itemId, Quantity = baseQuantity, Type = MovementType.Received,
-            Reason = note, CreatedByUserId = userId
+            Reason = note, CreatedByUserId = userId,
+            SupplierName = string.IsNullOrWhiteSpace(supplierName) ? null : supplierName.Trim(),
+            DocumentRef = string.IsNullOrWhiteSpace(documentRef) ? null : documentRef.Trim(),
+            UnitCost = unitCost is null
+                ? null
+                : Math.Round(unitCost.Value, 4, MidpointRounding.AwayFromZero)
         };
     }
 

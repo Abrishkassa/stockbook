@@ -7,6 +7,7 @@ import {
   type HistoryFilters,
 } from "@/lib/history";
 import { formatEtb } from "@/lib/money";
+import { paymentMethodLabel } from "@/lib/payment-methods";
 import { strings } from "@/lib/strings";
 
 type InvoiceHistoryProps = {
@@ -218,7 +219,22 @@ export function InvoiceHistory({
                       </p>
                     </td>
                     <td className="py-3 pr-3 align-top text-muted">
-                      {invoice.type}
+                      <p>{invoice.type}</p>
+                      {invoice.type === "Cash" && invoice.paymentMethod ? (
+                        <div className="mt-1 text-small">
+                          <p>
+                            {paymentMethodLabel(invoice.paymentMethod)}
+                            {invoice.receivingAccountName
+                              ? ` · ${invoice.receivingAccountName}`
+                              : ""}
+                          </p>
+                          {invoice.paymentReference ? (
+                            <p className="mt-0.5">
+                              {invoice.paymentReference}
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : null}
                     </td>
                     <td className="py-3 pr-3 text-right align-top font-semibold tabular-nums text-ink">
                       {formatEtb(invoice.total)}
@@ -248,6 +264,9 @@ export function InvoiceHistory({
                         addisToday(new Date(invoice.issuedAt)),
                       )}{" "}
                       · {invoice.type}
+                      {invoice.type === "Cash" && invoice.paymentMethod
+                        ? ` · ${paymentMethodLabel(invoice.paymentMethod)}`
+                        : ""}
                     </p>
                     <p className="mt-1 break-words font-semibold text-ink">
                       {invoice.customerName ?? strings.invoices.walkIn}

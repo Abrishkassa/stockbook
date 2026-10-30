@@ -7,6 +7,7 @@ import type {
 } from "@/lib/api/types";
 import { addisToday, formatAddisDate } from "@/lib/dates";
 import { formatEtb, sumEtb } from "@/lib/money";
+import { paymentMethodLabel } from "@/lib/payment-methods";
 import { formatQuantity } from "@/lib/quantity";
 import { strings } from "@/lib/strings";
 import type { DayStrip } from "@/lib/today";
@@ -84,6 +85,33 @@ export function TodayScreen({
           />
         </div>
       </div>
+
+      {summary && summary.collectionsByMethod?.length > 0 ? (
+        <section className="rounded-card border border-line bg-card p-4 md:p-5">
+          <h2 className="text-small font-bold text-ink">
+            {strings.today.collectedByMethod}
+          </h2>
+          <ul className="mt-2 grid gap-2 text-small sm:grid-cols-2 xl:grid-cols-4">
+            {summary.collectionsByMethod.map((row) => (
+              <li
+                key={row.method}
+                className="flex justify-between gap-2 rounded-control bg-page px-3 py-2"
+              >
+                <span className="text-muted">
+                  {paymentMethodLabel(row.method)}
+                </span>
+                <span className="font-semibold tabular-nums text-ink">
+                  {formatEtb(row.amount)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : summary && summary.collections === 0 ? (
+        <p className="text-small text-muted">
+          {strings.today.noCollectedByMethod}
+        </p>
+      ) : null}
 
       {summary && (summary.voids > 0 || summary.paymentVoids > 0) ? (
         <p className="text-small text-muted">

@@ -4,13 +4,21 @@ using Microsoft.EntityFrameworkCore;
 using Stockbook.Api.Auth;
 using Stockbook.Api.Errors;
 using Stockbook.Api.Idempotency;
+using Stockbook.Application.Reports;
 using Stockbook.Domain.Entities;
 using Stockbook.Domain.Services;
 using Stockbook.Infrastructure.Persistence;
 
 namespace Stockbook.Api.Controllers;
 
-public record ReceiveStockRequest(Guid ItemId, decimal Quantity, string Unit, string? Note);
+public record ReceiveStockRequest(
+    Guid ItemId,
+    decimal Quantity,
+    string Unit,
+    string? Note,
+    string? SupplierName,
+    string? DocumentRef,
+    decimal? UnitCost);
 public record AdjustStockRequest(Guid ItemId, decimal Quantity, string Unit, string Reason);
 
 [ApiController]
@@ -52,6 +60,27 @@ public class StockController : ControllerBase
             }
         }
 
+        // Unit cost is a purchase price. Warehouse may receive stock but must not set cost.
+        if (req.UnitCost is not null && !User.IsInRole(Roles.Owner))
+            return ApiErrorResults.Forbidden(
+                "forbidden", "Only an Owner can set a stock unit cost.");
+        if (req.UnitCost is < 0)
+            return ApiErrorResults.BadRequest(
+                "validation_error", "Unit cost cannot be negative.", "unitCost");
+
+        var supplierName = string.IsNullOrWhiteSpace(req.SupplierName)
+            ? null
+            : req.SupplierName.Trim();
+        var documentRef = string.IsNullOrWhiteSpace(req.DocumentRef)
+            ? null
+            : req.DocumentRef.Trim();
+        if (supplierName is { Length: > 200 })
+            return ApiErrorResults.BadRequest(
+                "validation_error", "Supplier name cannot be longer than 200 characters.", "supplierName");
+        if (documentRef is { Length: > 100 })
+            return ApiErrorResults.BadRequest(
+                "validation_error", "Delivery reference cannot be longer than 100 characters.", "documentRef");
+
         var item = await _db.Items.FirstOrDefaultAsync(i => i.Id == req.ItemId, ct);
         if (item is null)
             return ApiErrorResults.NotFound("item_not_found", "Item not found.");
@@ -60,7 +89,9 @@ public class StockController : ControllerBase
         try
         {
             var qty = item.ToBase(req.Quantity, req.Unit);
-            movement = StockMovement.Receive(item.Id, qty, User.GetUserId(), req.Note);
+            movement = StockMovement.Receive(
+                item.Id, qty, User.GetUserId(), req.Note,
+                supplierName, documentRef, req.UnitCost);
         }
         catch (InvalidOperationException ex)
         {
@@ -122,6 +153,159 @@ public class StockController : ControllerBase
 
         return await SaveMovementAsync(
             movement, IdempotencyOperations.StockAdjust, idempotencyKey, requestHash, ct);
+    }
+
+    /// <summary>
+    /// The movement register for Owner, Warehouse and Accountant. Warehouse gets movement
+    /// facts only; prices, unit costs and invoice/customer data are omitted entirely.
+    /// </summary>
+    [HttpGet("movements")]
+    [Authorize(Roles = Roles.OwnerWarehouseAccountant)]
+    public async Task<IActionResult> Movements(
+        [FromQuery] Guid? itemId,
+        [FromQuery] string? type,
+        [FromQuery] DateOnly? from,
+        [FromQuery] DateOnly? to,
+        [FromQuery] int? limit,
+        CancellationToken ct)
+    {
+        if (from is not null && to is not null && from > to)
+            return ApiErrorResults.BadRequest(
+                "validation_error", "'from' cannot be after 'to'.", "from");
+
+        var take = limit ?? 100;
+        if (take is < 1 or > 500)
+            return ApiErrorResults.BadRequest(
+                "validation_error", "limit must be between 1 and 500.", "limit");
+
+        MovementType? movementType = null;
+        if (!string.IsNullOrWhiteSpace(type))
+        {
+            if (!Enum.TryParse<MovementType>(type, ignoreCase: true, out var parsed)
+                || !Enum.IsDefined(parsed))
+            {
+                return ApiErrorResults.BadRequest(
+                    "unknown_movement_type",
+                    $"Unknown movement type '{type}'. Use Received, Sold, Adjusted or VoidReversal.",
+                    "type");
+            }
+            movementType = parsed;
+        }
+
+        var query = _db.StockMovements.AsNoTracking().AsQueryable();
+        if (itemId is not null)
+            query = query.Where(m => m.ItemId == itemId);
+        if (movementType is not null)
+            query = query.Where(m => m.Type == movementType);
+        if (from is not null)
+        {
+            var startUtc = BusinessTime.DayRangeUtc(from.Value).StartUtc;
+            query = query.Where(m => m.OccurredAt >= startUtc);
+        }
+        if (to is not null)
+        {
+            var endUtc = BusinessTime.DayRangeUtc(to.Value).EndUtc;
+            query = query.Where(m => m.OccurredAt < endUtc);
+        }
+
+        // Totals cover the whole filtered set; limit only trims the returned rows.
+        var filtered = await query
+            .OrderByDescending(m => m.OccurredAt)
+            .ThenByDescending(m => m.Id)
+            .ToListAsync(ct);
+
+        var items = await _db.Items.AsNoTracking()
+            .Where(i => i.Id == itemId)
+            .ToDictionaryAsync(i => i.Id, ct);
+        if (items.Count == 0)
+        {
+            var allIds = filtered.Select(m => m.ItemId).Distinct().ToList();
+            items = await _db.Items.AsNoTracking()
+                .Where(i => allIds.Contains(i.Id))
+                .ToDictionaryAsync(i => i.Id, ct);
+        }
+
+        var hasFinancials = User.IsInRole(Roles.Owner) || User.IsInRole(Roles.Accountant);
+        var invoices = new Dictionary<Guid, (string Number, Guid? CustomerId)>();
+        var customerNames = new Dictionary<Guid, string>();
+        if (hasFinancials)
+        {
+            var invoiceIds = filtered
+                .Where(m => m.Type == MovementType.Sold && m.InvoiceId is not null)
+                .Select(m => m.InvoiceId!.Value)
+                .Distinct()
+                .ToList();
+            if (invoiceIds.Count > 0)
+            {
+                invoices = await _db.Invoices.AsNoTracking()
+                    .Where(i => invoiceIds.Contains(i.Id))
+                    .Select(i => new { i.Id, i.Number, i.CustomerId })
+                    .ToDictionaryAsync(i => i.Id, i => (i.Number, i.CustomerId), ct);
+
+                var customerIds = invoices.Values
+                    .Where(i => i.CustomerId is not null)
+                    .Select(i => i.CustomerId!.Value)
+                    .Distinct()
+                    .ToList();
+                customerNames = await _db.Customers.AsNoTracking()
+                    .Where(c => customerIds.Contains(c.Id))
+                    .ToDictionaryAsync(c => c.Id, c => c.Name, ct);
+            }
+        }
+
+        var dailyTotals = filtered
+            .GroupBy(m => BusinessTime.LocalDate(m.OccurredAt))
+            .Select(g => new
+            {
+                date = g.Key.ToString("yyyy-MM-dd"),
+                received = g.Where(m => m.Type == MovementType.Received).Sum(m => m.Quantity),
+                sold = g.Where(m => m.Type == MovementType.Sold).Sum(m => -m.Quantity),
+                adjusted = g.Where(m => m.Type == MovementType.Adjusted).Sum(m => m.Quantity)
+            })
+            .OrderByDescending(x => x.date)
+            .ToList();
+
+        var rows = filtered.Take(take).Select(m =>
+        {
+            var row = new Dictionary<string, object?>
+            {
+                ["id"] = m.Id,
+                ["itemId"] = m.ItemId,
+                ["itemName"] = items.GetValueOrDefault(m.ItemId)?.Name,
+                ["unit"] = items.GetValueOrDefault(m.ItemId)?.BaseUnit,
+                ["type"] = m.Type.ToString(),
+                ["quantity"] = m.Quantity,
+                ["reason"] = m.Reason,
+                ["supplierName"] = m.SupplierName,
+                ["documentRef"] = m.DocumentRef,
+                ["occurredAt"] = m.OccurredAt
+            };
+
+            if (hasFinancials)
+            {
+                row["unitCost"] = m.UnitCost;
+                if (m.Type == MovementType.Sold
+                    && m.InvoiceId is not null
+                    && invoices.TryGetValue(m.InvoiceId.Value, out var invoice))
+                {
+                    row["invoiceId"] = m.InvoiceId;
+                    row["invoiceNumber"] = invoice.Number;
+                    row["customerName"] = invoice.CustomerId is null
+                        ? null
+                        : customerNames.GetValueOrDefault(invoice.CustomerId.Value);
+                }
+                else
+                {
+                    row["invoiceId"] = null;
+                    row["invoiceNumber"] = null;
+                    row["customerName"] = null;
+                }
+            }
+
+            return row;
+        }).ToList();
+
+        return Ok(new { movements = rows, dailyTotals });
     }
 
     [HttpGet("bincard/{itemId:guid}")]

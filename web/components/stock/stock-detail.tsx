@@ -17,10 +17,24 @@ type StockDetailProps = {
 };
 
 function MovementReason({ entry }: { entry: BinCardEntry }) {
+  const source = [entry.supplierName, entry.documentRef].filter(Boolean);
   return (
-    <span className="break-words text-small text-muted">
-      {entry.reason ?? strings.stock.detail.noReason}
-    </span>
+    <div className="space-y-0.5">
+      <span className="break-words text-small text-muted">
+        {entry.reason ?? strings.stock.detail.noReason}
+      </span>
+      {source.length > 0 ? (
+        <p className="break-words text-small text-muted">
+          {entry.supplierName
+            ? `${strings.stock.detail.supplier}: ${entry.supplierName}`
+            : null}
+          {entry.supplierName && entry.documentRef ? " · " : null}
+          {entry.documentRef
+            ? `${strings.stock.detail.documentRef}: ${entry.documentRef}`
+            : null}
+        </p>
+      ) : null}
+    </div>
   );
 }
 

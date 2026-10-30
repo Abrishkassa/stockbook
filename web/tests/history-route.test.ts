@@ -68,6 +68,8 @@ const voidedPayment: PaymentVoidResponse = {
   customerId: CUSTOMER_ID,
   amount: 500,
   method: "Cash",
+  receivingAccountId: null,
+  receivingAccountName: null,
   receivedAt: "2026-10-26T10:00:00Z",
   reference: null,
   voided: true,

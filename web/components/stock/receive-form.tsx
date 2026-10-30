@@ -24,6 +24,7 @@ import { strings } from "@/lib/strings";
 type ReceiveFormProps = {
   items: ItemListItem[];
   initialItemId?: string;
+  canSetCost: boolean;
 };
 
 type ApiErrorBody = {
@@ -31,7 +32,11 @@ type ApiErrorBody = {
   field?: unknown;
 };
 
-export function ReceiveForm({ items, initialItemId }: ReceiveFormProps) {
+export function ReceiveForm({
+  items,
+  initialItemId,
+  canSetCost,
+}: ReceiveFormProps) {
   const router = useRouter();
   const initial = items.find((item) => item.id === initialItemId);
   const [idempotencyKey, setIdempotencyKey] = useState(createIdempotencyKey);
@@ -138,7 +143,14 @@ export function ReceiveForm({ items, initialItemId }: ReceiveFormProps) {
             : strings.stock.receive.saveError;
         const field = typeof body?.field === "string" ? body.field : null;
 
-        if (field === "itemId" || field === "unit" || field === "quantity") {
+        if (
+          field === "itemId" ||
+          field === "unit" ||
+          field === "quantity" ||
+          field === "supplierName" ||
+          field === "documentRef" ||
+          field === "unitCost"
+        ) {
           setError(field, { type: "server", message });
         } else {
           setFormError(message);
@@ -154,6 +166,8 @@ export function ReceiveForm({ items, initialItemId }: ReceiveFormProps) {
       );
       setIdempotencyKey(createIdempotencyKey());
       setValue("quantity", "");
+      setValue("documentRef", "");
+      setValue("unitCost", "");
       setValue("note", "");
       router.refresh();
     } catch {
@@ -293,6 +307,86 @@ export function ReceiveForm({ items, initialItemId }: ReceiveFormProps) {
                 ) : null}
               </div>
             </div>
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="receive-supplier"
+                  className="block text-small font-semibold text-ink"
+                >
+                  {strings.stock.receive.supplierLabel}
+                </label>
+                <input
+                  id="receive-supplier"
+                  type="text"
+                  autoComplete="off"
+                  maxLength={200}
+                  placeholder={strings.stock.receive.supplierPlaceholder}
+                  className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
+                  aria-invalid={errors.supplierName ? "true" : "false"}
+                  {...register("supplierName")}
+                />
+                {errors.supplierName?.message ? (
+                  <p className="mt-1.5 text-small text-danger">
+                    {errors.supplierName.message}
+                  </p>
+                ) : null}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="receive-document-ref"
+                  className="block text-small font-semibold text-ink"
+                >
+                  {strings.stock.receive.documentRefLabel}
+                </label>
+                <input
+                  id="receive-document-ref"
+                  type="text"
+                  autoComplete="off"
+                  maxLength={100}
+                  placeholder={strings.stock.receive.documentRefPlaceholder}
+                  className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
+                  aria-invalid={errors.documentRef ? "true" : "false"}
+                  {...register("documentRef")}
+                />
+                {errors.documentRef?.message ? (
+                  <p className="mt-1.5 text-small text-danger">
+                    {errors.documentRef.message}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            {canSetCost ? (
+              <div className="mt-4">
+                <label
+                  htmlFor="receive-unit-cost"
+                  className="block text-small font-semibold text-ink"
+                >
+                  {strings.stock.receive.unitCostLabel}
+                </label>
+                <input
+                  id="receive-unit-cost"
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder={strings.stock.receive.unitCostPlaceholder}
+                  className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body tabular-nums text-ink"
+                  aria-invalid={errors.unitCost ? "true" : "false"}
+                  {...register("unitCost")}
+                />
+                {errors.unitCost?.message ? (
+                  <p className="mt-1.5 text-small text-danger">
+                    {errors.unitCost.message}
+                  </p>
+                ) : (
+                  <p className="mt-1.5 text-small text-muted">
+                    {strings.stock.receive.unitCostHint}
+                  </p>
+                )}
+              </div>
+            ) : null}
 
             <div className="mt-4">
               <label

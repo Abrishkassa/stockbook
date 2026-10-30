@@ -90,9 +90,38 @@ public class CustomersController : ControllerBase
             .Select(c => new { c.Id, c.Name, c.Phone, c.CreditLimit })
             .FirstOrDefaultAsync(ct);
 
-        return customer is null
-            ? ApiErrorResults.NotFound("customer_not_found", "Customer not found.")
-            : Ok(customer);
+        if (customer is null)
+            return ApiErrorResults.NotFound("customer_not_found", "Customer not found.");
+
+        // Sales can read this balance for a sale/payment header, but not the ledger.
+        var asOfUtc = Dates.AsUtc(DateTime.UtcNow);
+        var asOfLocal = BusinessTime.ToLocal(asOfUtc).Date;
+        var creditInvoices = await _db.Invoices.AsNoTracking()
+            .Include(i => i.Lines)
+            .Where(i => i.CustomerId == id
+                        && i.Type == InvoiceType.Credit
+                        && i.IssuedAt <= asOfUtc
+                        && i.VoidedAt == null)
+            .ToListAsync(ct);
+        var payments = await _db.Payments.AsNoTracking()
+            .Where(p => p.CustomerId == id
+                        && p.ReceivedAt <= asOfUtc
+                        && p.VoidedAt == null)
+            .ToListAsync(ct);
+
+        var aging = CreditAging.Calculate(
+            creditInvoices, payments, asOfLocal, BusinessTime.ToLocal);
+
+        return Ok(new
+        {
+            customer.Id,
+            customer.Name,
+            customer.Phone,
+            customer.CreditLimit,
+            balanceOwed = aging.Total,
+            overdue = aging.Overdue,
+            customerCredit = aging.CustomerCredit
+        });
     }
 
     [HttpPost]
