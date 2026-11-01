@@ -3,13 +3,21 @@ import { StatusPill } from "@/components/status-pill";
 import type { CustomerLedger, CustomerLedgerEntry } from "@/lib/api/types";
 import { addisToday, formatAddisDate } from "@/lib/dates";
 import { formatEtb } from "@/lib/money";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { getRequestI18n } from "@/lib/i18n/server";
+import type { Locale, Strings } from "@/lib/i18n/types";
 
 type CustomerLedgerProps = {
   ledger: CustomerLedger;
 };
 
-function EntryStatus({ entry }: { entry: CustomerLedgerEntry }) {
+function EntryStatus({
+  entry,
+  strings,
+}: {
+  entry: CustomerLedgerEntry;
+  strings: Strings;
+}) {
   if (!entry.voided) return <span className="text-muted">—</span>;
 
   return (
@@ -17,7 +25,7 @@ function EntryStatus({ entry }: { entry: CustomerLedgerEntry }) {
       <StatusPill tone="neutral">{strings.ledger.voided}</StatusPill>
       {entry.voidReason ? (
         <p className="max-w-xs whitespace-pre-wrap break-words text-small text-muted">
-          {strings.ledger.voidedReason(entry.voidReason)}
+          {fmt(strings.ledger.voidedReason, { reason: entry.voidReason })}
         </p>
       ) : null}
     </div>
@@ -33,7 +41,8 @@ function AgingBox({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function CustomerLedgerView({ ledger }: CustomerLedgerProps) {
+export async function CustomerLedgerView({ ledger }: CustomerLedgerProps) {
+  const { strings, locale } = await getRequestI18n();
   const { customer, aging } = ledger;
 
   return (
@@ -56,12 +65,15 @@ export function CustomerLedgerView({ ledger }: CustomerLedgerProps) {
             {customer.phone ?? strings.ledger.noPhone} ·{" "}
             {customer.creditLimit === null
               ? strings.ledger.noCreditLimit
-              : `${strings.ledger.creditLimit}: ${formatEtb(customer.creditLimit)}`}
+              : `${strings.ledger.creditLimit}: ${formatEtb(customer.creditLimit, locale)}`}
           </p>
           <p className="mt-1 text-small text-muted">
-            {strings.ledger.asOf(
-              formatAddisDate(addisToday(new Date(ledger.asOf))),
-            )}
+            {fmt(strings.ledger.asOf, {
+              date: formatAddisDate(
+                addisToday(new Date(ledger.asOf)),
+                locale,
+              ),
+            })}
           </p>
         </div>
         <div className="text-right">
@@ -69,12 +81,12 @@ export function CustomerLedgerView({ ledger }: CustomerLedgerProps) {
             {strings.ledger.balance}
           </p>
           <p className="mt-1 text-stat font-bold tabular-nums text-ink">
-            {formatEtb(ledger.balance)}
+            {formatEtb(ledger.balance, locale)}
           </p>
           {ledger.customerCredit > 0 ? (
             <p className="mt-1 text-small font-semibold text-primary">
               {strings.ledger.customerCredit}:{" "}
-              {formatEtb(ledger.customerCredit)}
+              {formatEtb(ledger.customerCredit, locale)}
             </p>
           ) : null}
         </div>
@@ -87,26 +99,26 @@ export function CustomerLedgerView({ ledger }: CustomerLedgerProps) {
           </h2>
           {aging.overdue > 0 ? (
             <p className="text-small font-bold text-danger">
-              {strings.ledger.overdue}: {formatEtb(aging.overdue)}
+              {strings.ledger.overdue}: {formatEtb(aging.overdue, locale)}
             </p>
           ) : null}
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
           <AgingBox
             label={strings.ledger.aging0}
-            value={formatEtb(aging.days0To30)}
+            value={formatEtb(aging.days0To30, locale)}
           />
           <AgingBox
             label={strings.ledger.aging31}
-            value={formatEtb(aging.days31To60)}
+            value={formatEtb(aging.days31To60, locale)}
           />
           <AgingBox
             label={strings.ledger.aging61}
-            value={formatEtb(aging.days61To90)}
+            value={formatEtb(aging.days61To90, locale)}
           />
           <AgingBox
             label={strings.ledger.aging90}
-            value={formatEtb(aging.over90)}
+            value={formatEtb(aging.over90, locale)}
           />
         </div>
       </section>
@@ -160,6 +172,7 @@ export function CustomerLedgerView({ ledger }: CustomerLedgerProps) {
                       <td className="py-3 pr-3 align-top text-muted">
                         {formatAddisDate(
                           addisToday(new Date(entry.date)),
+                          locale,
                         )}
                       </td>
                       <td className="py-3 pr-3 align-top font-semibold text-ink">
@@ -169,13 +182,13 @@ export function CustomerLedgerView({ ledger }: CustomerLedgerProps) {
                         {entry.reference}
                       </td>
                       <td className="py-3 pr-3 text-right align-top font-semibold tabular-nums text-ink">
-                        {formatEtb(entry.amount)}
+                        {formatEtb(entry.amount, locale)}
                       </td>
                       <td className="py-3 pr-3 text-right align-top tabular-nums text-ink">
-                        {formatEtb(entry.balance)}
+                        {formatEtb(entry.balance, locale)}
                       </td>
                       <td className="py-3 align-top">
-                        <EntryStatus entry={entry} />
+                        <EntryStatus entry={entry} strings={strings} />
                       </td>
                     </tr>
                   ))}
@@ -197,21 +210,22 @@ export function CustomerLedgerView({ ledger }: CustomerLedgerProps) {
                       <p className="mt-1 text-small text-muted">
                         {formatAddisDate(
                           addisToday(new Date(entry.date)),
+                          locale,
                         )}{" "}
                         · {entry.reference}
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="font-semibold tabular-nums text-ink">
-                        {formatEtb(entry.amount)}
+                        {formatEtb(entry.amount, locale)}
                       </p>
                       <p className="mt-1 text-small tabular-nums text-muted">
-                        {formatEtb(entry.balance)}
+                        {formatEtb(entry.balance, locale)}
                       </p>
                     </div>
                   </div>
                   <div className="mt-2">
-                    <EntryStatus entry={entry} />
+                    <EntryStatus entry={entry} strings={strings} />
                   </div>
                 </li>
               ))}

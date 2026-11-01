@@ -4,25 +4,34 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { strings } from "@/lib/strings";
+import { useStrings } from "@/lib/i18n/client";
+import { localizedErrorMessage } from "@/lib/i18n/errors";
+import type { Strings } from "@/lib/i18n/types";
 
-const loginSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .min(1, strings.login.emailRequired)
-    .email(strings.login.emailInvalid),
-  password: z.string().min(1, strings.login.passwordRequired),
-});
+function loginSchemaFor(strings: Strings) {
+  return z.object({
+    email: z
+      .string()
+      .trim()
+      .min(1, strings.login.emailRequired)
+      .email(strings.login.emailInvalid),
+    password: z.string().min(1, strings.login.passwordRequired),
+  });
+}
 
-type LoginValues = z.infer<typeof loginSchema>;
+type LoginValues = {
+  email: string;
+  password: string;
+};
 
 type ErrorBody = {
+  code?: unknown;
   message?: unknown;
   field?: unknown;
 };
 
 export function LoginForm() {
+  const strings = useStrings();
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
   const {
@@ -41,7 +50,7 @@ export function LoginForm() {
     clearErrors();
     setFormError(null);
 
-    const parsed = loginSchema.safeParse(values);
+    const parsed = loginSchemaFor(strings).safeParse(values);
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
         const field = issue.path[0];
@@ -63,10 +72,13 @@ export function LoginForm() {
         .catch(() => null)) as ErrorBody | null;
 
       if (!response.ok) {
-        const message =
+        const message = localizedErrorMessage(
+          strings,
+          typeof body?.code === "string" ? body.code : null,
           typeof body?.message === "string"
             ? body.message
-            : strings.login.unexpectedResponse;
+            : strings.login.unexpectedResponse,
+        );
 
         if (body?.field === "email" || body?.field === "password") {
           setError(body.field, { message });
@@ -102,7 +114,7 @@ export function LoginForm() {
           type="email"
           autoComplete="email"
           inputMode="email"
-          className="mt-2 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink focus-visible:border-primary"
+          className="mt-2 min-h-12 w-full rounded-control border border-line bg-card px-3 py-2 text-body text-ink focus-visible:border-primary"
           aria-invalid={errors.email ? "true" : "false"}
           aria-describedby={errors.email ? "email-error" : undefined}
           {...register("email")}
@@ -125,7 +137,7 @@ export function LoginForm() {
           id="password"
           type="password"
           autoComplete="current-password"
-          className="mt-2 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink focus-visible:border-primary"
+          className="mt-2 min-h-12 w-full rounded-control border border-line bg-card px-3 py-2 text-body text-ink focus-visible:border-primary"
           aria-invalid={errors.password ? "true" : "false"}
           aria-describedby={passwordDescribedBy}
           {...register("password")}
@@ -141,7 +153,7 @@ export function LoginForm() {
         type="submit"
         disabled={isSubmitting}
         aria-busy={isSubmitting}
-        className="h-14 w-full rounded-control bg-primary text-body font-bold text-white disabled:opacity-60"
+        className="min-h-14 w-full rounded-control bg-primary px-4 py-3 text-body font-bold text-white disabled:opacity-60"
       >
         {strings.login.submit}
       </button>

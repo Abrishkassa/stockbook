@@ -1,11 +1,13 @@
 import type { DailyMovementTotal } from "@/lib/api/types";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { getRequestI18n } from "@/lib/i18n/server";
 
 type DailyTotalsProps = {
   totals: DailyMovementTotal[];
 };
 
-export function DailyTotals({ totals }: DailyTotalsProps) {
+export async function DailyTotals({ totals }: DailyTotalsProps) {
+  const { strings, locale } = await getRequestI18n();
   return (
     <section className="rounded-card border border-line bg-card px-4 py-3.5 print:hidden">
       <div className="flex flex-wrap items-baseline justify-between gap-2">

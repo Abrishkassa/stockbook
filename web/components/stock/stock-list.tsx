@@ -9,7 +9,9 @@ import {
   filterItems,
   sellingUnitText,
 } from "@/lib/stock";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { useI18n, useStrings } from "@/lib/i18n/client";
+import type { Locale, Strings } from "@/lib/i18n/types";
 
 type StockListProps = {
   items: ItemListItem[];
@@ -17,7 +19,7 @@ type StockListProps = {
   canSeeMovements: boolean;
 };
 
-function SellingUnits({ item }: { item: ItemListItem }) {
+function SellingUnits({ item, strings }: { item: ItemListItem; strings: Strings }) {
   if (item.sellingUnits.length === 0) {
     return (
       <span className="text-small text-muted">
@@ -29,20 +31,20 @@ function SellingUnits({ item }: { item: ItemListItem }) {
   return (
     <ul className="space-y-1 text-small text-muted">
       {item.sellingUnits.map((unit) => (
-        <li key={unit.unitName}>{sellingUnitText(item, unit)}</li>
+        <li key={unit.unitName}>{sellingUnitText(item, unit, strings)}</li>
       ))}
     </ul>
   );
 }
 
-function LowPill({ item }: { item: ItemListItem }) {
+function LowPill({ item, strings }: { item: ItemListItem; strings: Strings }) {
   if (!item.isLow) return null;
   return (
     <StatusPill tone="warning">
-      {strings.stock.lowPill(
-        formatQuantity(item.balance),
-        item.baseUnit,
-      )}
+      {fmt(strings.stock.lowPill, {
+        quantity: formatQuantity(item.balance),
+        unit: item.baseUnit,
+      })}
     </StatusPill>
   );
 }
@@ -52,16 +54,21 @@ export function StockList({
   canWrite,
   canSeeMovements,
 }: StockListProps) {
+  const strings = useStrings();
+  const { locale } = useI18n();
   const [query, setQuery] = useState("");
   const sorted = useMemo(
     () =>
       [...items].sort((a, b) => {
         if (a.isLow !== b.isLow) return a.isLow ? -1 : 1;
-        return a.name.localeCompare(b.name);
+        return a.name.localeCompare(b.name, locale);
       }),
-    [items],
+    [items, locale],
   );
-  const visible = useMemo(() => filterItems(sorted, query), [query, sorted]);
+  const visible = useMemo(
+    () => filterItems(sorted, query, locale),
+    [query, sorted, locale],
+  );
   const lowCount = items.filter((item) => item.isLow).length;
 
   return (
@@ -142,8 +149,12 @@ export function StockList({
         </div>
 
         <p className="mt-3 text-small text-muted">
-          {strings.stock.itemCount(items.length)}
-          {lowCount > 0 ? ` · ${strings.stock.lowCount(lowCount)}` : ""}
+          {lowCount > 0
+            ? fmt(strings.stock.itemCountWithLow, {
+                count: items.length,
+                low: lowCount,
+              })
+            : fmt(strings.stock.itemCount, { count: items.length })}
         </p>
       </section>
 
@@ -191,7 +202,7 @@ export function StockList({
                       {item.sku ?? strings.stock.detail.noSku}
                     </p>
                   </div>
-                  <LowPill item={item} />
+                  <LowPill item={item} strings={strings} />
                 </div>
 
                 <div className="mt-4 flex items-end justify-between gap-3">
@@ -213,7 +224,7 @@ export function StockList({
                     {strings.stock.sellingUnitsLabel}
                   </p>
                   <div className="mt-1">
-                    <SellingUnits item={item} />
+                    <SellingUnits item={item} strings={strings} />
                   </div>
                 </div>
               </Link>
@@ -256,7 +267,7 @@ export function StockList({
                       </p>
                     </td>
                     <td className="px-5 py-4 align-top">
-                      <SellingUnits item={item} />
+                      <SellingUnits item={item} strings={strings} />
                     </td>
                     <td className="px-5 py-4 text-right align-top">
                       <p className="font-bold tabular-nums text-ink">
@@ -266,14 +277,14 @@ export function StockList({
                         </span>
                       </p>
                       <p className="mt-1 text-small text-muted">
-                        {strings.stock.reorderAt(
-                          formatQuantity(item.reorderLevel),
-                          item.baseUnit,
-                        )}
+                        {fmt(strings.stock.reorderAt, {
+                          quantity: formatQuantity(item.reorderLevel),
+                          unit: item.baseUnit,
+                        })}
                       </p>
                     </td>
                     <td className="px-5 py-4 align-top">
-                      <LowPill item={item} />
+                      <LowPill item={item} strings={strings} />
                     </td>
                   </tr>
                 ))}

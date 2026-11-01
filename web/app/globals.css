@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Segoe UI", system-ui, "Nirmala UI", sans-serif;
+  --font-sans: var(--font-ethiopic), "Nirmala UI", "Segoe UI", system-ui, sans-serif;
 
   --color-primary: #0b6b3a;
   --color-primary-tint: #e7f4ec;
@@ -81,6 +81,31 @@
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* Ethiopic script needs more vertical room than Latin at the same size. */
+  html[lang="am"] {
+    --text-hero--line-height: 1.5;
+    --text-hero-lg--line-height: 1.5;
+    --text-page-title--line-height: 1.5;
+    --text-report-page--line-height: 1.5;
+    --text-report-title--line-height: 1.5;
+    --text-report-meta--line-height: 1.5;
+    --text-report-brand--line-height: 1.5;
+    --text-tooltip--line-height: 1.5;
+    --text-rail-mark--line-height: 1.5;
+    --text-stat--line-height: 1.5;
+    --text-body--line-height: 1.5;
+    --text-table--line-height: 1.5;
+    --text-small--line-height: 1.5;
+  }
+
+  html[lang="am"] body,
+  html[lang="am"] button,
+  html[lang="am"] input,
+  html[lang="am"] select,
+  html[lang="am"] textarea {
+    line-height: 1.5;
   }
 
   button,

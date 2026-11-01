@@ -12,7 +12,8 @@ import { getCustomers } from "@/lib/server/customers";
 import { UnauthorizedError } from "@/lib/server/errors";
 import { getInvoiceHistory } from "@/lib/server/invoices";
 import { requireSession } from "@/lib/server/session";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { getRequestI18n } from "@/lib/i18n/server";
 
 type InvoicesPageProps = {
   searchParams: Promise<RawSearchParams>;
@@ -23,6 +24,7 @@ type InvoicesPageProps = {
 export default async function InvoicesPage({
   searchParams,
 }: InvoicesPageProps) {
+  const { strings, locale } = await getRequestI18n();
   const { token } = await requireSession(OWNER_SALES_ACCOUNTANT);
   const filters = readHistoryFilters(await searchParams);
   const rangeError = historyRangeError(filters);

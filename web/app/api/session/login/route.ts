@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { strings } from "@/lib/strings";
+import { defaultStrings } from "@/lib/i18n/server";
 import { login } from "@/lib/server/auth";
 import { ApiRequestError } from "@/lib/server/backend";
 import { setSessionCookie } from "@/lib/server/session";
+
+const strings = defaultStrings();
 
 const loginSchema = z.object({
   email: z

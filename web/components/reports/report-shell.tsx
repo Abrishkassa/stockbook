@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Role } from "@/lib/api/types";
 import { reportTabsForRole } from "@/lib/reports";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { getRequestI18n } from "@/lib/i18n/server";
 
 type ReportShellProps = {
   active: string;
@@ -15,12 +16,13 @@ type ReportShellProps = {
  * Shared report chrome: breadcrumb, page title and the three report tabs. The Movements
  * tab is omitted for roles the backend does not allow on that endpoint.
  */
-export function ReportShell({
+export async function ReportShell({
   active,
   title,
   role,
   children,
 }: ReportShellProps) {
+  const { strings, locale } = await getRequestI18n();
   const tabs = reportTabsForRole(role);
 
   return (

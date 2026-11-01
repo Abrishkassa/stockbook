@@ -1,7 +1,8 @@
 import type { CollectionSubmission } from "@/lib/api/types";
 import { formatEtb } from "@/lib/money";
 import { isAddisDay, type RawSearchParams } from "@/lib/history";
-import { strings } from "@/lib/strings";
+import { getStrings, fmt } from "@/lib/i18n";
+import type { Locale, Strings } from "@/lib/i18n/types";
 
 export type CollectionFilters = {
   from: string;
@@ -24,6 +25,7 @@ export function readCollectionFilters(
 
 export function collectionRangeError(
   filters: CollectionFilters,
+  strings: Strings = getStrings("en"),
 ): string | null {
   if (filters.from && !isAddisDay(filters.from)) {
     return strings.collections.fromAfterTo;
@@ -46,12 +48,20 @@ export function buildCollectionPath(filters: CollectionFilters): string {
   return text ? `/collections?${text}` : "/collections";
 }
 
-export function differenceText(amount: number): string {
+export function differenceText(
+  amount: number,
+  strings: Strings = getStrings("en"),
+  locale: Locale = "en",
+): string {
   if (amount > 0) {
-    return strings.collections.differencePositive(formatEtb(amount));
+    return fmt(strings.collections.differencePositive, {
+      amount: formatEtb(amount, locale),
+    });
   }
   if (amount < 0) {
-    return strings.collections.differenceNegative(formatEtb(-amount));
+    return fmt(strings.collections.differenceNegative, {
+      amount: formatEtb(-amount, locale),
+    });
   }
   return strings.collections.differenceEven;
 }
@@ -68,6 +78,8 @@ export type CollectionPerson = {
 
 export function peopleFromSubmissions(
   submissions: CollectionSubmission[],
+  strings: Strings = getStrings("en"),
+  locale: Locale = "en",
 ): CollectionPerson[] {
   const seen = new Map<string, string>();
   for (const submission of submissions) {
@@ -80,7 +92,7 @@ export function peopleFromSubmissions(
   }
   return [...seen.entries()]
     .map(([userId, userName]) => ({ userId, userName }))
-    .sort((a, b) => a.userName.localeCompare(b.userName));
+    .sort((a, b) => a.userName.localeCompare(b.userName, locale));
 }
 
 export function filterSubmissionsByPerson(

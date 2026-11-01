@@ -19,7 +19,9 @@ import {
   validateReceiveValues,
   type ReceiveFormValues,
 } from "@/lib/stock";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { useStrings } from "@/lib/i18n/client";
+import { localizedErrorMessage } from "@/lib/i18n/errors";
 
 type ReceiveFormProps = {
   items: ItemListItem[];
@@ -30,6 +32,7 @@ type ReceiveFormProps = {
 type ApiErrorBody = {
   message?: unknown;
   field?: unknown;
+  code?: unknown;
 };
 
 export function ReceiveForm({
@@ -37,6 +40,7 @@ export function ReceiveForm({
   initialItemId,
   canSetCost,
 }: ReceiveFormProps) {
+  const strings = useStrings();
   const router = useRouter();
   const initial = items.find((item) => item.id === initialItemId);
   const [idempotencyKey, setIdempotencyKey] = useState(createIdempotencyKey);
@@ -70,7 +74,10 @@ export function ReceiveForm({
         label: candidate.name,
         meta: [
           candidate.sku,
-          `${formatQuantity(candidate.balance)} ${candidate.baseUnit}`,
+          fmt(strings.sale.inStock, {
+            quantity: formatQuantity(candidate.balance),
+            unit: candidate.baseUnit,
+          }),
         ]
           .filter(Boolean)
           .join(" · "),
@@ -107,7 +114,7 @@ export function ReceiveForm({
     setSaved(null);
     clearErrors();
 
-    const parsed = validateReceiveValues(values, items);
+    const parsed = validateReceiveValues(values, items, strings);
     if (!parsed.ok) {
       for (const issue of parsed.issues) {
         setError(issue.path as FieldPath<ReceiveFormValues>, {
@@ -137,10 +144,13 @@ export function ReceiveForm({
         const body = (await response
           .json()
           .catch(() => null)) as ApiErrorBody | null;
-        const message =
+        const message = localizedErrorMessage(
+          strings,
+          typeof body?.code === "string" ? body.code : null,
           typeof body?.message === "string"
             ? body.message
-            : strings.stock.receive.saveError;
+            : strings.stock.receive.saveError,
+        );
         const field = typeof body?.field === "string" ? body.field : null;
 
         if (
@@ -162,7 +172,9 @@ export function ReceiveForm({
         (candidate) => candidate.id === parsed.data.itemId,
       );
       setSaved(
-        strings.stock.receive.saved(receivedItem?.name ?? strings.stock.title),
+        fmt(strings.stock.receive.saved, {
+          name: receivedItem?.name ?? strings.stock.title,
+        }),
       );
       setIdempotencyKey(createIdempotencyKey());
       setValue("quantity", "");
@@ -413,11 +425,11 @@ export function ReceiveForm({
           </p>
           {preview && item ? (
             <p className="mt-2 text-body font-semibold text-ink">
-              {strings.stock.adjust.preview(
-                formatQuantityMilli(preview.nowMilli),
-                formatQuantityMilli(preview.afterMilli),
-                item.baseUnit,
-              )}
+              {fmt(strings.stock.adjust.preview, {
+                now: formatQuantityMilli(preview.nowMilli),
+                after: formatQuantityMilli(preview.afterMilli),
+                unit: item.baseUnit,
+              })}
             </p>
           ) : (
             <p className="mt-2 text-small text-muted">

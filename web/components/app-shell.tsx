@@ -3,9 +3,10 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import type { SessionUser } from "@/lib/server/session";
 import { navEntriesForRole, phoneNavForRole } from "@/lib/navigation";
-import { strings } from "@/lib/strings";
+import { useStrings } from "@/lib/i18n/client";
 import { NavRail } from "./nav-rail";
 import { PhoneNavBar } from "./phone-nav";
+import { UserMenu } from "./user-menu";
 
 type AppShellProps = {
   user: SessionUser;
@@ -38,8 +39,9 @@ function serverPin(): boolean {
 }
 
 export function AppShell({ user, children }: AppShellProps) {
-  const entries = navEntriesForRole(user.role);
-  const phone = phoneNavForRole(user.role);
+  const strings = useStrings();
+  const entries = navEntriesForRole(user.role, strings);
+  const phone = phoneNavForRole(user.role, strings);
 
   const pinned = useSyncExternalStore(
     subscribeToPin,
@@ -64,22 +66,22 @@ export function AppShell({ user, children }: AppShellProps) {
         } transition-[width] duration-150`}
       >
         <NavRail entries={entries} pinned={pinned} onTogglePin={togglePinned} />
+        <div className="mt-2 px-2">
+          <UserMenu user={user} compact={!pinned} align="start" />
+        </div>
       </aside>
 
       <header className="sticky top-0 z-20 rounded-b-header bg-primary px-4 pb-4 pt-4 text-white print:hidden xl:hidden">
         <div className="flex items-center justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <p className="text-small font-semibold text-primary-tint">
               {strings.appName}
             </p>
-            <p className="text-body font-bold text-white">{user.displayName}</p>
+            <p className="truncate text-body font-bold text-white">
+              {user.displayName}
+            </p>
           </div>
-          <span
-            aria-hidden="true"
-            className="grid size-10 place-items-center rounded-control bg-primary-tint text-body font-bold text-primary"
-          >
-            S
-          </span>
+          <UserMenu user={user} compact />
         </div>
       </header>
 
@@ -88,19 +90,6 @@ export function AppShell({ user, children }: AppShellProps) {
       >
         <main className="w-full px-page pb-28 pt-6 xl:px-8 xl:pb-10 xl:pt-8 print:px-0 print:py-0 print:pb-0">
           {children}
-
-          <form
-            action="/api/session/logout"
-            method="post"
-            className="mt-10 xl:hidden print:hidden"
-          >
-            <button
-              type="submit"
-              className="min-h-touch text-small font-semibold text-muted underline"
-            >
-              {strings.logout}
-            </button>
-          </form>
         </main>
       </div>
 

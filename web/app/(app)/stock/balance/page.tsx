@@ -23,7 +23,8 @@ import { getBusinessName } from "@/lib/server/business";
 import { UnauthorizedError } from "@/lib/server/errors";
 import { getItems } from "@/lib/server/items";
 import { requireSession } from "@/lib/server/session";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { getRequestI18n } from "@/lib/i18n/server";
 
 type BalancePageProps = {
   searchParams: Promise<RawSearchParams>;
@@ -34,6 +35,7 @@ type BalancePageProps = {
 export default async function StockBalancePage({
   searchParams,
 }: BalancePageProps) {
+  const { strings, locale } = await getRequestI18n();
   const { token, user } = await requireSession(ALL_ROLES);
   const params = await searchParams;
   const today = addisToday();
@@ -57,8 +59,9 @@ export default async function StockBalancePage({
   }
 
   const visible = filterBalanceItems(
-    [...items].sort((a, b) => a.name.localeCompare(b.name)),
+    [...items].sort((a, b) => a.name.localeCompare(b.name, locale)),
     filters,
+    locale,
   );
 
   return (
@@ -140,13 +143,17 @@ export default async function StockBalancePage({
         <ReportCard
           businessName={getBusinessName()}
           title={strings.reports.balanceTitle}
-          dateLine={`${strings.reports.asOf} ${formatAddisDate(filters.asOf)}`}
-          generatedAt={strings.reports.generated(
-            formatAddisDateTime(new Date()),
-          )}
-          columns={balanceColumns()}
-          rows={balanceRows(visible)}
-          countLabel={strings.reports.countItems(visible.length)}
+          dateLine={fmt(strings.reports.asOfLine, {
+            date: formatAddisDate(filters.asOf, locale),
+          })}
+          generatedAt={fmt(strings.reports.generated, {
+            value: formatAddisDateTime(new Date(), locale),
+          })}
+          columns={balanceColumns(strings)}
+          rows={balanceRows(visible, strings)}
+          countLabel={fmt(strings.reports.countItems, {
+            count: visible.length,
+          })}
           emptyMessage={strings.reports.emptyBalance}
           rangeTo={filters.asOf}
         />

@@ -11,6 +11,9 @@ import type {
 } from "@/lib/api/types";
 import { createIdempotencyKey, IDEMPOTENCY_HEADER } from "@/lib/idempotency";
 import { formatEtb } from "@/lib/money";
+import { fmt } from "@/lib/i18n";
+import { useI18n, useStrings } from "@/lib/i18n/client";
+import { localizedErrorMessage } from "@/lib/i18n/errors";
 import {
   PAYMENT_METHODS,
   activeAccountsForMethod,
@@ -22,7 +25,6 @@ import {
   validatePaymentValues,
   type PaymentFormValues,
 } from "@/lib/payments";
-import { strings } from "@/lib/strings";
 import { SearchPicker, type SearchOption } from "@/components/sale/search-picker";
 
 type PaymentFormProps = {
@@ -32,7 +34,7 @@ type PaymentFormProps = {
   backHref: string;
 };
 
-type ApiErrorBody = { message?: unknown; field?: unknown };
+type ApiErrorBody = { code?: unknown; message?: unknown; field?: unknown };
 
 type FieldErrors = Partial<Record<keyof PaymentFormValues, string>>;
 
@@ -42,6 +44,8 @@ export function PaymentForm({
   successHref,
   backHref,
 }: PaymentFormProps) {
+  const strings = useStrings();
+  const { locale } = useI18n();
   const router = useRouter();
   const [values, setValues] = useState<PaymentFormValues>(emptyPaymentForm);
   const [customerQuery, setCustomerQuery] = useState("");
@@ -63,7 +67,12 @@ export function PaymentForm({
   const customerOptions: SearchOption[] = customers.map((customer) => ({
     id: customer.id,
     label: customer.name,
-    meta: [customer.phone, strings.sale.customerOwes(formatEtb(customer.balanceOwed))]
+    meta: [
+      customer.phone,
+      fmt(strings.sale.customerOwes, {
+        amount: formatEtb(customer.balanceOwed, locale),
+      }),
+    ]
       .filter(Boolean)
       .join(" · "),
   }));
@@ -100,7 +109,7 @@ export function PaymentForm({
     event.preventDefault();
     setFormError(null);
 
-    const parsed = validatePaymentValues(values, customers, accounts);
+    const parsed = validatePaymentValues(values, customers, accounts, strings);
     if (!parsed.ok) {
       const next: FieldErrors = {};
       for (const issue of parsed.issues) {
@@ -132,10 +141,13 @@ export function PaymentForm({
         .catch(() => null)) as (PaymentCreateResponse & ApiErrorBody) | null;
 
       if (!response.ok) {
-        const message =
+        const message = localizedErrorMessage(
+          strings,
+          typeof body?.code === "string" ? body.code : null,
           typeof body?.message === "string"
             ? body.message
-            : strings.payments.newPayment.saveError;
+            : strings.payments.newPayment.saveError,
+        );
         const field = typeof body?.field === "string" ? body.field : null;
         if (
           field === "customerId" ||
@@ -299,9 +311,9 @@ export function PaymentForm({
                 ) : null}
                 {methodAccounts.length === 0 ? (
                   <p className="mt-1.5 text-small font-semibold text-warning-text">
-                    {strings.payments.newPayment.noAccounts(
-                      paymentMethodLabel(values.method),
-                    )}
+                    {fmt(strings.payments.newPayment.noAccounts, {
+                      method: paymentMethodLabel(values.method),
+                    })}
                   </p>
                 ) : null}
                 {selectedAccount?.holderName ? (
@@ -353,9 +365,9 @@ export function PaymentForm({
                 {selectedCustomer.name}
               </p>
               <p className="mt-1 text-small text-muted">
-                {strings.sale.customerOwes(
-                  formatEtb(selectedCustomer.balanceOwed),
-                )}
+                {fmt(strings.sale.customerOwes, {
+                  amount: formatEtb(selectedCustomer.balanceOwed, locale),
+                })}
               </p>
             </div>
           ) : null}

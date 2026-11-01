@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { getRequestI18n } from "@/lib/i18n/server";
 
 type RoleHomeProps = {
   title: string;
@@ -8,12 +9,13 @@ type RoleHomeProps = {
   actionHref: string;
 };
 
-export function RoleHome({
+export async function RoleHome({
   title,
   body,
   actionLabel,
   actionHref,
 }: RoleHomeProps) {
+  const { strings, locale } = await getRequestI18n();
   return (
     <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
       <header>

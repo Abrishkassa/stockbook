@@ -9,7 +9,9 @@ import { OWNER_SALES_ACCOUNTANT } from "@/lib/roles";
 import { authedFetch } from "@/lib/server/backend";
 import { jsonError, routeErrorResponse } from "@/lib/server/route-errors";
 import { requireSession } from "@/lib/server/session";
-import { strings } from "@/lib/strings";
+import { defaultStrings } from "@/lib/i18n/server";
+
+const strings = defaultStrings();
 
 const paymentSchema = z
   .object({

@@ -1,6 +1,8 @@
 import type { ApiError } from "@/lib/api/types";
-import { strings } from "@/lib/strings";
+import { defaultStrings } from "@/lib/i18n/server";
 import { UnauthorizedError } from "./errors";
+
+const strings = defaultStrings();
 
 const API_BASE_URL = (
   process.env.API_BASE_URL ?? "http://localhost:5199"

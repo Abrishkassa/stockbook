@@ -1,12 +1,14 @@
 import Link from "next/link";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { getRequestI18n } from "@/lib/i18n/server";
 
 type PlaceholderPageProps = {
   title: string;
   body: string;
 };
 
-export function PlaceholderPage({ title, body }: PlaceholderPageProps) {
+export async function PlaceholderPage({ title, body }: PlaceholderPageProps) {
+  const { strings, locale } = await getRequestI18n();
   return (
     <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
       <header>

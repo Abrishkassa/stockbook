@@ -11,7 +11,8 @@ import {
   cleanReference,
   validateReceiptChoice,
 } from "./payment-methods";
-import { strings } from "./strings";
+import { getStrings, fmt } from "./i18n";
+import type { Strings } from "./i18n/types";
 import {
   baseQuantityMilli,
   lineTotalCents,
@@ -131,14 +132,15 @@ export function lastPriceForItem(
 export function lastPriceNote(
   item: ItemListItem,
   price: LastPrice,
+  strings: Strings = getStrings("en"),
 ): string | null {
   const unit = unitForLastPrice(item, price);
   if (!unit) return null;
 
   const amount = formatEtbAmount(price.unitPrice);
   return price.forCustomer
-    ? strings.sale.lastPriceForCustomer(amount, unit)
-    : strings.sale.lastPriceAnyone(amount, unit);
+    ? fmt(strings.sale.lastPriceForCustomer, { amount, unit })
+    : fmt(strings.sale.lastPriceAnyone, { amount, unit });
 }
 
 export function priceInputValue(price: LastPrice): string {
@@ -166,6 +168,7 @@ export function validateSaleValues(
   items: ItemListItem[],
   customers: CustomerSummary[],
   accounts: ReceivingAccount[] = [],
+  strings: Strings = getStrings("en"),
 ): SaleValidationResult {
   const issues: SaleValidationIssue[] = [];
   const itemById = new Map(items.map((item) => [item.id, item]));

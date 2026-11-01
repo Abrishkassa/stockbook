@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { getRequestI18n } from "@/lib/i18n/server";
 
 export const filterLabelClass =
   "block text-report-meta font-bold text-muted";
@@ -21,7 +22,8 @@ type FilterCardProps = {
  * Filters first, report second. The hidden preview flag means a plain GET form navigates
  * to a URL that runs the report, so the back button and shared links both work.
  */
-export function FilterCard({ action, children, note, error }: FilterCardProps) {
+export async function FilterCard({ action, children, note, error }: FilterCardProps) {
+  const { strings, locale } = await getRequestI18n();
   return (
     <form
       method="get"

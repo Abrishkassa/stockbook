@@ -13,7 +13,7 @@ import {
   type ReportRow,
   type SortDirection,
 } from "@/lib/reports";
-import { strings } from "@/lib/strings";
+import { useI18n, useStrings } from "@/lib/i18n/client";
 
 type ReportCardProps = {
   businessName: string;
@@ -41,6 +41,8 @@ export function ReportCard({
   emptyMessage,
   rangeTo,
 }: ReportCardProps) {
+  const strings = useStrings();
+  const { locale } = useI18n();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<{
     column: number;
@@ -50,16 +52,17 @@ export function ReportCard({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const visible = useMemo(() => {
-    const filtered = filterReportRows(rows, query);
+    const filtered = filterReportRows(rows, query, locale);
     return sort
       ? sortReportRows(
           filtered,
           sort.column,
           sort.direction,
           columns[sort.column]?.numeric ?? false,
+          locale,
         )
       : filtered;
-  }, [rows, query, sort, columns]);
+  }, [rows, query, sort, columns, locale]);
 
   const headers = columns.map((column) => column.label);
   const cells = visible.map((row) => row.cells);

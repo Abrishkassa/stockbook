@@ -1,4 +1,6 @@
-import { strings } from "@/lib/strings";
+import { defaultStrings } from "@/lib/i18n/server";
+
+const strings = defaultStrings();
 
 export class UnauthorizedError extends Error {
   constructor() {

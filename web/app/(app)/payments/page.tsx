@@ -12,7 +12,8 @@ import { getCustomers } from "@/lib/server/customers";
 import { UnauthorizedError } from "@/lib/server/errors";
 import { getPayments } from "@/lib/server/payments";
 import { requireSession } from "@/lib/server/session";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { getRequestI18n } from "@/lib/i18n/server";
 
 type PaymentsPageProps = {
   searchParams: Promise<RawSearchParams>;
@@ -23,6 +24,7 @@ type PaymentsPageProps = {
 export default async function PaymentsPage({
   searchParams,
 }: PaymentsPageProps) {
+  const { strings, locale } = await getRequestI18n();
   const { token } = await requireSession(OWNER_ACCOUNTANT);
   const filters = readHistoryFilters(await searchParams);
   const rangeError = historyRangeError(filters);

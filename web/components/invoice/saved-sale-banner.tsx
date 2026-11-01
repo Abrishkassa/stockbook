@@ -6,13 +6,15 @@ import {
   readLastSaleNotice,
   type LastSaleNotice,
 } from "@/lib/saved-sale";
-import { strings } from "@/lib/strings";
+import { useStrings } from "@/lib/i18n/client";
+import { fmt } from "@/lib/i18n";
 
 type SavedSaleBannerProps = {
   invoiceId: string;
 };
 
 export function SavedSaleBanner({ invoiceId }: SavedSaleBannerProps) {
+  const strings = useStrings();
   const [notice, setNotice] = useState<LastSaleNotice | null>(null);
   const loadedFor = useRef<string | null>(null);
 
@@ -44,13 +46,13 @@ export function SavedSaleBanner({ invoiceId }: SavedSaleBannerProps) {
                 notice.baseUnits[warning.itemId] ?? strings.sale.baseUnits;
               return (
                 <li key={`${warning.itemId}-${warning.code}`}>
-                  {strings.sale.savedWarning(
-                    warning.name,
-                    formatQuantity(warning.requested),
-                    formatQuantity(warning.available),
-                    formatQuantity(warning.resultingBalance),
+                  {fmt(strings.sale.savedWarning, {
+                    name: warning.name,
+                    requested: formatQuantity(warning.requested),
+                    available: formatQuantity(warning.available),
+                    resulting: formatQuantity(warning.resultingBalance),
                     unit,
-                  )}
+                  })}
                 </li>
               );
             })}

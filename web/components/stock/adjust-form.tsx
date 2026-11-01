@@ -19,7 +19,9 @@ import {
   validateAdjustValues,
   type AdjustFormValues,
 } from "@/lib/stock";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { useStrings } from "@/lib/i18n/client";
+import { localizedErrorMessage } from "@/lib/i18n/errors";
 
 type AdjustFormProps = {
   items: ItemListItem[];
@@ -27,11 +29,13 @@ type AdjustFormProps = {
 };
 
 type ApiErrorBody = {
+  code?: unknown;
   message?: unknown;
   field?: unknown;
 };
 
 export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
+  const strings = useStrings();
   const router = useRouter();
   const initial = items.find((item) => item.id === initialItemId);
   const [idempotencyKey, setIdempotencyKey] = useState(createIdempotencyKey);
@@ -103,7 +107,7 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
     setSaved(null);
     clearErrors();
 
-    const parsed = validateAdjustValues(values, items);
+    const parsed = validateAdjustValues(values, items, strings);
     if (!parsed.ok) {
       for (const issue of parsed.issues) {
         setError(issue.path as FieldPath<AdjustFormValues>, {
@@ -133,10 +137,13 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
         const body = (await response
           .json()
           .catch(() => null)) as ApiErrorBody | null;
-        const message =
+        const message = localizedErrorMessage(
+          strings,
+          typeof body?.code === "string" ? body.code : null,
           typeof body?.message === "string"
             ? body.message
-            : strings.stock.adjust.saveError;
+            : strings.stock.adjust.saveError,
+        );
         const field = typeof body?.field === "string" ? body.field : null;
 
         if (
@@ -156,7 +163,9 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
         (candidate) => candidate.id === parsed.data.itemId,
       );
       setSaved(
-        strings.stock.adjust.saved(adjustedItem?.name ?? strings.stock.title),
+        fmt(strings.stock.adjust.saved, {
+          name: adjustedItem?.name ?? strings.stock.title,
+        }),
       );
       setIdempotencyKey(createIdempotencyKey());
       setValue("quantity", "");
@@ -359,11 +368,11 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
           {preview && item ? (
             <>
               <p className="mt-2 text-body font-semibold text-ink">
-                {strings.stock.adjust.preview(
-                  formatQuantityMilli(preview.nowMilli),
-                  formatQuantityMilli(preview.afterMilli),
-                  item.baseUnit,
-                )}
+                {fmt(strings.stock.adjust.preview, {
+                  now: formatQuantityMilli(preview.nowMilli),
+                  after: formatQuantityMilli(preview.afterMilli),
+                  unit: item.baseUnit,
+                })}
               </p>
               {preview.afterMilli < 0n ? (
                 <p

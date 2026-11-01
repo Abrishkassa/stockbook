@@ -1,4 +1,5 @@
-import { strings } from "./strings";
+import { getStrings } from "./i18n";
+import type { Locale } from "./i18n/types";
 
 /**
  * Quantities are stored as decimal strings in the form. This module converts them to
@@ -142,6 +143,6 @@ export function formatCentsAmount(cents: bigint): string {
   return `${negative ? "-" : ""}${groupThousands(whole)}.${fraction}`;
 }
 
-export function formatCentsEtb(cents: bigint): string {
-  return `${formatCentsAmount(cents)} ${strings.currency}`;
+export function formatCentsEtb(cents: bigint, locale: Locale = "en"): string {
+  return `${formatCentsAmount(cents)} ${getStrings(locale).money.suffix}`;
 }

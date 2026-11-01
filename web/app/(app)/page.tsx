@@ -9,7 +9,8 @@ import { UnauthorizedError } from "@/lib/server/errors";
 import { getInvoices } from "@/lib/server/invoices";
 import { getDailySummary } from "@/lib/server/reports";
 import { requireSession } from "@/lib/server/session";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { getRequestI18n } from "@/lib/i18n/server";
 import {
   buildDayStrip,
   lastSaleFromInvoices,
@@ -20,6 +21,7 @@ import {
 // One job: send each role to Today or to their next action.
 // API calls: /api/auth/me, seven daily summaries, customers, and the 10 newest invoices.
 export default async function HomePage() {
+  const { strings, locale } = await getRequestI18n();
   const { token, user } = await requireSession(ALL_ROLES);
 
   if (user.role === ROLES.sales) {

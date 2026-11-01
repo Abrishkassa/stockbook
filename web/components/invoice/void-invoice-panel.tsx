@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { StatusPill } from "@/components/status-pill";
 import { formatAddisDateTime } from "@/lib/dates";
-import { strings } from "@/lib/strings";
+import { useI18n, useStrings } from "@/lib/i18n/client";
+import { localizedErrorMessage } from "@/lib/i18n/errors";
 
 type VoidInvoicePanelProps = {
   invoiceId: string;
@@ -15,7 +16,7 @@ type VoidInvoicePanelProps = {
   voidedByName: string | null;
 };
 
-type ErrorBody = { message?: unknown };
+type ErrorBody = { code?: unknown; message?: unknown };
 
 export function VoidInvoicePanel({
   invoiceId,
@@ -26,6 +27,8 @@ export function VoidInvoicePanel({
   voidedByName,
 }: VoidInvoicePanelProps) {
   const router = useRouter();
+  const strings = useStrings();
+  const { locale } = useI18n();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +57,7 @@ export function VoidInvoicePanel({
               {strings.invoice.voidedAt}
             </dt>
             <dd className="mt-1 font-semibold text-ink">
-              {voidedAt ? formatAddisDateTime(voidedAt) : "—"}
+              {voidedAt ? formatAddisDateTime(voidedAt, locale) : "—"}
             </dd>
           </div>
           <div>
@@ -106,9 +109,13 @@ export function VoidInvoicePanel({
           .json()
           .catch(() => null)) as ErrorBody | null;
         setError(
-          typeof body?.message === "string"
-            ? body.message
-            : strings.invoice.voidError,
+          localizedErrorMessage(
+            strings,
+            typeof body?.code === "string" ? body.code : null,
+            typeof body?.message === "string"
+              ? body.message
+              : strings.invoice.voidError,
+          ),
         );
         return;
       }

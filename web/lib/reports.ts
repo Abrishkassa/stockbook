@@ -4,7 +4,8 @@ import { isAddisDay, type RawSearchParams } from "@/lib/history";
 import { formatQuantity } from "@/lib/quantity";
 import { OWNER_WAREHOUSE_ACCOUNTANT, ALL_ROLES } from "@/lib/roles";
 import { binCardTypeLabel, formatStockChange } from "@/lib/stock";
-import { strings } from "@/lib/strings";
+import { getStrings, fmt } from "@/lib/i18n";
+import type { Locale, Strings } from "@/lib/i18n/types";
 
 export const REPORT_RANGE_DAYS = 30;
 
@@ -37,7 +38,11 @@ export function defaultReportRange(today: string = addisToday()): ReportRange {
   return { from: days[0], to: today };
 }
 
-export function validateReportRange(from: string, to: string): string | null {
+export function validateReportRange(
+  from: string,
+  to: string,
+  strings: Strings = getStrings("en"),
+): string | null {
   if (from && !isAddisDay(from)) return strings.reports.rangeInvalid;
   if (to && !isAddisDay(to)) return strings.reports.rangeInvalid;
   if (from && to && from > to) return strings.reports.fromAfterTo;
@@ -122,28 +127,31 @@ export function readMovementRange(
 
 export type ReportTab = { href: string; label: string };
 
-const REPORT_TABS: readonly (ReportTab & { roles: readonly Role[] })[] = [
-  {
-    href: "/stock/balance",
-    label: strings.reports.tabs.balance,
-    roles: ALL_ROLES,
-  },
-  {
-    href: "/stock/movements",
-    label: strings.reports.tabs.movements,
-    roles: OWNER_WAREHOUSE_ACCOUNTANT,
-  },
-  {
-    href: "/stock/bin-card",
-    label: strings.reports.tabs.binCard,
-    roles: ALL_ROLES,
-  },
-];
+export function reportTabsForRole(
+  role: Role | null,
+  strings: Strings = getStrings("en"),
+): ReportTab[] {
+  const tabs: readonly (ReportTab & { roles: readonly Role[] })[] = [
+    {
+      href: "/stock/balance",
+      label: strings.reports.tabs.balance,
+      roles: ALL_ROLES,
+    },
+    {
+      href: "/stock/movements",
+      label: strings.reports.tabs.movements,
+      roles: OWNER_WAREHOUSE_ACCOUNTANT,
+    },
+    {
+      href: "/stock/bin-card",
+      label: strings.reports.tabs.binCard,
+      roles: ALL_ROLES,
+    },
+  ];
 
-export function reportTabsForRole(role: Role | null): ReportTab[] {
-  return REPORT_TABS.filter(
-    (tab) => role !== null && tab.roles.includes(role),
-  ).map(({ href, label }) => ({ href, label }));
+  return tabs
+    .filter((tab) => role !== null && tab.roles.includes(role))
+    .map(({ href, label }) => ({ href, label }));
 }
 
 /* ----------------------------------------------------------- balance rows */
@@ -153,7 +161,10 @@ export function reportTabsForRole(role: Role | null): ReportTab[] {
  * "1,750 kg = 35 bag". A factor that does not divide cleanly is left out so the
  * report never shows a rounded, misleading conversion.
  */
-export function sellingUnitConversion(item: ItemListItem): string {
+export function sellingUnitConversion(
+  item: ItemListItem,
+  strings: Strings = getStrings("en"),
+): string {
   if (item.balance <= 0) return strings.reports.noValue;
 
   const unit = [...item.sellingUnits]
@@ -182,17 +193,20 @@ export type BalanceStatus = {
   label: string;
 };
 
-export function balanceStatus(item: ItemListItem): BalanceStatus {
+export function balanceStatus(
+  item: ItemListItem,
+  strings: Strings = getStrings("en"),
+): BalanceStatus {
   if (item.balance <= 0) {
     return { tone: "danger", label: strings.reports.statusOut };
   }
   if (item.reorderLevel > 0 && item.balance <= item.reorderLevel) {
     return {
       tone: "warning",
-      label: strings.reports.statusLow(
-        formatQuantity(item.reorderLevel),
-        item.baseUnit,
-      ),
+      label: fmt(strings.reports.statusLow, {
+        quantity: formatQuantity(item.reorderLevel),
+        unit: item.baseUnit,
+      }),
     };
   }
   return { tone: "success", label: strings.reports.statusOk };
@@ -201,8 +215,9 @@ export function balanceStatus(item: ItemListItem): BalanceStatus {
 export function filterBalanceItems(
   items: readonly ItemListItem[],
   filters: BalanceFilters,
+  locale: Locale = "en",
 ): ItemListItem[] {
-  const needle = filters.q.toLocaleLowerCase();
+  const needle = filters.q.toLocaleLowerCase(locale);
 
   return items.filter((item) => {
     if (!filters.showZero && item.balance === 0) return false;
@@ -214,12 +229,14 @@ export function filterBalanceItems(
     if (!needle) return true;
     return [item.name, item.sku ?? "", item.baseUnit]
       .join(" ")
-      .toLocaleLowerCase()
+      .toLocaleLowerCase(locale)
       .includes(needle);
   });
 }
 
-export function balanceColumns(): ReportColumn[] {
+export function balanceColumns(
+  strings: Strings = getStrings("en"),
+): ReportColumn[] {
   return [
     { key: "number", label: strings.reports.columns.number, numeric: true },
     { key: "code", label: strings.reports.columns.code },
@@ -231,9 +248,12 @@ export function balanceColumns(): ReportColumn[] {
   ];
 }
 
-export function balanceRows(items: readonly ItemListItem[]): ReportRow[] {
+export function balanceRows(
+  items: readonly ItemListItem[],
+  strings: Strings = getStrings("en"),
+): ReportRow[] {
   return items.map((item, index) => {
-    const status = balanceStatus(item);
+    const status = balanceStatus(item, strings);
     return {
       cells: [
         String(index + 1),
@@ -241,7 +261,7 @@ export function balanceRows(items: readonly ItemListItem[]): ReportRow[] {
         item.name,
         item.baseUnit,
         formatQuantity(item.balance),
-        sellingUnitConversion(item),
+        sellingUnitConversion(item, strings),
         status.label,
       ],
       tones: [null, null, null, null, null, null, status.tone],
@@ -288,7 +308,9 @@ export function binCardReport(
   return { opening, closing, rows };
 }
 
-export function binCardColumns(): ReportColumn[] {
+export function binCardColumns(
+  strings: Strings = getStrings("en"),
+): ReportColumn[] {
   return [
     { key: "date", label: strings.reports.columns.date },
     { key: "type", label: strings.reports.columns.type },
@@ -300,7 +322,11 @@ export function binCardColumns(): ReportColumn[] {
   ];
 }
 
-export function binCardRows(report: BinCardReport): ReportRow[] {
+export function binCardRows(
+  report: BinCardReport,
+  strings: Strings = getStrings("en"),
+  locale: Locale = "en",
+): ReportRow[] {
   const rows: ReportRow[] = [
     {
       cells: [
@@ -319,8 +345,8 @@ export function binCardRows(report: BinCardReport): ReportRow[] {
   for (const entry of report.rows) {
     rows.push({
       cells: [
-        formatAddisDateOnly(entry.date),
-        binCardTypeLabel(entry.type, entry.change),
+        formatAddisDateOnly(entry.date, locale),
+        binCardTypeLabel(entry.type, entry.change, strings),
         formatStockChange(entry.change),
         formatQuantity(entry.runningBalance),
         entry.reason ?? strings.reports.noValue,
@@ -346,8 +372,8 @@ export function binCardRows(report: BinCardReport): ReportRow[] {
   return rows;
 }
 
-function formatAddisDateOnly(value: string): string {
-  return formatAddisDateTime(value).split(",")[0];
+function formatAddisDateOnly(value: string, locale: Locale): string {
+  return formatAddisDateTime(value, locale).split(",")[0];
 }
 
 /* ------------------------------------------------------------- csv / copy */
@@ -374,11 +400,12 @@ export function toCopyText(
 export function filterReportRows(
   rows: readonly ReportRow[],
   query: string,
+  locale: Locale = "en",
 ): ReportRow[] {
-  const needle = query.trim().toLocaleLowerCase();
+  const needle = query.trim().toLocaleLowerCase(locale);
   if (!needle) return [...rows];
   return rows.filter((row) =>
-    row.cells.join(" ").toLocaleLowerCase().includes(needle),
+    row.cells.join(" ").toLocaleLowerCase(locale).includes(needle),
   );
 }
 
@@ -386,13 +413,14 @@ export function compareReportCells(
   a: string,
   b: string,
   numeric: boolean,
+  locale: Locale = "en",
 ): number {
   if (numeric) {
     const left = Number(a.replace(/[^0-9.-]/g, ""));
     const right = Number(b.replace(/[^0-9.-]/g, ""));
     if (Number.isFinite(left) && Number.isFinite(right)) return left - right;
   }
-  return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+  return a.localeCompare(b, locale, { numeric: true, sensitivity: "base" });
 }
 
 export function sortReportRows(
@@ -400,11 +428,18 @@ export function sortReportRows(
   column: number,
   direction: SortDirection,
   numeric: boolean,
+  locale: Locale = "en",
 ): ReportRow[] {
   const factor = direction === "asc" ? 1 : -1;
   return [...rows].sort(
     (a, b) =>
-      factor * compareReportCells(a.cells[column] ?? "", b.cells[column] ?? "", numeric),
+      factor *
+      compareReportCells(
+        a.cells[column] ?? "",
+        b.cells[column] ?? "",
+        numeric,
+        locale,
+      ),
   );
 }
 

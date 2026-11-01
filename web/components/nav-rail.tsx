@@ -11,7 +11,7 @@ import {
   type NavGroup,
   type NavLink,
 } from "@/lib/navigation";
-import { strings } from "@/lib/strings";
+import { useStrings } from "@/lib/i18n/client";
 
 type NavRailProps = {
   entries: NavEntry[];
@@ -195,6 +195,7 @@ function RailGroup({
 }
 
 export function NavRail({ entries, pinned, onTogglePin }: NavRailProps) {
+  const strings = useStrings();
   const pathname = usePathname();
   const activeHref = activeHrefFor(pathname, allHrefs(entries));
 
@@ -301,25 +302,6 @@ export function NavRail({ entries, pinned, onTogglePin }: NavRailProps) {
             <Icon name="pin" />
           </button>
         ) : null}
-
-        <form
-          action="/api/session/logout"
-          method="post"
-          className={pinned ? "" : "flex justify-center"}
-        >
-          <button
-            type="submit"
-            aria-label={strings.logout}
-            className={
-              pinned
-                ? "flex h-rail-button w-full items-center gap-2 rounded-rail px-2 text-small font-semibold text-white transition-colors duration-150 hover:bg-rail-group"
-                : "flex size-rail-button items-center justify-center rounded-rail text-white transition-colors duration-150 hover:bg-rail-group"
-            }
-          >
-            <Icon name="logout" />
-            {pinned ? <span>{strings.logout}</span> : null}
-          </button>
-        </form>
       </div>
     </div>
   );

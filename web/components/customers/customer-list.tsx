@@ -1,17 +1,19 @@
 import Link from "next/link";
 import type { CustomerSummary } from "@/lib/api/types";
 import { formatEtb } from "@/lib/money";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { getRequestI18n } from "@/lib/i18n/server";
 
 type CustomerListProps = {
   customers: CustomerSummary[];
   canOpenLedger: boolean;
 };
 
-export function CustomerList({
+export async function CustomerList({
   customers,
   canOpenLedger,
 }: CustomerListProps) {
+  const { strings, locale } = await getRequestI18n();
   return (
     <div className="space-y-5">
       <header>
@@ -40,7 +42,7 @@ export function CustomerList({
               {strings.customers.title}
             </h2>
             <p className="text-small font-semibold text-muted">
-              {strings.customers.count(customers.length)}
+              {fmt(strings.customers.count, { count: customers.length })}
             </p>
           </div>
 
@@ -93,26 +95,26 @@ export function CustomerList({
                       <p className="mt-1 text-small text-muted">
                         {customer.creditLimit === null
                           ? strings.customers.noCreditLimit
-                          : strings.customers.creditLimit(
-                              formatEtb(customer.creditLimit),
-                            )}
+                          : fmt(strings.customers.creditLimit, {
+                              amount: formatEtb(customer.creditLimit, locale),
+                            })}
                       </p>
                     </td>
                     <td className="py-3 pr-3 align-top text-muted">
                       {customer.phone ?? strings.customers.noPhone}
                     </td>
                     <td className="py-3 pr-3 text-right align-top font-bold tabular-nums text-ink">
-                      {formatEtb(customer.balanceOwed)}
+                      {formatEtb(customer.balanceOwed, locale)}
                     </td>
                     <td
                       className={`py-3 pr-3 text-right align-top font-semibold tabular-nums ${
                         customer.overdue > 0 ? "text-danger" : "text-muted"
                       }`}
                     >
-                      {formatEtb(customer.overdue)}
+                      {formatEtb(customer.overdue, locale)}
                     </td>
                     <td className="py-3 pr-3 text-right align-top tabular-nums text-muted">
-                      {formatEtb(customer.customerCredit)}
+                      {formatEtb(customer.customerCredit, locale)}
                     </td>
                     <td className="py-3 align-top text-right">
                       {canOpenLedger ? (
@@ -153,13 +155,13 @@ export function CustomerList({
                     {customer.overdue > 0 ? (
                       <p className="mt-1 text-small font-semibold text-danger">
                         {strings.customers.columns.overdue}:{" "}
-                        {formatEtb(customer.overdue)}
+                        {formatEtb(customer.overdue, locale)}
                       </p>
                     ) : null}
                   </div>
                   <div className="shrink-0 text-right">
                     <p className="font-bold tabular-nums text-ink">
-                      {formatEtb(customer.balanceOwed)}
+                      {formatEtb(customer.balanceOwed, locale)}
                     </p>
                     <p className="mt-1 text-small text-muted">
                       {strings.customers.columns.owed}

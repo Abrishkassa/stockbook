@@ -9,7 +9,7 @@ import {
   type NavGroup,
   type PhoneNav,
 } from "@/lib/navigation";
-import { strings } from "@/lib/strings";
+import { useStrings } from "@/lib/i18n/client";
 
 type PhoneNavBarProps = {
   nav: PhoneNav;
@@ -46,6 +46,7 @@ function MoreSection({ group }: { group: NavGroup }) {
 }
 
 export function PhoneNavBar({ nav }: PhoneNavBarProps) {
+  const strings = useStrings();
   const pathname = usePathname();
   const current = activeHref(nav, pathname);
   // A route change closes the sheet without an effect: the open path no longer matches.

@@ -7,7 +7,10 @@ import type {
   ReceivingAccount,
   ReceivingAccountType,
 } from "@/lib/api/types";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { useStrings } from "@/lib/i18n/client";
+import { localizedErrorMessage } from "@/lib/i18n/errors";
+import type { Strings } from "@/lib/i18n/types";
 
 type AccountSettingsProps = {
   accounts: ReceivingAccount[];
@@ -32,11 +35,15 @@ const EMPTY_FORM: FormState = {
   type: "Bank",
 };
 
-function accountTypeLabel(type: ReceivingAccountType): string {
+function accountTypeLabel(
+  type: ReceivingAccountType,
+  strings: Strings,
+): string {
   return strings.accounts.types[type];
 }
 
 export function AccountSettings({ accounts }: AccountSettingsProps) {
+  const strings = useStrings();
   const router = useRouter();
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [editing, setEditing] = useState<ReceivingAccount | null>(null);
@@ -118,14 +125,17 @@ export function AccountSettings({ accounts }: AccountSettingsProps) {
 
       const body = (await response
         .json()
-        .catch(() => null)) as { message?: unknown } | null;
+        .catch(() => null)) as { code?: unknown; message?: unknown } | null;
       if (!response.ok) {
         setFeedback({
           tone: "error",
-          message:
+          message: localizedErrorMessage(
+            strings,
+            typeof body?.code === "string" ? body.code : null,
             typeof body?.message === "string"
               ? body.message
               : strings.accounts.saveError,
+          ),
         });
         return;
       }
@@ -133,7 +143,7 @@ export function AccountSettings({ accounts }: AccountSettingsProps) {
       const name = form.name.trim();
       setFeedback({
         tone: "success",
-        message: strings.accounts.saved(name),
+        message: fmt(strings.accounts.saved, { name }),
       });
       resetForm();
       router.refresh();
@@ -163,14 +173,17 @@ export function AccountSettings({ accounts }: AccountSettingsProps) {
 
       const body = (await response
         .json()
-        .catch(() => null)) as { message?: unknown } | null;
+        .catch(() => null)) as { code?: unknown; message?: unknown } | null;
       if (!response.ok) {
         setFeedback({
           tone: "error",
-          message:
+          message: localizedErrorMessage(
+            strings,
+            typeof body?.code === "string" ? body.code : null,
             typeof body?.message === "string"
               ? body.message
               : strings.accounts.deactivateError,
+          ),
         });
         return;
       }
@@ -178,7 +191,7 @@ export function AccountSettings({ accounts }: AccountSettingsProps) {
       setConfirmingId(null);
       setFeedback({
         tone: "success",
-        message: strings.accounts.deactivated(account.name),
+        message: fmt(strings.accounts.deactivated, { name: account.name }),
       });
       if (editing?.id === account.id) resetForm();
       router.refresh();
@@ -349,7 +362,7 @@ export function AccountSettings({ accounts }: AccountSettingsProps) {
               {strings.accounts.listTitle}
             </h2>
             <p className="text-small text-muted">
-              {strings.accounts.count(accounts.length)}
+              {fmt(strings.accounts.count, { count: accounts.length })}
             </p>
           </div>
 
@@ -375,7 +388,7 @@ export function AccountSettings({ accounts }: AccountSettingsProps) {
                         {account.name}
                       </p>
                       <p className="mt-0.5 text-small text-muted">
-                        {accountTypeLabel(account.type)} ·{" "}
+                        {accountTypeLabel(account.type, strings)} ·{" "}
                         {account.accountNumber}
                       </p>
                       {account.holderName ? (

@@ -8,7 +8,8 @@ import {
   cleanReference,
   validateReceiptChoice,
 } from "./payment-methods";
-import { strings } from "./strings";
+import { getStrings } from "./i18n";
+import type { Strings } from "./i18n/types";
 
 export type PaymentFormValues = {
   customerId: string;
@@ -51,6 +52,7 @@ export function validatePaymentValues(
   values: PaymentFormValues,
   customers: CustomerSummary[],
   accounts: ReceivingAccount[],
+  strings: Strings = getStrings("en"),
 ): PaymentValidationResult {
   const issues: PaymentValidationIssue[] = [];
 

@@ -12,7 +12,9 @@ import {
   type HistoryFilters,
 } from "@/lib/history";
 import { formatEtb } from "@/lib/money";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { useI18n, useStrings } from "@/lib/i18n/client";
+import { localizedErrorMessage } from "@/lib/i18n/errors";
 
 type PaymentHistoryProps = {
   payments: PaymentListItem[];
@@ -21,7 +23,7 @@ type PaymentHistoryProps = {
   rangeError: string | null;
 };
 
-type ErrorBody = { message?: unknown };
+type ErrorBody = { code?: unknown; message?: unknown };
 
 export function PaymentHistory({
   payments,
@@ -29,12 +31,14 @@ export function PaymentHistory({
   filters,
   rangeError,
 }: PaymentHistoryProps) {
+  const strings = useStrings();
+  const { locale } = useI18n();
   const router = useRouter();
   const [voiding, setVoiding] = useState<PaymentListItem | null>(null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const visible = filterPaymentsByText(payments, filters.q);
+  const visible = filterPaymentsByText(payments, filters.q, locale, strings);
 
   function openVoid(payment: PaymentListItem) {
     setVoiding(payment);
@@ -73,9 +77,13 @@ export function PaymentHistory({
           .json()
           .catch(() => null)) as ErrorBody | null;
         setError(
-          typeof body?.message === "string"
-            ? body.message
-            : strings.payments.voidError,
+          localizedErrorMessage(
+            strings,
+            typeof body?.code === "string" ? body.code : null,
+            typeof body?.message === "string"
+              ? body.message
+              : strings.payments.voidError,
+          ),
         );
         return;
       }
@@ -227,7 +235,7 @@ export function PaymentHistory({
               {strings.payments.title}
             </h2>
             <p className="text-small font-semibold text-muted">
-              {strings.payments.count(visible.length)}
+              {fmt(strings.payments.count, { count: visible.length })}
             </p>
           </div>
 
@@ -264,6 +272,7 @@ export function PaymentHistory({
                     <td className="py-3 pr-3 align-top text-muted">
                       {formatAddisDate(
                         addisToday(new Date(payment.receivedAt)),
+                        locale,
                       )}
                     </td>
                     <td className="py-3 pr-3 align-top">
@@ -272,14 +281,14 @@ export function PaymentHistory({
                       </p>
                       {payment.createdByName ? (
                         <p className="mt-1 text-small text-muted">
-                          {strings.payments.recordedBy(
-                            payment.createdByName,
-                          )}
+                          {fmt(strings.payments.recordedBy, {
+                            name: payment.createdByName,
+                          })}
                         </p>
                       ) : null}
                     </td>
                     <td className="py-3 pr-3 align-top text-muted">
-                      <p>{paymentMethodLabel(payment.method)}</p>
+                      <p>{paymentMethodLabel(payment.method, strings)}</p>
                       {payment.receivingAccountName ? (
                         <p className="mt-1 text-small">
                           {payment.receivingAccountName}
@@ -290,7 +299,7 @@ export function PaymentHistory({
                       {payment.reference ?? strings.payments.noReference}
                     </td>
                     <td className="py-3 pr-3 text-right align-top font-bold tabular-nums text-ink">
-                      {formatEtb(payment.amount)}
+                      {formatEtb(payment.amount, locale)}
                     </td>
                     <td className="py-3 align-top">
                       <div className="space-y-2">
@@ -301,9 +310,9 @@ export function PaymentHistory({
                             </StatusPill>
                             {payment.voidReason ? (
                               <p className="max-w-xs whitespace-pre-wrap break-words text-small text-muted">
-                                {strings.payments.voidedReason(
-                                  payment.voidReason,
-                                )}
+                                {fmt(strings.payments.voidedReason, {
+                                  reason: payment.voidReason,
+                                })}
                               </p>
                             ) : null}
                           </>
@@ -338,8 +347,9 @@ export function PaymentHistory({
                     <p className="mt-1 text-small text-muted">
                       {formatAddisDate(
                         addisToday(new Date(payment.receivedAt)),
+                        locale,
                       )}{" "}
-                      · {paymentMethodLabel(payment.method)}
+                      · {paymentMethodLabel(payment.method, strings)}
                       {payment.receivingAccountName
                         ? ` · ${payment.receivingAccountName}`
                         : ""}
@@ -349,7 +359,7 @@ export function PaymentHistory({
                     </p>
                   </div>
                   <p className="shrink-0 font-bold tabular-nums text-ink">
-                    {formatEtb(payment.amount)}
+                    {formatEtb(payment.amount, locale)}
                   </p>
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -360,7 +370,9 @@ export function PaymentHistory({
                       </StatusPill>
                       {payment.voidReason ? (
                         <span className="break-words text-small text-muted">
-                          {strings.payments.voidedReason(payment.voidReason)}
+                          {fmt(strings.payments.voidedReason, {
+                            reason: payment.voidReason,
+                          })}
                         </span>
                       ) : null}
                     </>
@@ -401,7 +413,7 @@ export function PaymentHistory({
               {strings.payments.voidExplanation}
             </p>
             <p className="mt-2 text-small font-semibold text-muted">
-              {voiding.customerName ?? "—"} · {formatEtb(voiding.amount)}
+              {voiding.customerName ?? "—"} · {formatEtb(voiding.amount, locale)}
             </p>
 
             <label

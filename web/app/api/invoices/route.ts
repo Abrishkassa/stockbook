@@ -6,13 +6,15 @@ import {
   isValidIdempotencyKey,
 } from "@/lib/idempotency";
 import { OWNER_SALES } from "@/lib/roles";
-import { strings } from "@/lib/strings";
+import { defaultStrings } from "@/lib/i18n/server";
 import { authedFetch } from "@/lib/server/backend";
 import {
   jsonError,
   routeErrorResponse,
 } from "@/lib/server/route-errors";
 import { requireSession } from "@/lib/server/session";
+
+const strings = defaultStrings();
 
 const lineSchema = z.object({
   itemId: z.string().uuid(),

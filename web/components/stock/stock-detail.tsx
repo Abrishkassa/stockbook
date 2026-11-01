@@ -8,7 +8,9 @@ import {
   formatStockChange,
   sellingUnitText,
 } from "@/lib/stock";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { getRequestI18n } from "@/lib/i18n/server";
+import type { Locale, Strings } from "@/lib/i18n/types";
 
 type StockDetailProps = {
   item: ItemListItem;
@@ -16,7 +18,13 @@ type StockDetailProps = {
   canWrite: boolean;
 };
 
-function MovementReason({ entry }: { entry: BinCardEntry }) {
+function MovementReason({
+  entry,
+  strings,
+}: {
+  entry: BinCardEntry;
+  strings: Strings;
+}) {
   const source = [entry.supplierName, entry.documentRef].filter(Boolean);
   return (
     <div className="space-y-0.5">
@@ -38,7 +46,8 @@ function MovementReason({ entry }: { entry: BinCardEntry }) {
   );
 }
 
-export function StockDetail({ item, entries, canWrite }: StockDetailProps) {
+export async function StockDetail({ item, entries, canWrite }: StockDetailProps) {
+  const { strings, locale } = await getRequestI18n();
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -99,18 +108,18 @@ export function StockDetail({ item, entries, canWrite }: StockDetailProps) {
               </p>
               {item.isLow ? (
                 <StatusPill tone="warning">
-                  {strings.stock.lowPill(
-                    formatQuantity(item.balance),
-                    item.baseUnit,
-                  )}
+                  {fmt(strings.stock.lowPill, {
+                    quantity: formatQuantity(item.balance),
+                    unit: item.baseUnit,
+                  })}
                 </StatusPill>
               ) : null}
             </div>
             <p className="mt-3 text-small text-muted">
-              {strings.stock.reorderAt(
-                formatQuantity(item.reorderLevel),
-                item.baseUnit,
-              )}
+              {fmt(strings.stock.reorderAt, {
+                quantity: formatQuantity(item.reorderLevel),
+                unit: item.baseUnit,
+              })}
             </p>
           </div>
 
@@ -130,7 +139,9 @@ export function StockDetail({ item, entries, canWrite }: StockDetailProps) {
                   <span>{strings.stock.noSellingUnits}</span>
                 ) : (
                   item.sellingUnits.map((unit) => (
-                    <p key={unit.unitName}>{sellingUnitText(item, unit)}</p>
+                    <p key={unit.unitName}>
+                      {sellingUnitText(item, unit, strings)}
+                    </p>
                   ))
                 )}
               </dd>
@@ -153,7 +164,9 @@ export function StockDetail({ item, entries, canWrite }: StockDetailProps) {
             </p>
           </div>
           <p className="text-small font-semibold text-muted">
-            {strings.stock.detail.movementCount(entries.length)}
+            {fmt(strings.stock.detail.movementCount, {
+              count: entries.length,
+            })}
           </p>
         </div>
 
@@ -169,10 +182,13 @@ export function StockDetail({ item, entries, canWrite }: StockDetailProps) {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="font-semibold text-ink">
-                        {binCardTypeLabel(entry.type, entry.change)}
+                        {binCardTypeLabel(entry.type, entry.change, strings)}
                       </p>
                       <p className="mt-1 text-small text-muted">
-                        {formatAddisDate(addisToday(new Date(entry.date)))}
+                        {formatAddisDate(
+                          addisToday(new Date(entry.date)),
+                          locale,
+                        )}
                       </p>
                     </div>
                     <p className="font-bold tabular-nums text-ink">
@@ -188,7 +204,7 @@ export function StockDetail({ item, entries, canWrite }: StockDetailProps) {
                       {formatQuantity(entry.runningBalance)} {item.baseUnit}
                     </span>
                   </div>
-                  <MovementReason entry={entry} />
+                  <MovementReason entry={entry} strings={strings} />
                 </li>
               ))}
             </ul>
@@ -224,10 +240,13 @@ export function StockDetail({ item, entries, canWrite }: StockDetailProps) {
                   {entries.map((entry, index) => (
                     <tr key={`${entry.date}-${index}`}>
                       <td className="px-5 py-3 align-top text-muted">
-                        {formatAddisDate(addisToday(new Date(entry.date)))}
+                        {formatAddisDate(
+                          addisToday(new Date(entry.date)),
+                          locale,
+                        )}
                       </td>
                       <td className="px-5 py-3 align-top font-semibold text-ink">
-                        {binCardTypeLabel(entry.type, entry.change)}
+                        {binCardTypeLabel(entry.type, entry.change, strings)}
                       </td>
                       <td className="px-5 py-3 text-right align-top font-semibold tabular-nums text-ink">
                         {formatStockChange(entry.change)}
@@ -236,7 +255,7 @@ export function StockDetail({ item, entries, canWrite }: StockDetailProps) {
                         {formatQuantity(entry.runningBalance)}
                       </td>
                       <td className="px-5 py-3 align-top">
-                        <MovementReason entry={entry} />
+                        <MovementReason entry={entry} strings={strings} />
                       </td>
                     </tr>
                   ))}

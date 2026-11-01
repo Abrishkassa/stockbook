@@ -8,7 +8,9 @@ import {
   routeErrorResponse,
 } from "@/lib/server/route-errors";
 import { requireSession } from "@/lib/server/session";
-import { strings } from "@/lib/strings";
+import { defaultStrings } from "@/lib/i18n/server";
+
+const strings = defaultStrings();
 
 const sellingUnitSchema = z.object({
   unitName: z.string().trim().min(1).max(50),

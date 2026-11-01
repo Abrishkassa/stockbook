@@ -2,11 +2,13 @@ import Link from "next/link";
 import { StatusPill } from "@/components/status-pill";
 import { ALL_ROLES } from "@/lib/roles";
 import { requireSession } from "@/lib/server/session";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { getRequestI18n } from "@/lib/i18n/server";
 
 // One job: explain a role mismatch without leaking another role's screen.
 // API calls: /api/auth/me via requireSession only.
 export default async function ForbiddenPage() {
+  const { strings, locale } = await getRequestI18n();
   await requireSession(ALL_ROLES);
 
   return (

@@ -1,4 +1,6 @@
-import { strings } from "@/lib/strings";
+import { defaultStrings } from "@/lib/i18n/server";
+
+const strings = defaultStrings();
 
 /**
  * The backend does not expose the business name yet. Keep the fallback on the server so a

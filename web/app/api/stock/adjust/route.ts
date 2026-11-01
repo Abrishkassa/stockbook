@@ -11,7 +11,9 @@ import {
   routeErrorResponse,
 } from "@/lib/server/route-errors";
 import { requireSession } from "@/lib/server/session";
-import { strings } from "@/lib/strings";
+import { defaultStrings } from "@/lib/i18n/server";
+
+const strings = defaultStrings();
 
 const adjustSchema = z.object({
   itemId: z.string().uuid(),

@@ -7,7 +7,8 @@ import {
   parseFactor,
   parseQuantity,
 } from "./sale-math";
-import { strings } from "./strings";
+import { getStrings, fmt } from "./i18n";
+import type { Locale, Strings } from "./i18n/types";
 
 export type ItemSellingUnitValues = {
   unitName: string;
@@ -71,7 +72,10 @@ export function itemToFormValues(item: ItemListItem): ItemFormValues {
   };
 }
 
-export function validateItemForm(values: ItemFormValues): ItemValidationResult {
+export function validateItemForm(
+  values: ItemFormValues,
+  strings: Strings = getStrings("en"),
+): ItemValidationResult {
   const issues: StockValidationIssue[] = [];
   const name = values.name.trim();
   const baseUnit = values.baseUnit.trim();
@@ -161,8 +165,9 @@ export function validateItemForm(values: ItemFormValues): ItemValidationResult {
 export function filterItems(
   items: ItemListItem[],
   query: string,
+  locale: Locale = "en",
 ): ItemListItem[] {
-  const wanted = query.trim().toLocaleLowerCase();
+  const wanted = query.trim().toLocaleLowerCase(locale);
   if (!wanted) return items;
 
   return items.filter((item) => {
@@ -173,7 +178,7 @@ export function filterItems(
       ...item.sellingUnits.map((unit) => unit.unitName),
     ]
       .join(" ")
-      .toLocaleLowerCase();
+      .toLocaleLowerCase(locale);
     return haystack.includes(wanted);
   });
 }
@@ -183,7 +188,11 @@ export function formatStockChange(value: number): string {
   return formatQuantity(value);
 }
 
-export function binCardTypeLabel(type: number, change: number): string {
+export function binCardTypeLabel(
+  type: number,
+  change: number,
+  strings: Strings = getStrings("en"),
+): string {
   if (type === 1) return strings.stock.detail.typeReceived;
   if (type === 2) return strings.stock.detail.typeSold;
   if (type === 3) {
@@ -198,12 +207,13 @@ export function binCardTypeLabel(type: number, change: number): string {
 export function sellingUnitText(
   item: ItemListItem,
   unit: ItemListItem["sellingUnits"][number],
+  strings: Strings = getStrings("en"),
 ): string {
-  return strings.stock.sellingUnit(
-    unit.unitName,
-    formatQuantity(unit.factorToBase),
-    item.baseUnit,
-  );
+  return fmt(strings.stock.sellingUnit, {
+    unit: unit.unitName,
+    factor: formatQuantity(unit.factorToBase),
+    base: item.baseUnit,
+  });
 }
 
 export type ReceiveFormValues = {
@@ -247,6 +257,7 @@ export function emptyReceiveForm(initial?: ItemListItem): ReceiveFormValues {
 export function validateReceiveValues(
   values: ReceiveFormValues,
   items: ItemListItem[],
+  strings: Strings = getStrings("en"),
 ): ReceiveValidationResult {
   const issues: StockValidationIssue[] = [];
   const item = items.find((candidate) => candidate.id === values.itemId);
@@ -377,6 +388,7 @@ export function emptyAdjustForm(initial?: ItemListItem): AdjustFormValues {
 export function validateAdjustValues(
   values: AdjustFormValues,
   items: ItemListItem[],
+  strings: Strings = getStrings("en"),
 ): AdjustValidationResult {
   const issues: StockValidationIssue[] = [];
   const item = items.find((candidate) => candidate.id === values.itemId);

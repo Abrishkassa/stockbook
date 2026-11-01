@@ -1,6 +1,8 @@
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { getRequestI18n } from "@/lib/i18n/server";
 
-export default function PaymentsLoading() {
+export default async function PaymentsLoading() {
+  const { strings, locale } = await getRequestI18n();
   return (
     <div className="space-y-5" role="status" aria-live="polite">
       <div className="space-y-2">

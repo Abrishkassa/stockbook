@@ -45,7 +45,9 @@ import {
   formatQuantityMilli,
 } from "@/lib/sale-math";
 import { writeLastSaleNotice } from "@/lib/saved-sale";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { useI18n, useStrings } from "@/lib/i18n/client";
+import { localizedErrorMessage } from "@/lib/i18n/errors";
 import { SearchPicker, type SearchOption } from "./search-picker";
 
 type SaleScreenProps = {
@@ -56,6 +58,7 @@ type SaleScreenProps = {
 };
 
 type ApiErrorBody = {
+  code?: unknown;
   message?: unknown;
   field?: unknown;
 };
@@ -73,6 +76,8 @@ export function SaleScreen({
   initialLastPrices,
   accounts,
 }: SaleScreenProps) {
+  const strings = useStrings();
+  const { locale } = useI18n();
   const router = useRouter();
   const [idempotencyKey, setIdempotencyKey] = useState(createIdempotencyKey);
   const [customerQuery, setCustomerQuery] = useState("");
@@ -320,7 +325,12 @@ export function SaleScreen({
   const customerOptions: SearchOption[] = customers.map((customer) => ({
     id: customer.id,
     label: customer.name,
-    meta: [customer.phone, strings.sale.customerOwes(formatEtb(customer.balanceOwed))]
+    meta: [
+      customer.phone,
+      fmt(strings.sale.customerOwes, {
+        amount: formatEtb(customer.balanceOwed, locale),
+      }),
+    ]
       .filter(Boolean)
       .join(" · "),
   }));
@@ -330,22 +340,28 @@ export function SaleScreen({
     label: item.name,
     meta: [
       item.sku,
-      strings.sale.inStock(
-        formatQuantity(item.balance),
-        item.baseUnit,
-      ),
+      fmt(strings.sale.inStock, {
+        quantity: formatQuantity(item.balance),
+        unit: item.baseUnit,
+      }),
     ]
       .filter(Boolean)
       .join(" · "),
   }));
 
-  const total = formatCentsEtb(preview.totalCents);
-  const lines = strings.sale.lineCount(values.lines.length);
+  const total = formatCentsEtb(preview.totalCents, locale);
+  const lines = fmt(strings.sale.lineCount, {
+    count: values.lines.length,
+  });
 
-  let summary = strings.sale.summaryCash(total, lines);
+  let summary = fmt(strings.sale.summaryCash, { total, lines });
   if (saleType === SALE_TYPES.credit) {
     summary = selectedCustomer
-      ? strings.sale.summaryCredit(selectedCustomer.name, total, lines)
+      ? fmt(strings.sale.summaryCredit, {
+          customer: selectedCustomer.name,
+          total,
+          lines,
+        })
       : strings.sale.summaryCreditPending;
   }
 
@@ -353,7 +369,13 @@ export function SaleScreen({
     setFormError(null);
     clearErrors();
 
-    const parsed = validateSaleValues(formValues, items, customers, accounts);
+    const parsed = validateSaleValues(
+      formValues,
+      items,
+      customers,
+      accounts,
+      strings,
+    );
     if (!parsed.ok) {
       for (const issue of parsed.issues) {
         if (issue.path === "lines") {
@@ -388,10 +410,13 @@ export function SaleScreen({
         .catch(() => null)) as (InvoiceCreateResponse & ApiErrorBody) | null;
 
       if (!response.ok) {
-        const message =
+        const message = localizedErrorMessage(
+          strings,
+          typeof body?.code === "string" ? body.code : null,
           typeof body?.message === "string"
             ? body.message
-            : strings.sale.saveError;
+            : strings.sale.saveError,
+        );
         const field = typeof body?.field === "string" ? body.field : null;
 
         if (
@@ -626,7 +651,7 @@ export function SaleScreen({
                       >
                         {INVOICE_PAYMENT_METHODS.map((method) => (
                           <option key={method} value={method}>
-                            {paymentMethodLabel(method)}
+                            {paymentMethodLabel(method, strings)}
                           </option>
                         ))}
                       </select>
@@ -707,9 +732,9 @@ export function SaleScreen({
                   {paymentMethod !== "Cash" &&
                   methodAccounts.length === 0 ? (
                     <p className="mt-2 text-small font-semibold text-warning-text">
-                      {strings.sale.noActiveAccounts(
-                        paymentMethodLabel(paymentMethod),
-                      )}
+                      {fmt(strings.sale.noActiveAccounts, {
+                        method: paymentMethodLabel(paymentMethod, strings),
+                      })}
                     </p>
                   ) : null}
                   {selectedAccount?.holderName ? (
@@ -766,9 +791,12 @@ export function SaleScreen({
                     </div>
                     {selectedCustomer ? (
                       <p className="mt-2 text-small text-muted">
-                        {strings.sale.customerOwes(
-                          formatEtb(selectedCustomer.balanceOwed),
-                        )}
+                        {fmt(strings.sale.customerOwes, {
+                          amount: formatEtb(
+                            selectedCustomer.balanceOwed,
+                            locale,
+                          ),
+                        })}
                       </p>
                     ) : null}
                   </>
@@ -813,7 +841,7 @@ export function SaleScreen({
                 const lineTotal =
                   linePreview?.cents !== null &&
                   linePreview?.cents !== undefined
-                    ? formatCentsEtb(linePreview.cents)
+                    ? formatCentsEtb(linePreview.cents, locale)
                     : "—";
                 const stockLeft =
                   linePreview?.stockLeftMilli !== null &&
@@ -838,7 +866,7 @@ export function SaleScreen({
                   lastPrice &&
                   lastPriceUnit &&
                   (!line.unit || line.unit === lastPriceUnit)
-                    ? lastPriceNote(item, lastPrice)
+                    ? lastPriceNote(item, lastPrice, strings)
                     : null;
 
                 return (
@@ -847,7 +875,7 @@ export function SaleScreen({
                     className="rounded-card border border-line bg-page/60 p-3 md:p-4"
                   >
                     <legend className="px-1 text-small font-semibold text-muted">
-                      {strings.sale.lineLabel(index + 1)}
+                      {fmt(strings.sale.lineLabel, { number: index + 1 })}
                     </legend>
 
                     <div className="flex items-start gap-2">
@@ -1006,7 +1034,10 @@ export function SaleScreen({
                                   : "text-muted"
                               }`}
                             >
-                              {strings.sale.stockLeft(stockLeft, line.unit)}
+                              {fmt(strings.sale.stockLeft, {
+                                quantity: stockLeft,
+                                unit: line.unit,
+                              })}
                             </p>
                           ) : (
                             <span />
@@ -1061,7 +1092,7 @@ export function SaleScreen({
                     {strings.sale.paymentMethodLabel}
                   </span>
                   <span className="text-right font-semibold text-ink">
-                    {paymentMethodLabel(paymentMethod)}
+                    {paymentMethodLabel(paymentMethod, strings)}
                   </span>
                 </div>
                 {paymentMethod !== "Cash" ? (

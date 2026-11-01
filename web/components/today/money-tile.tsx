@@ -1,5 +1,6 @@
 import { formatEtbAmount } from "@/lib/money";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { getRequestI18n } from "@/lib/i18n/server";
 
 type MoneyTileTone = "default" | "danger" | "dangerTint";
 
@@ -16,12 +17,13 @@ type MoneyTileProps = {
   emphasis?: "stat" | "hero";
 };
 
-export function MoneyTile({
+export async function MoneyTile({
   label,
   value,
   tone = "default",
   emphasis = "stat",
 }: MoneyTileProps) {
+  const { strings } = await getRequestI18n();
   const isDanger = tone === "danger";
   const hasRedEdge = tone === "dangerTint";
 
@@ -57,7 +59,7 @@ export function MoneyTile({
           {value === null ? "—" : formatEtbAmount(value)}
         </p>
         <p className={`text-small ${isDanger ? "text-white/80" : "text-muted"}`}>
-          {strings.currency}
+          {strings.money.suffix}
         </p>
       </div>
     </div>

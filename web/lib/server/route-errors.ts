@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
-import { strings } from "@/lib/strings";
+import { defaultStrings } from "@/lib/i18n/server";
 import { ApiRequestError } from "./backend";
 import { ForbiddenError, UnauthorizedError } from "./errors";
+
+const strings = defaultStrings();
 
 const NO_STORE = { "Cache-Control": "no-store" };
 

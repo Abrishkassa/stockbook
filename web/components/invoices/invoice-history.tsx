@@ -8,7 +8,9 @@ import {
 } from "@/lib/history";
 import { formatEtb } from "@/lib/money";
 import { paymentMethodLabel } from "@/lib/payment-methods";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { getRequestI18n } from "@/lib/i18n/server";
+import type { Strings } from "@/lib/i18n/types";
 
 type InvoiceHistoryProps = {
   invoices: InvoiceListItem[];
@@ -17,7 +19,13 @@ type InvoiceHistoryProps = {
   rangeError: string | null;
 };
 
-function InvoiceStatus({ invoice }: { invoice: InvoiceListItem }) {
+function InvoiceStatus({
+  invoice,
+  strings,
+}: {
+  invoice: InvoiceListItem;
+  strings: Strings;
+}) {
   if (!invoice.voided) return <span className="text-muted">—</span>;
 
   return (
@@ -25,20 +33,21 @@ function InvoiceStatus({ invoice }: { invoice: InvoiceListItem }) {
       <StatusPill tone="neutral">{strings.invoices.voided}</StatusPill>
       {invoice.voidReason ? (
         <p className="max-w-xs whitespace-pre-wrap break-words text-small text-muted">
-          {strings.invoices.voidedReason(invoice.voidReason)}
+          {fmt(strings.invoices.voidedReason, { reason: invoice.voidReason })}
         </p>
       ) : null}
     </div>
   );
 }
 
-export function InvoiceHistory({
+export async function InvoiceHistory({
   invoices,
   customers,
   filters,
   rangeError,
 }: InvoiceHistoryProps) {
-  const visible = filterInvoicesByText(invoices, filters.q);
+  const { strings, locale } = await getRequestI18n();
+  const visible = filterInvoicesByText(invoices, filters.q, locale);
 
   return (
     <div className="space-y-5">
@@ -169,7 +178,7 @@ export function InvoiceHistory({
               {strings.invoices.title}
             </h2>
             <p className="text-small font-semibold text-muted">
-              {strings.invoices.count(visible.length)}
+              {fmt(strings.invoices.count, { count: visible.length })}
             </p>
           </div>
 
@@ -203,6 +212,7 @@ export function InvoiceHistory({
                     <td className="py-3 pr-3 align-top text-muted">
                       {formatAddisDate(
                         addisToday(new Date(invoice.issuedAt)),
+                        locale,
                       )}
                     </td>
                     <td className="py-3 pr-3 align-top">
@@ -237,10 +247,10 @@ export function InvoiceHistory({
                       ) : null}
                     </td>
                     <td className="py-3 pr-3 text-right align-top font-semibold tabular-nums text-ink">
-                      {formatEtb(invoice.total)}
+                      {formatEtb(invoice.total, locale)}
                     </td>
                     <td className="py-3 align-top">
-                      <InvoiceStatus invoice={invoice} />
+                      <InvoiceStatus invoice={invoice} strings={strings} />
                     </td>
                   </tr>
                 ))}
@@ -262,6 +272,7 @@ export function InvoiceHistory({
                     <p className="mt-1 text-small text-muted">
                       {formatAddisDate(
                         addisToday(new Date(invoice.issuedAt)),
+                        locale,
                       )}{" "}
                       · {invoice.type}
                       {invoice.type === "Cash" && invoice.paymentMethod
@@ -273,11 +284,11 @@ export function InvoiceHistory({
                     </p>
                   </div>
                   <p className="shrink-0 font-bold tabular-nums text-ink">
-                    {formatEtb(invoice.total)}
+                    {formatEtb(invoice.total, locale)}
                   </p>
                 </div>
                 <div className="mt-2">
-                  <InvoiceStatus invoice={invoice} />
+                  <InvoiceStatus invoice={invoice} strings={strings} />
                 </div>
               </li>
             ))}

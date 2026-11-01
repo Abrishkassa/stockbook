@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { Role, UserSummary } from "@/lib/api/types";
 import { ROLES } from "@/lib/roles";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { useStrings } from "@/lib/i18n/client";
+import { localizedErrorMessage } from "@/lib/i18n/errors";
 import { StatusPill } from "@/components/status-pill";
 
 type UserManagerProps = {
@@ -12,7 +14,7 @@ type UserManagerProps = {
   currentUserId: string;
 };
 
-type ErrorBody = { message?: unknown };
+type ErrorBody = { code?: unknown; message?: unknown };
 
 const ROLE_OPTIONS: Role[] = [
   ROLES.owner,
@@ -27,6 +29,7 @@ type Feedback = {
 };
 
 export function UserManager({ users, currentUserId }: UserManagerProps) {
+  const strings = useStrings();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -102,15 +105,21 @@ export function UserManager({ users, currentUserId }: UserManagerProps) {
           .json()
           .catch(() => null)) as ErrorBody | null;
         setAddError(
-          typeof body?.message === "string"
-            ? body.message
-            : strings.users.addError,
+          localizedErrorMessage(
+            strings,
+            typeof body?.code === "string" ? body.code : null,
+            typeof body?.message === "string"
+              ? body.message
+              : strings.users.addError,
+          ),
         );
         return;
       }
 
       const created = (await response.json()) as UserSummary;
-      setAddSaved(strings.users.addSaved(created.displayName));
+      setAddSaved(
+        fmt(strings.users.addSaved, { name: created.displayName }),
+      );
       setEmail("");
       setDisplayName("");
       setPassword("");
@@ -152,9 +161,13 @@ export function UserManager({ users, currentUserId }: UserManagerProps) {
         setUserFeedback(
           user.id,
           "error",
-          typeof body?.message === "string"
-            ? body.message
-            : strings.users.roleError,
+          localizedErrorMessage(
+            strings,
+            typeof body?.code === "string" ? body.code : null,
+            typeof body?.message === "string"
+              ? body.message
+              : strings.users.roleError,
+          ),
         );
         return;
       }
@@ -162,7 +175,7 @@ export function UserManager({ users, currentUserId }: UserManagerProps) {
       setUserFeedback(
         user.id,
         "success",
-        strings.users.roleSaved(user.displayName),
+        fmt(strings.users.roleSaved, { name: user.displayName }),
       );
       router.refresh();
     } catch {
@@ -195,9 +208,13 @@ export function UserManager({ users, currentUserId }: UserManagerProps) {
         setUserFeedback(
           user.id,
           "error",
-          typeof body?.message === "string"
-            ? body.message
-            : strings.users.deactivateError,
+          localizedErrorMessage(
+            strings,
+            typeof body?.code === "string" ? body.code : null,
+            typeof body?.message === "string"
+              ? body.message
+              : strings.users.deactivateError,
+          ),
         );
         return;
       }
@@ -206,7 +223,7 @@ export function UserManager({ users, currentUserId }: UserManagerProps) {
       setUserFeedback(
         user.id,
         "success",
-        strings.users.deactivated(user.displayName),
+        fmt(strings.users.deactivated, { name: user.displayName }),
       );
       router.refresh();
     } catch {
@@ -243,9 +260,13 @@ export function UserManager({ users, currentUserId }: UserManagerProps) {
         setUserFeedback(
           user.id,
           "error",
-          typeof body?.message === "string"
-            ? body.message
-            : strings.users.resetError,
+          localizedErrorMessage(
+            strings,
+            typeof body?.code === "string" ? body.code : null,
+            typeof body?.message === "string"
+              ? body.message
+              : strings.users.resetError,
+          ),
         );
         return;
       }
@@ -255,7 +276,7 @@ export function UserManager({ users, currentUserId }: UserManagerProps) {
       setUserFeedback(
         user.id,
         "success",
-        strings.users.resetSaved(user.displayName),
+        fmt(strings.users.resetSaved, { name: user.displayName }),
       );
       router.refresh();
     } catch {

@@ -12,7 +12,8 @@ import {
   validateItemForm,
   type ItemFormValues,
 } from "@/lib/stock";
-import { strings } from "@/lib/strings";
+import { useStrings } from "@/lib/i18n/client";
+import { localizedErrorMessage } from "@/lib/i18n/errors";
 
 type ItemFormProps = {
   mode: "create" | "edit";
@@ -26,6 +27,7 @@ type ApiErrorBody = {
 };
 
 export function ItemForm({ mode, item }: ItemFormProps) {
+  const strings = useStrings();
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
   const {
@@ -52,7 +54,7 @@ export function ItemForm({ mode, item }: ItemFormProps) {
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
     clearErrors();
-    const parsed = validateItemForm(values);
+    const parsed = validateItemForm(values, strings);
     if (!parsed.ok) {
       for (const issue of parsed.issues) {
         setError(issue.path as FieldPath<ItemFormValues>, {
@@ -83,10 +85,13 @@ export function ItemForm({ mode, item }: ItemFormProps) {
         .catch(() => null)) as (ItemListItem & ApiErrorBody) | null;
 
       if (!response.ok) {
-        const message =
+        const message = localizedErrorMessage(
+          strings,
+          typeof body?.code === "string" ? body.code : null,
           typeof body?.message === "string"
             ? body.message
-            : strings.stock.itemForm.saveError;
+            : strings.stock.itemForm.saveError,
+        );
         const field = typeof body?.field === "string" ? body.field : null;
 
         if (

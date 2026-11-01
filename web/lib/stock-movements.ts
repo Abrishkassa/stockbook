@@ -1,6 +1,7 @@
 import type { StockMovementType } from "@/lib/api/types";
 import { isAddisDay, type RawSearchParams } from "@/lib/history";
-import { strings } from "@/lib/strings";
+import { getStrings } from "@/lib/i18n";
+import type { Locale, Strings } from "@/lib/i18n/types";
 
 export type MovementFilters = {
   itemId: string;
@@ -37,7 +38,10 @@ export function readMovementFilters(
   };
 }
 
-export function movementRangeError(filters: MovementFilters): string | null {
+export function movementRangeError(
+  filters: MovementFilters,
+  strings: Strings = getStrings("en"),
+): string | null {
   if (filters.from && !isAddisDay(filters.from)) {
     return strings.stock.movements.fromAfterTo;
   }
@@ -60,17 +64,21 @@ export function buildMovementPath(filters: MovementFilters): string {
   return text ? `/stock/movements?${text}` : "/stock/movements";
 }
 
-export function movementTypeLabel(type: StockMovementType): string {
+export function movementTypeLabel(
+  type: StockMovementType,
+  strings: Strings = getStrings("en"),
+): string {
   return strings.stock.movements.types[type];
 }
 
 export function movementQuantityLabel(
   quantity: number,
   unit: string | null,
+  locale: Locale = "en",
 ): string {
   const number =
     quantity > 0
-      ? `+${new Intl.NumberFormat("en-US", {
+      ? `+${new Intl.NumberFormat(locale === "am" ? "am-ET" : "en-US", {
           maximumFractionDigits: 3,
         }).format(quantity)}`
       : new Intl.NumberFormat("en-US", {

@@ -3,7 +3,8 @@ import {
   formatAddisShortDate,
 } from "@/lib/dates";
 import { formatEtbAmount } from "@/lib/money";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { getRequestI18n } from "@/lib/i18n/server";
 import type { DayStrip } from "@/lib/today";
 
 type LastSevenDaysProps = {
@@ -15,7 +16,8 @@ function amount(value: number | null): string {
   return value === null ? "—" : formatEtbAmount(value);
 }
 
-export function LastSevenDays({ days, lastSaleDate }: LastSevenDaysProps) {
+export async function LastSevenDays({ days, lastSaleDate }: LastSevenDaysProps) {
+  const { strings, locale } = await getRequestI18n();
   return (
     <section
       aria-labelledby="last-seven-days-heading"
@@ -32,11 +34,15 @@ export function LastSevenDays({ days, lastSaleDate }: LastSevenDaysProps) {
           <p className="mt-1 text-small text-muted">
             {strings.today.lastSale}:{" "}
             <span className="font-semibold text-ink">
-              {lastSaleDate ? formatAddisDate(lastSaleDate) : "—"}
+              {lastSaleDate ? formatAddisDate(lastSaleDate, locale) : "—"}
             </span>
           </p>
         </div>
-        <p className="text-small text-muted">{strings.today.salesCollectedEtb}</p>
+        <p className="text-small text-muted">
+          {fmt(strings.today.salesCollectedEtb, {
+            currency: strings.money.suffix,
+          })}
+        </p>
       </div>
 
       <div className="mt-3 hidden grid-cols-7 gap-2 xl:grid">
@@ -46,7 +52,7 @@ export function LastSevenDays({ days, lastSaleDate }: LastSevenDaysProps) {
             className="rounded-control bg-page px-2 py-3 text-center"
           >
             <p className="text-small font-semibold text-muted">
-              {formatAddisShortDate(day.date)}
+              {formatAddisShortDate(day.date, locale)}
             </p>
             <p className="mt-2 text-small font-bold tabular-nums text-ink">
               {amount(day.sales)}
@@ -65,7 +71,7 @@ export function LastSevenDays({ days, lastSaleDate }: LastSevenDaysProps) {
             className="flex items-center justify-between gap-3 border-b border-row py-2 last:border-0"
           >
             <p className="text-small font-semibold text-muted">
-              {formatAddisDate(day.date)}
+              {formatAddisDate(day.date, locale)}
             </p>
             <div className="text-right">
               <p className="text-small font-bold tabular-nums text-ink">

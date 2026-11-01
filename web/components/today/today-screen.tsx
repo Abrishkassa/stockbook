@@ -6,10 +6,11 @@ import type {
   InvoiceListItem,
 } from "@/lib/api/types";
 import { addisToday, formatAddisDate } from "@/lib/dates";
-import { formatEtb, sumEtb } from "@/lib/money";
+import { formatEtb, sumEtbFor } from "@/lib/money";
 import { paymentMethodLabel } from "@/lib/payment-methods";
 import { formatQuantity } from "@/lib/quantity";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { getRequestI18n } from "@/lib/i18n/server";
 import type { DayStrip } from "@/lib/today";
 import { LastSevenDays } from "./last-seven-days";
 import { MoneyTile } from "./money-tile";
@@ -25,7 +26,7 @@ type TodayScreenProps = {
   canSell: boolean;
 };
 
-export function TodayScreen({
+export async function TodayScreen({
   businessName,
   date,
   summary,
@@ -35,6 +36,7 @@ export function TodayScreen({
   recentInvoices,
   canSell,
 }: TodayScreenProps) {
+  const { strings, locale } = await getRequestI18n();
   const hasActivity = summary
     ? summary.totalSales !== 0 || summary.collections !== 0
     : true;
@@ -47,7 +49,10 @@ export function TodayScreen({
     <div className="space-y-5">
       <header>
         <p className="text-small font-semibold text-muted">
-          {strings.today.header(businessName, formatAddisDate(date))}
+          {fmt(strings.today.header, {
+            businessName,
+            date: formatAddisDate(date, locale),
+          })}
         </p>
         <h1 className="mt-1 text-page-title font-bold text-ink">
           {strings.today.title}
@@ -101,7 +106,7 @@ export function TodayScreen({
                   {paymentMethodLabel(row.method)}
                 </span>
                 <span className="font-semibold tabular-nums text-ink">
-                  {formatEtb(row.amount)}
+                  {formatEtb(row.amount, locale)}
                 </span>
               </li>
             ))}
@@ -115,16 +120,18 @@ export function TodayScreen({
 
       {summary && (summary.voids > 0 || summary.paymentVoids > 0) ? (
         <p className="text-small text-muted">
-          {strings.today.voids(
-            sumEtb(summary.voids, summary.paymentVoids),
-            formatEtb(summary.netSales),
-          )}
+          {fmt(strings.today.voids, {
+            voids: sumEtbFor(locale, summary.voids, summary.paymentVoids),
+            netSales: formatEtb(summary.netSales, locale),
+          })}
         </p>
       ) : null}
 
       {summary && summary.customerCredit > 0 ? (
         <p className="text-small text-muted">
-          {strings.today.customerCredit(formatEtb(summary.customerCredit))}
+          {fmt(strings.today.customerCredit, {
+            amount: formatEtb(summary.customerCredit, locale),
+          })}
         </p>
       ) : null}
 
@@ -190,15 +197,15 @@ export function TodayScreen({
                           tone={customer.overdue > 0 ? "danger" : "success"}
                         >
                           {customer.overdue > 0
-                            ? strings.today.debtorOverdue(
-                                formatEtb(customer.overdue),
-                              )
+                            ? fmt(strings.today.debtorOverdue, {
+                                amount: formatEtb(customer.overdue, locale),
+                              })
                             : strings.today.onTime}
                         </StatusPill>
                       </div>
                     </td>
                     <td className="py-3 text-right align-top font-bold tabular-nums text-ink">
-                      {formatEtb(customer.balanceOwed)}
+                      {formatEtb(customer.balanceOwed, locale)}
                     </td>
                   </tr>
                 ))}
@@ -235,17 +242,17 @@ export function TodayScreen({
                       {item.name}
                     </p>
                     <p className="mt-1 text-small text-muted">
-                      {strings.today.reorderAt(
-                        formatQuantity(item.reorderLevel),
-                        item.baseUnit,
-                      )}
+                      {fmt(strings.today.reorderAt, {
+                        quantity: formatQuantity(item.reorderLevel),
+                        unit: item.baseUnit,
+                      })}
                     </p>
                   </div>
                   <StatusPill tone="warning">
-                    {strings.today.lowPill(
-                      formatQuantity(item.balance),
-                      item.baseUnit,
-                    )}
+                    {fmt(strings.today.lowPill, {
+                      quantity: formatQuantity(item.balance),
+                      unit: item.baseUnit,
+                    })}
                   </StatusPill>
                 </li>
               ))}
@@ -300,7 +307,10 @@ export function TodayScreen({
                     </div>
                     <p className="mt-1 text-small text-muted">
                       {invoice.customerName ?? strings.today.cashSale} ·{" "}
-                      {formatAddisDate(addisToday(new Date(invoice.issuedAt)))} ·{" "}
+                      {formatAddisDate(
+                        addisToday(new Date(invoice.issuedAt)),
+                        locale,
+                      )} ·{" "}
                       {invoice.type}
                     </p>
                   </td>
@@ -309,7 +319,7 @@ export function TodayScreen({
                       invoice.voided ? "text-muted" : "text-ink"
                     }`}
                   >
-                    {formatEtb(invoice.total)}
+                    {formatEtb(invoice.total, locale)}
                   </td>
                 </tr>
               ))}

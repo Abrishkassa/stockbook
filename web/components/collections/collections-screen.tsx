@@ -24,7 +24,10 @@ import {
   IDEMPOTENCY_HEADER,
 } from "@/lib/idempotency";
 import { paymentMethodLabel } from "@/lib/payment-methods";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { useI18n, useStrings } from "@/lib/i18n/client";
+import { localizedErrorMessage } from "@/lib/i18n/errors";
+import type { Locale, Strings } from "@/lib/i18n/types";
 
 type CollectionsScreenProps = {
   current: CollectionCurrent;
@@ -34,11 +37,19 @@ type CollectionsScreenProps = {
   canConfirm: boolean;
 };
 
-type ApiErrorBody = { message?: unknown };
+type ApiErrorBody = { code?: unknown; message?: unknown };
 
 const DECLARED = /^\d+(\.\d{1,2})?$/;
 
-function CollectionLineTable({ lines }: { lines: CollectionLine[] }) {
+function CollectionLineTable({
+  lines,
+  strings,
+  locale,
+}: {
+  lines: CollectionLine[];
+  strings: Strings;
+  locale: Locale;
+}) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-table">
@@ -65,7 +76,7 @@ function CollectionLineTable({ lines }: { lines: CollectionLine[] }) {
           {lines.map((line) => (
             <tr key={`${line.kind}-${line.id}`}>
               <td className="py-2 pr-3 align-top text-small text-muted">
-                {formatAddisDateTime(line.occurredAt)}
+                {formatAddisDateTime(line.occurredAt, locale)}
               </td>
               <td className="py-2 pr-3 align-top">
                 <p className="font-semibold text-ink">
@@ -86,7 +97,7 @@ function CollectionLineTable({ lines }: { lines: CollectionLine[] }) {
                 {line.reference ?? strings.collections.noReference}
               </td>
               <td className="py-2 text-right align-top font-semibold tabular-nums text-ink">
-                {formatEtb(line.amount)}
+                {formatEtb(line.amount, locale)}
               </td>
             </tr>
           ))}
@@ -98,15 +109,19 @@ function CollectionLineTable({ lines }: { lines: CollectionLine[] }) {
 
 function Totals({
   totals,
+  strings,
+  locale,
 }: {
   totals: CollectionTotals;
+  strings: Strings;
+  locale: Locale;
 }) {
   return (
     <div className="space-y-2 text-small">
       <div className="flex justify-between gap-3">
         <span className="text-muted">{strings.collections.cash}</span>
         <span className="font-semibold tabular-nums text-ink">
-          {formatEtb(totals.cash)}
+          {formatEtb(totals.cash, locale)}
         </span>
       </div>
       {totals.bank.map((total) => (
@@ -121,7 +136,7 @@ function Totals({
               : ""}
           </span>
           <span className="font-semibold tabular-nums text-ink">
-            {formatEtb(total.amount)}
+            {formatEtb(total.amount, locale)}
           </span>
         </div>
       ))}
@@ -137,7 +152,7 @@ function Totals({
               : ""}
           </span>
           <span className="font-semibold tabular-nums text-ink">
-            {formatEtb(total.amount)}
+            {formatEtb(total.amount, locale)}
           </span>
         </div>
       ))}
@@ -153,24 +168,29 @@ function SubmissionCard({
   canConfirm,
   confirming,
   onConfirm,
+  strings,
+  locale,
 }: {
   submission: CollectionSubmission;
   canConfirm: boolean;
   confirming: boolean;
   onConfirm: (submission: CollectionSubmission) => void;
+  strings: Strings;
+  locale: Locale;
 }) {
-  const difference = differenceText(submission.difference);
+  const difference = differenceText(submission.difference, strings, locale);
   return (
     <article className="rounded-card border border-line bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="font-semibold text-ink">
-            {strings.collections.submittedBy(
-              submission.userName ?? strings.collections.noCustomer,
-            )}
+            {fmt(strings.collections.submittedBy, {
+              name:
+                submission.userName ?? strings.collections.noCustomer,
+            })}
           </p>
           <p className="mt-1 text-small text-muted">
-            {formatAddisDateTime(submission.submittedAt)}
+            {formatAddisDateTime(submission.submittedAt, locale)}
           </p>
         </div>
         <StatusPill
@@ -184,13 +204,13 @@ function SubmissionCard({
         <div>
           <p className="text-muted">{strings.collections.expected}</p>
           <p className="font-semibold tabular-nums text-ink">
-            {formatEtb(submission.expectedCash)}
+            {formatEtb(submission.expectedCash, locale)}
           </p>
         </div>
         <div>
           <p className="text-muted">{strings.collections.declared}</p>
           <p className="font-semibold tabular-nums text-ink">
-            {formatEtb(submission.declaredCash)}
+            {formatEtb(submission.declaredCash, locale)}
           </p>
         </div>
         <div>
@@ -209,29 +229,37 @@ function SubmissionCard({
 
       {submission.confirmedByName && submission.confirmedAt ? (
         <p className="mt-2 text-small text-muted">
-          {strings.collections.confirmedBy(submission.confirmedByName)} ·{" "}
-          {formatAddisDateTime(submission.confirmedAt)}
+          {fmt(strings.collections.confirmedBy, {
+            name: submission.confirmedByName,
+          })}{" "}
+          · {formatAddisDateTime(submission.confirmedAt, locale)}
         </p>
       ) : null}
       {submission.note ? (
         <p className="mt-2 whitespace-pre-wrap break-words text-small text-muted">
-          {strings.collections.note(submission.note)}
+          {fmt(strings.collections.note, { note: submission.note })}
         </p>
       ) : null}
       {submission.changedAfterSubmission ? (
         <p className="mt-2 rounded-control bg-warning-bg p-2 text-small text-warning-text">
-          {strings.collections.changedAfter(
-            formatEtb(submission.voidedAfterSubmission),
-          )}
+          {fmt(strings.collections.changedAfter, {
+            amount: formatEtb(submission.voidedAfterSubmission, locale),
+          })}
         </p>
       ) : null}
 
       <details className="mt-3 border-t border-row pt-3">
         <summary className="cursor-pointer text-small font-semibold text-primary">
-          {strings.collections.lines(submission.lines.length)}
+          {fmt(strings.collections.lines, {
+            count: submission.lines.length,
+          })}
         </summary>
         <div className="mt-2">
-          <CollectionLineTable lines={submission.lines} />
+          <CollectionLineTable
+            lines={submission.lines}
+            strings={strings}
+            locale={locale}
+          />
         </div>
       </details>
 
@@ -258,6 +286,8 @@ export function CollectionsScreen({
   rangeError,
   canConfirm,
 }: CollectionsScreenProps) {
+  const strings = useStrings();
+  const { locale } = useI18n();
   const router = useRouter();
   const [declared, setDeclared] = useState("");
   const [note, setNote] = useState("");
@@ -269,8 +299,8 @@ export function CollectionsScreen({
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
   const people = useMemo(
-    () => peopleFromSubmissions(submissions),
-    [submissions],
+    () => peopleFromSubmissions(submissions, strings, locale),
+    [submissions, strings, locale],
   );
   const visible = filterSubmissionsByPerson(submissions, person);
 
@@ -318,9 +348,13 @@ export function CollectionsScreen({
           .json()
           .catch(() => null)) as ApiErrorBody | null;
         setFormError(
-          typeof body?.message === "string"
-            ? body.message
-            : strings.collections.submitError,
+          localizedErrorMessage(
+            strings,
+            typeof body?.code === "string" ? body.code : null,
+            typeof body?.message === "string"
+              ? body.message
+              : strings.collections.submitError,
+          ),
         );
         return;
       }
@@ -357,9 +391,13 @@ export function CollectionsScreen({
           .json()
           .catch(() => null)) as ApiErrorBody | null;
         setFormError(
-          typeof body?.message === "string"
-            ? body.message
-            : strings.collections.confirmError,
+          localizedErrorMessage(
+            strings,
+            typeof body?.code === "string" ? body.code : null,
+            typeof body?.message === "string"
+              ? body.message
+              : strings.collections.confirmError,
+          ),
         );
         return;
       }
@@ -425,7 +463,9 @@ export function CollectionsScreen({
                 </p>
               </div>
               <p className="text-small font-semibold text-muted">
-                {strings.collections.itemCount(current.itemCount)}
+                {fmt(strings.collections.itemCount, {
+                  count: current.itemCount,
+                })}
               </p>
             </div>
 
@@ -438,7 +478,11 @@ export function CollectionsScreen({
               </div>
             ) : (
               <div className="mt-4">
-                <CollectionLineTable lines={current.items} />
+                <CollectionLineTable
+                  lines={current.items}
+                  strings={strings}
+                  locale={locale}
+                />
               </div>
             )}
           </section>
@@ -545,6 +589,8 @@ export function CollectionsScreen({
                     canConfirm={canConfirm}
                     confirming={confirmingId === submission.id}
                     onConfirm={(item) => void confirm(item)}
+                    strings={strings}
+                    locale={locale}
                   />
                 ))}
               </div>
@@ -558,7 +604,7 @@ export function CollectionsScreen({
               {strings.collections.expectedCash}
             </p>
             <p className="mt-1 text-stat font-bold tabular-nums text-ink">
-              {formatEtb(current.expectedCash)}
+              {formatEtb(current.expectedCash, locale)}
             </p>
             <p className="mt-1 text-small text-muted">
               {strings.collections.expectedCashHint}
@@ -570,7 +616,7 @@ export function CollectionsScreen({
               {strings.collections.totalsTitle}
             </h2>
             <div className="mt-2">
-              <Totals totals={current.totals} />
+              <Totals totals={current.totals} strings={strings} locale={locale} />
             </div>
           </div>
 

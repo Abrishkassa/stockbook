@@ -14,7 +14,7 @@ import { ApiRequestError } from "@/lib/server/backend";
 import { UnauthorizedError } from "@/lib/server/errors";
 import { getInvoice } from "@/lib/server/invoices";
 import { requireSession } from "@/lib/server/session";
-import { strings } from "@/lib/strings";
+import { getRequestI18n } from "@/lib/i18n/server";
 
 type InvoicePageProps = {
   params: Promise<{ id: string }>;
@@ -23,6 +23,7 @@ type InvoicePageProps = {
 // One job: show one saved sale without editing it.
 // API calls: /api/auth/me and GET /api/invoices/{id}.
 export default async function InvoicePage({ params }: InvoicePageProps) {
+  const { strings, locale } = await getRequestI18n();
   const { token, user } = await requireSession(OWNER_SALES_ACCOUNTANT);
   const { id } = await params;
 
@@ -42,7 +43,7 @@ export default async function InvoicePage({ params }: InvoicePageProps) {
     throw error;
   }
 
-  const date = formatAddisDate(addisToday(new Date(invoice.issuedAt)));
+  const date = formatAddisDate(addisToday(new Date(invoice.issuedAt)), locale);
 
   return (
     <div className="space-y-5">
@@ -141,7 +142,7 @@ export default async function InvoicePage({ params }: InvoicePageProps) {
                 {strings.invoice.paymentMethod}
               </dt>
               <dd className="mt-1 font-semibold text-ink">
-                {paymentMethodLabel(invoice.paymentMethod)}
+                {paymentMethodLabel(invoice.paymentMethod, strings)}
               </dd>
             </div>
             <div>
@@ -186,11 +187,11 @@ export default async function InvoicePage({ params }: InvoicePageProps) {
                   </p>
                   <p className="mt-1 text-small text-muted">
                     {formatQuantity(line.quantity)} {line.unitName} ×{" "}
-                    {formatEtb(line.unitPrice)}
+                    {formatEtb(line.unitPrice, locale)}
                   </p>
                 </td>
                 <td className="py-3 text-right align-top font-bold tabular-nums text-ink">
-                  {formatEtb(line.lineTotal)}
+                  {formatEtb(line.lineTotal, locale)}
                 </td>
               </tr>
             ))}
@@ -202,7 +203,7 @@ export default async function InvoicePage({ params }: InvoicePageProps) {
             {strings.invoice.total}
           </span>
           <span className="text-stat font-bold tabular-nums text-ink">
-            {formatEtb(invoice.total)}
+            {formatEtb(invoice.total, locale)}
           </span>
         </div>
       </article>

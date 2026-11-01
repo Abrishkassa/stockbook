@@ -23,7 +23,8 @@ import { getBusinessName } from "@/lib/server/business";
 import { UnauthorizedError } from "@/lib/server/errors";
 import { getBinCard, getItems } from "@/lib/server/items";
 import { requireSession } from "@/lib/server/session";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { getRequestI18n } from "@/lib/i18n/server";
 
 type BinCardPageProps = {
   searchParams: Promise<RawSearchParams>;
@@ -34,6 +35,7 @@ type BinCardPageProps = {
 export default async function StockBinCardPage({
   searchParams,
 }: BinCardPageProps) {
+  const { strings, locale } = await getRequestI18n();
   const { token, user } = await requireSession(ALL_ROLES);
   const params = await searchParams;
   const today = addisToday();
@@ -154,17 +156,21 @@ export default async function StockBinCardPage({
       ) : (
         <ReportCard
           businessName={getBusinessName()}
-          title={`${strings.reports.binCardTitle} — ${item?.name ?? ""}`.trim()}
-          dateLine={strings.reports.reportDates(
-            formatAddisDate(filters.from),
-            formatAddisDate(filters.to),
-          )}
-          generatedAt={strings.reports.generated(
-            formatAddisDateTime(new Date()),
-          )}
-          columns={binCardColumns()}
-          rows={binCardRows(report)}
-          countLabel={strings.reports.countMovements(report.rows.length)}
+          title={fmt(strings.reports.binCardTitleFor, {
+            item: item?.name ?? "",
+          })}
+          dateLine={fmt(strings.reports.reportDates, {
+            from: formatAddisDate(filters.from, locale),
+            to: formatAddisDate(filters.to, locale),
+          })}
+          generatedAt={fmt(strings.reports.generated, {
+            value: formatAddisDateTime(new Date(), locale),
+          })}
+          columns={binCardColumns(strings)}
+          rows={binCardRows(report, strings, locale)}
+          countLabel={fmt(strings.reports.countMovements, {
+            count: report.rows.length,
+          })}
           emptyMessage={strings.reports.emptyBinCard}
           rangeTo={filters.to}
         />

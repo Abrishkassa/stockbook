@@ -32,7 +32,8 @@ import {
   STOCK_MOVEMENT_TYPES,
   type MovementFilters,
 } from "@/lib/stock-movements";
-import { strings } from "@/lib/strings";
+import { fmt } from "@/lib/i18n";
+import { getRequestI18n } from "@/lib/i18n/server";
 
 type MovementsPageProps = {
   searchParams: Promise<RawSearchParams>;
@@ -43,6 +44,7 @@ type MovementsPageProps = {
 export default async function StockMovementsPage({
   searchParams,
 }: MovementsPageProps) {
+  const { strings, locale } = await getRequestI18n();
   const { token, user } = await requireSession(OWNER_WAREHOUSE_ACCOUNTANT);
   const params = await searchParams;
   const today = addisToday();
@@ -53,7 +55,7 @@ export default async function StockMovementsPage({
     to: range.to,
   };
   const previewed = params.preview === "1";
-  const rangeError = validateReportRange(filters.from, filters.to);
+  const rangeError = validateReportRange(filters.from, filters.to, strings);
   const canSeeFinancials =
     user.role === ROLES.owner || user.role === ROLES.accountant;
 
@@ -116,16 +118,16 @@ export default async function StockMovementsPage({
       [movement.supplierName, movement.documentRef].filter(Boolean).join(" · ") ||
       strings.reports.noValue;
     const cells = [
-      formatAddisDateTime(movement.occurredAt),
+      formatAddisDateTime(movement.occurredAt, locale),
       movement.itemName ?? strings.reports.noValue,
-      movementTypeLabel(movement.type),
-      movementQuantityLabel(movement.quantity, movement.unit),
+      movementTypeLabel(movement.type, strings),
+      movementQuantityLabel(movement.quantity, movement.unit, locale),
       supplier,
       ...(canSeeFinancials
         ? [
             movement.unitCost === null || movement.unitCost === undefined
               ? strings.reports.noValue
-              : formatEtb(movement.unitCost),
+              : formatEtb(movement.unitCost, locale),
             [movement.invoiceNumber, movement.customerName]
               .filter(Boolean)
               .join(" · ") || strings.reports.noValue,
@@ -176,7 +178,7 @@ export default async function StockMovementsPage({
             <option value="">{strings.reports.allTypes}</option>
             {STOCK_MOVEMENT_TYPES.map((type) => (
               <option key={type} value={type}>
-                {movementTypeLabel(type)}
+                {movementTypeLabel(type, strings)}
               </option>
             ))}
           </select>
@@ -227,16 +229,18 @@ export default async function StockMovementsPage({
           <ReportCard
             businessName={getBusinessName()}
             title={strings.reports.movementsTitle}
-            dateLine={strings.reports.reportDates(
-              formatAddisDate(filters.from),
-              formatAddisDate(filters.to),
-            )}
-            generatedAt={strings.reports.generated(
-              formatAddisDateTime(new Date()),
-            )}
+            dateLine={fmt(strings.reports.reportDates, {
+              from: formatAddisDate(filters.from, locale),
+              to: formatAddisDate(filters.to, locale),
+            })}
+            generatedAt={fmt(strings.reports.generated, {
+              value: formatAddisDateTime(new Date(), locale),
+            })}
             columns={columns}
             rows={rows}
-            countLabel={strings.reports.countMovements(rows.length)}
+            countLabel={fmt(strings.reports.countMovements, {
+              count: rows.length,
+            })}
             emptyMessage={strings.reports.emptyMovements}
             rangeTo={filters.to}
           />
