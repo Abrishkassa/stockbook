@@ -8,7 +8,7 @@ export const filterInputClass =
   "mt-1 h-report-field w-full rounded-rail border border-field bg-card px-2.5 text-small text-ink disabled:bg-page disabled:text-muted";
 
 export const filterCheckClass =
-  "mt-1 flex min-h-rail-child items-center gap-2 text-small font-semibold text-ink";
+  "mt-1 flex min-h-touch items-center gap-2 text-small font-semibold text-ink";
 
 type FilterCardProps = {
   action: string;

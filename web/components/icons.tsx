@@ -23,7 +23,7 @@ export type IconName =
   | "settings"
   | "users"
   | "accounts"
-  | "pin"
+  | "plus"
   | "more"
   | "close"
   | "chevron"
@@ -159,10 +159,9 @@ const shapes: Record<IconName, ReactNode> = {
       <path d="m3 10 9-6 9 6" />
     </>
   ),
-  pin: (
+  plus: (
     <>
-      <path d="M9 3h6l-1 6 4 3v2H6v-2l4-3-1-6z" />
-      <path d="M12 14v7" />
+      <path d="M12 5v14M5 12h14" />
     </>
   ),
   more: (

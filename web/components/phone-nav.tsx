@@ -15,13 +15,29 @@ type PhoneNavBarProps = {
   nav: PhoneNav;
 };
 
-function activeHref(nav: PhoneNav, pathname: string): string | null {
-  const hrefs = [
+function moreHrefsFor(nav: PhoneNav): string[] {
+  return [
     ...nav.primary.map((link) => link.href),
     ...nav.links.map((link) => link.href),
-    ...nav.groups.flatMap((group) => group.children.map((child) => child.href)),
+    ...nav.groups.flatMap((group) => [
+      ...group.children.map((child) => child.href),
+      ...(group.reports ?? []).map((child) => child.href),
+    ]),
   ];
-  return activeHrefFor(pathname, hrefs);
+}
+
+function MoreLink({ href, label, icon }: { href: string; label: string; icon: NavGroup["icon"] }) {
+  return (
+    <li>
+      <Link
+        href={href}
+        className="flex min-h-touch items-center gap-3 rounded-control px-2 text-body font-semibold text-ink hover:bg-page"
+      >
+        <Icon name={icon} size={20} />
+        {label}
+      </Link>
+    </li>
+  );
 }
 
 function MoreSection({ group }: { group: NavGroup }) {
@@ -30,24 +46,39 @@ function MoreSection({ group }: { group: NavGroup }) {
       <p className="px-2 text-small font-bold text-muted">{group.label}</p>
       <ul className="mt-1 space-y-0.5">
         {group.children.map((child) => (
-          <li key={child.href}>
-            <Link
-              href={child.href}
-              className="flex min-h-touch items-center gap-3 rounded-control px-2 text-body font-semibold text-ink hover:bg-page"
-            >
-              <Icon name={child.icon} size={20} />
-              {child.label}
-            </Link>
-          </li>
+          <MoreLink
+            key={child.href}
+            href={child.href}
+            label={child.label}
+            icon={child.icon}
+          />
         ))}
       </ul>
+
+      {(group.reports ?? []).length > 0 ? (
+        <>
+          <p className="px-2 pb-1 pt-2 text-sidebar-label font-bold uppercase tracking-[0.12em] text-muted">
+            {strings.nav.reports}
+          </p>
+          <ul className="space-y-0.5">
+            {(group.reports ?? []).map((child) => (
+              <MoreLink
+                key={child.href}
+                href={child.href}
+                label={child.label}
+                icon={child.icon}
+              />
+            ))}
+          </ul>
+        </>
+      ) : null}
     </div>
   );
 }
 
 export function PhoneNavBar({ nav }: PhoneNavBarProps) {
   const pathname = usePathname();
-  const current = activeHref(nav, pathname);
+  const current = activeHrefFor(pathname, moreHrefsFor(nav));
   // A route change closes the sheet without an effect: the open path no longer matches.
   const [menuPath, setMenuPath] = useState<string | null>(null);
   const moreOpen = menuPath === pathname;
@@ -61,11 +92,9 @@ export function PhoneNavBar({ nav }: PhoneNavBarProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [moreOpen]);
 
-  const moreHrefs = [
-    ...nav.links.map((link) => link.href),
-    ...nav.groups.flatMap((group) => group.children.map((child) => child.href)),
-  ];
-  const moreIsActive = current !== null && moreHrefs.includes(current);
+  const primaryHrefs = nav.primary.map((link) => link.href);
+  const moreIsActive =
+    current !== null && !primaryHrefs.includes(current);
 
   const columns = nav.primary.length + 1;
 
@@ -100,15 +129,12 @@ export function PhoneNavBar({ nav }: PhoneNavBarProps) {
                 </p>
                 <ul className="mt-1 space-y-0.5">
                   {nav.links.map((link) => (
-                    <li key={link.href}>
-                      <Link
-                        href={link.href}
-                        className="flex min-h-touch items-center gap-3 rounded-control px-2 text-body font-semibold text-ink hover:bg-page"
-                      >
-                        <Icon name={link.icon} size={20} />
-                        {link.label}
-                      </Link>
-                    </li>
+                    <MoreLink
+                      key={link.href}
+                      href={link.href}
+                      label={link.label}
+                      icon={link.icon}
+                    />
                   ))}
                 </ul>
               </div>
@@ -118,11 +144,25 @@ export function PhoneNavBar({ nav }: PhoneNavBarProps) {
               <MoreSection key={group.id} group={group} />
             ))}
           </div>
+
+          <form
+            action="/api/session/logout"
+            method="post"
+            className="mt-4 border-t border-line pt-3"
+          >
+            <button
+              type="submit"
+              className="flex min-h-touch items-center gap-2 rounded-control px-2 text-small font-semibold text-muted hover:bg-page"
+            >
+              <Icon name="logout" size={18} />
+              {strings.nav.logOut}
+            </button>
+          </form>
         </div>
       ) : null}
 
       <nav
-        aria-label={strings.nav.railLabel}
+        aria-label={strings.nav.menuLabel}
         className="grid border-t border-line bg-card"
         style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
       >

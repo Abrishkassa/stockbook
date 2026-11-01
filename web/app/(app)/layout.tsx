@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 import { ALL_ROLES } from "@/lib/roles";
+import { getBusinessName } from "@/lib/server/business";
 import { requireSession } from "@/lib/server/session";
 
 /**
@@ -10,5 +11,9 @@ import { requireSession } from "@/lib/server/session";
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const { user } = await requireSession(ALL_ROLES);
 
-  return <AppShell user={user}>{children}</AppShell>;
+  return (
+    <AppShell user={user} businessName={getBusinessName()}>
+      {children}
+    </AppShell>
+  );
 }

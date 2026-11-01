@@ -28,7 +28,6 @@ export default async function StockPage() {
     <StockList
       items={items}
       canWrite={user.role === ROLES.owner || user.role === ROLES.warehouse}
-      canSeeMovements={user.role !== ROLES.sales}
     />
   );
 }
