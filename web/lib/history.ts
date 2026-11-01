@@ -3,7 +3,8 @@ import type {
   PaymentListItem,
   PaymentMethod,
 } from "@/lib/api/types";
-import { strings } from "@/lib/strings";
+import { getStrings } from "@/lib/i18n";
+import type { Locale, Strings } from "@/lib/i18n/types";
 
 export type HistoryFilters = {
   from: string;
@@ -77,14 +78,15 @@ export function buildHistoryPath(
 export function filterInvoicesByText(
   invoices: readonly InvoiceListItem[],
   query: string,
+  locale: Locale = "en",
 ): InvoiceListItem[] {
-  const needle = query.trim().toLocaleLowerCase();
+  const needle = query.trim().toLocaleLowerCase(locale);
   if (!needle) return [...invoices];
 
   return invoices.filter((invoice) =>
     [invoice.number, invoice.customerName ?? "", invoice.type]
       .join(" ")
-      .toLocaleLowerCase()
+      .toLocaleLowerCase(locale)
       .includes(needle),
   );
 }
@@ -92,22 +94,27 @@ export function filterInvoicesByText(
 export function filterPaymentsByText(
   payments: readonly PaymentListItem[],
   query: string,
+  locale: Locale = "en",
+  strings: Strings = getStrings(locale),
 ): PaymentListItem[] {
-  const needle = query.trim().toLocaleLowerCase();
+  const needle = query.trim().toLocaleLowerCase(locale);
   if (!needle) return [...payments];
 
   return payments.filter((payment) =>
     [
       payment.customerName ?? "",
       payment.reference ?? "",
-      paymentMethodLabel(payment.method),
+      paymentMethodLabel(payment.method, strings),
     ]
       .join(" ")
-      .toLocaleLowerCase()
+      .toLocaleLowerCase(locale)
       .includes(needle),
   );
 }
 
-export function paymentMethodLabel(method: PaymentMethod): string {
+export function paymentMethodLabel(
+  method: PaymentMethod,
+  strings: Strings = getStrings("en"),
+): string {
   return strings.payments.methods[method];
 }

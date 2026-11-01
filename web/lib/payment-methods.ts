@@ -4,7 +4,8 @@ import type {
   ReceivingAccount,
   ReceivingAccountType,
 } from "@/lib/api/types";
-import { strings } from "@/lib/strings";
+import { getStrings } from "@/lib/i18n";
+import type { Strings } from "@/lib/i18n/types";
 
 export const PAYMENT_METHODS: readonly PaymentMethod[] = [
   "Cash",
@@ -37,6 +38,7 @@ export function isInvoicePaymentMethod(
 
 export function paymentMethodLabel(
   method: PaymentMethod | string | null | undefined,
+  strings: Strings = getStrings("en"),
 ): string {
   if (isPaymentMethod(method)) return strings.payments.methods[method];
   return method || strings.payments.noReference;

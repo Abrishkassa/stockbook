@@ -1,3 +1,5 @@
+import type { Locale } from "./i18n/types";
+
 export const ADDIS_TIME_ZONE = "Africa/Addis_Ababa";
 
 // Ethiopia has used UTC+3 all year since 1942, with no daylight-saving change. A fixed
@@ -20,6 +22,21 @@ const MONTHS = [
   "Dec",
 ] as const;
 
+/**
+ * Amharic month names come from Intl, but the calendar stays Gregorian and the day-first
+ * order stays the same as English. English keeps the hand-written short names so its
+ * output does not change.
+ */
+function monthName(monthIndex: number, locale: Locale): string {
+  if (locale === "en") return MONTHS[monthIndex];
+  const date = new Date(Date.UTC(2026, monthIndex, 1));
+  return new Intl.DateTimeFormat("am-ET", {
+    month: "short",
+    timeZone: "UTC",
+    calendar: "gregory",
+  }).format(date);
+}
+
 export function addisToday(now: Date = new Date()): string {
   const addis = new Date(now.getTime() + ADDIS_OFFSET_MS);
   const year = addis.getUTCFullYear();
@@ -29,23 +46,29 @@ export function addisToday(now: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
-export function formatAddisDate(date: string): string {
+export function formatAddisDate(date: string, locale: Locale = "en"): string {
   const [year, month, day] = date.split("-").map(Number);
 
-  return `${day} ${MONTHS[month - 1]} ${year}`;
+  return `${day} ${monthName(month - 1, locale)} ${year}`;
 }
 
-export function formatAddisShortDate(date: string): string {
+export function formatAddisShortDate(
+  date: string,
+  locale: Locale = "en",
+): string {
   const [, month, day] = date.split("-").map(Number);
 
-  return `${day} ${MONTHS[month - 1]}`;
+  return `${day} ${monthName(month - 1, locale)}`;
 }
 
-export function formatAddisDateTime(value: string | Date): string {
+export function formatAddisDateTime(
+  value: string | Date,
+  locale: Locale = "en",
+): string {
   const date = typeof value === "string" ? new Date(value) : value;
   const addis = new Date(date.getTime() + ADDIS_OFFSET_MS);
   const day = addis.getUTCDate();
-  const month = MONTHS[addis.getUTCMonth()];
+  const month = monthName(addis.getUTCMonth(), locale);
   const year = addis.getUTCFullYear();
   const hours = String(addis.getUTCHours()).padStart(2, "0");
   const minutes = String(addis.getUTCMinutes()).padStart(2, "0");

@@ -1,4 +1,4 @@
-import { strings } from "./strings";
+import { getStrings, type Locale } from "./i18n";
 
 type MoneyValue = number | string;
 
@@ -43,8 +43,12 @@ export function formatEtbAmount(value: MoneyValue): string {
   return `${negative ? "-" : ""}${groupThousands(whole)}.${fraction}`;
 }
 
-export function formatEtb(value: MoneyValue): string {
-  return `${formatEtbAmount(value)} ${strings.currency}`;
+/**
+ * Money keeps Western digits and thousands separators in every language. Only the
+ * suffix changes, so "12,000.00 ETB" becomes "12,000.00 ብር".
+ */
+export function formatEtb(value: MoneyValue, locale: Locale = "en"): string {
+  return `${formatEtbAmount(value)} ${getStrings(locale).money.suffix}`;
 }
 
 /**
@@ -52,11 +56,19 @@ export function formatEtb(value: MoneyValue): string {
  * as 0.1 + 0.2 becomes 0.30 instead of 0.30000000000000004.
  */
 export function sumEtb(...values: MoneyValue[]): string {
+  return `${sumEtbAmount(...values)} ETB`;
+}
+
+export function sumEtbFor(locale: Locale, ...values: MoneyValue[]): string {
+  return `${sumEtbAmount(...values)} ${getStrings(locale).money.suffix}`;
+}
+
+function sumEtbAmount(...values: MoneyValue[]): string {
   const total = values.reduce((sum, value) => sum + toCents(value), 0n);
   const negative = total < 0n;
   const absolute = negative ? -total : total;
   const whole = (absolute / 100n).toString();
   const fraction = (absolute % 100n).toString().padStart(2, "0");
 
-  return `${negative ? "-" : ""}${groupThousands(whole)}.${fraction} ${strings.currency}`;
+  return `${negative ? "-" : ""}${groupThousands(whole)}.${fraction}`;
 }

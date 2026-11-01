@@ -1,5 +1,7 @@
 import type { Role } from "@/lib/api/types";
 import type { IconName } from "@/components/icons";
+import type { Strings } from "@/lib/i18n/types";
+import { getStrings } from "@/lib/i18n";
 import {
   ALL_ROLES,
   OWNER_ACCOUNTANT,
@@ -9,7 +11,6 @@ import {
   OWNER_WAREHOUSE_ACCOUNTANT,
   ROLES,
 } from "@/lib/roles";
-import { strings } from "@/lib/strings";
 
 export type NavLink = {
   href: string;
@@ -30,129 +31,140 @@ export type NavEntry =
   | { kind: "link"; link: NavLink }
   | { kind: "group"; group: NavGroup };
 
-const CUSTOMERS: NavLink = {
-  href: "/customers",
-  label: strings.nav.customers,
-  icon: "customers",
-  roles: OWNER_SALES_ACCOUNTANT,
+type NavDefinitions = {
+  customers: NavLink;
+  stockGroup: NavGroup;
+  reportsGroup: NavGroup;
+  settingsGroup: NavGroup;
+  headLinks: NavLink[];
 };
 
-const STOCK_GROUP: NavGroup = {
-  id: "stock",
-  label: strings.nav.stock,
-  icon: "stock",
-  roles: ALL_ROLES,
-  children: [
-    {
-      href: "/stock/new",
-      label: strings.nav.addProduct,
-      icon: "add-product",
-      roles: OWNER_WAREHOUSE,
-    },
-    {
-      href: "/stock",
-      label: strings.nav.productList,
-      icon: "product-list",
-      roles: ALL_ROLES,
-    },
-    {
-      href: "/stock/receive",
-      label: strings.nav.receive,
-      icon: "receive",
-      roles: OWNER_WAREHOUSE,
-    },
-    {
-      href: "/stock/adjust",
-      label: strings.nav.adjust,
-      icon: "adjust",
-      roles: OWNER_WAREHOUSE,
-    },
-  ],
-};
+/** Labels are resolved per render so a language switch never leaves a stale menu. */
+function definitions(strings: Strings): NavDefinitions {
+  const customers: NavLink = {
+    href: "/customers",
+    label: strings.nav.customers,
+    icon: "customers",
+    roles: OWNER_SALES_ACCOUNTANT,
+  };
 
-const REPORTS_GROUP: NavGroup = {
-  id: "stock-reports",
-  label: strings.nav.stockReports,
-  icon: "reports",
-  roles: ALL_ROLES,
-  children: [
-    {
-      href: "/stock/balance",
-      label: strings.nav.stockBalance,
-      icon: "balance",
-      roles: ALL_ROLES,
-    },
-    {
-      href: "/stock/movements",
-      label: strings.nav.movements,
-      icon: "movements",
-      roles: OWNER_WAREHOUSE_ACCOUNTANT,
-    },
-    {
-      href: "/stock/bin-card",
-      label: strings.nav.binCard,
-      icon: "bin-card",
-      roles: ALL_ROLES,
-    },
-  ],
-};
-
-const SETTINGS_GROUP: NavGroup = {
-  id: "settings",
-  label: strings.nav.settings,
-  icon: "settings",
-  roles: [ROLES.owner],
-  children: [
-    {
-      href: "/settings/users",
-      label: strings.nav.users,
-      icon: "users",
-      roles: [ROLES.owner],
-    },
-    {
-      href: "/settings/accounts",
-      label: strings.nav.accounts,
-      icon: "accounts",
-      roles: [ROLES.owner],
-    },
-  ],
-};
-
-const HEAD_LINKS: readonly NavLink[] = [
-  {
-    href: "/",
-    label: strings.nav.home,
-    icon: "home",
+  const stockGroup: NavGroup = {
+    id: "stock",
+    label: strings.nav.stock,
+    icon: "stock",
     roles: ALL_ROLES,
-  },
-  {
-    href: "/sale",
-    label: strings.nav.sale,
-    icon: "sale",
-    roles: OWNER_SALES,
-  },
-  {
-    href: "/collections",
-    label: strings.nav.collections,
-    icon: "collections",
-    roles: OWNER_SALES_ACCOUNTANT,
-  },
-  {
-    href: "/invoices",
-    label: strings.nav.invoices,
-    icon: "invoices",
-    roles: OWNER_SALES_ACCOUNTANT,
-  },
-  {
-    href: "/payments",
-    label: strings.nav.payments,
-    icon: "payments",
-    roles: OWNER_ACCOUNTANT,
-  },
-  CUSTOMERS,
-];
+    children: [
+      {
+        href: "/stock/new",
+        label: strings.nav.addProduct,
+        icon: "add-product",
+        roles: OWNER_WAREHOUSE,
+      },
+      {
+        href: "/stock",
+        label: strings.nav.productList,
+        icon: "product-list",
+        roles: ALL_ROLES,
+      },
+      {
+        href: "/stock/receive",
+        label: strings.nav.receive,
+        icon: "receive",
+        roles: OWNER_WAREHOUSE,
+      },
+      {
+        href: "/stock/adjust",
+        label: strings.nav.adjust,
+        icon: "adjust",
+        roles: OWNER_WAREHOUSE,
+      },
+    ],
+  };
 
-const TAIL_LINKS: readonly NavLink[] = [];
+  const reportsGroup: NavGroup = {
+    id: "stock-reports",
+    label: strings.nav.stockReports,
+    icon: "reports",
+    roles: ALL_ROLES,
+    children: [
+      {
+        href: "/stock/balance",
+        label: strings.nav.stockBalance,
+        icon: "balance",
+        roles: ALL_ROLES,
+      },
+      {
+        href: "/stock/movements",
+        label: strings.nav.movements,
+        icon: "movements",
+        roles: OWNER_WAREHOUSE_ACCOUNTANT,
+      },
+      {
+        href: "/stock/bin-card",
+        label: strings.nav.binCard,
+        icon: "bin-card",
+        roles: ALL_ROLES,
+      },
+    ],
+  };
+
+  const settingsGroup: NavGroup = {
+    id: "settings",
+    label: strings.nav.settings,
+    icon: "settings",
+    roles: [ROLES.owner],
+    children: [
+      {
+        href: "/settings/users",
+        label: strings.nav.users,
+        icon: "users",
+        roles: [ROLES.owner],
+      },
+      {
+        href: "/settings/accounts",
+        label: strings.nav.accounts,
+        icon: "accounts",
+        roles: [ROLES.owner],
+      },
+    ],
+  };
+
+  const headLinks: NavLink[] = [
+    {
+      href: "/",
+      label: strings.nav.home,
+      icon: "home",
+      roles: ALL_ROLES,
+    },
+    {
+      href: "/sale",
+      label: strings.nav.sale,
+      icon: "sale",
+      roles: OWNER_SALES,
+    },
+    {
+      href: "/collections",
+      label: strings.nav.collections,
+      icon: "collections",
+      roles: OWNER_SALES_ACCOUNTANT,
+    },
+    {
+      href: "/invoices",
+      label: strings.nav.invoices,
+      icon: "invoices",
+      roles: OWNER_SALES_ACCOUNTANT,
+    },
+    {
+      href: "/payments",
+      label: strings.nav.payments,
+      icon: "payments",
+      roles: OWNER_ACCOUNTANT,
+    },
+    customers,
+  ];
+
+  return { customers, stockGroup, reportsGroup, settingsGroup, headLinks };
+}
 
 /** Phone bottom-bar entries, before role filtering. Everything else lives under "More". */
 const PHONE_PRIMARY_HREFS = ["/", "/sale", "/customers", "/stock"] as const;
@@ -187,22 +199,23 @@ function groupsForRole(
  * The whole menu for one role. Hiding items is a convenience only: every page calls
  * requireSession again, so the backend still decides what a role may read.
  */
-export function navEntriesForRole(role: Role | null): NavEntry[] {
+export function navEntriesForRole(
+  role: Role | null,
+  strings: Strings = getStrings("en"),
+): NavEntry[] {
   if (role === null) return [];
 
+  const { stockGroup, reportsGroup, settingsGroup, headLinks } =
+    definitions(strings);
   const entries: NavEntry[] = [];
 
-  for (const link of HEAD_LINKS) {
+  for (const link of headLinks) {
     if (allowed(role, link.roles)) entries.push({ kind: "link", link });
   }
 
-  for (const group of [STOCK_GROUP, REPORTS_GROUP, SETTINGS_GROUP]) {
+  for (const group of [stockGroup, reportsGroup, settingsGroup]) {
     const [filtered] = groupsForRole([group], role);
     if (filtered) entries.push({ kind: "group", group: filtered });
-  }
-
-  for (const link of linksForRole(TAIL_LINKS, role)) {
-    entries.push({ kind: "link", link });
   }
 
   return entries;
@@ -226,8 +239,11 @@ function flattenHrefs(entries: NavEntry[]): string[] {
  * Phone navigation keeps four text links in the bottom bar. "More" lists every other
  * item the role may use, with the same groups as the desktop rail.
  */
-export function phoneNavForRole(role: Role | null): PhoneNav {
-  const entries = navEntriesForRole(role);
+export function phoneNavForRole(
+  role: Role | null,
+  strings: Strings = getStrings("en"),
+): PhoneNav {
+  const entries = navEntriesForRole(role, strings);
   const primarySet = new Set<string>(PHONE_PRIMARY_HREFS);
 
   const topLinks = entries.flatMap((entry) =>
