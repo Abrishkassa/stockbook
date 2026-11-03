@@ -369,6 +369,27 @@ export function toCopyText(
   return [headers, ...rows].map((row) => row.join("\t")).join("\n");
 }
 
+export type ReportExport = {
+  cells: string[][];
+  copyText: string;
+  csv: string;
+  rowCount: number;
+};
+
+/** Exports always receive every report row, never the current page slice. */
+export function reportExport(
+  headers: readonly string[],
+  rows: readonly ReportRow[],
+): ReportExport {
+  const cells = rows.map((row) => row.cells);
+  return {
+    cells,
+    copyText: toCopyText(headers, cells),
+    csv: toCsv(headers, cells),
+    rowCount: cells.length,
+  };
+}
+
 /* -------------------------------------------------------- search / sort */
 
 export function filterReportRows(

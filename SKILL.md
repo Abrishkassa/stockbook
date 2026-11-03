@@ -51,6 +51,11 @@ Hierarchy (the screen must not look like a newspaper):
 ## Screens and states
 Every screen has loading, empty and error states. Empty states say the next action. Build order: login, Today, customers and ledger, record payment, new sale, stock and items, invoice history. Before each screen write one sentence: its one job, and the API calls it uses.
 
+## Density and layout (permanent rule)
+Desktop xl (1280px and up): page title 22px; card heading and body 14px; table cells 13px; labels and hints 12px; pills 11-12px; nothing under 11px. Key numbers 28px; Today's Owed hero 34px. All money and quantities are tabular and right-aligned in tables.
+Controls use `min-height`: inputs and selects 34px, primary actions 40-42px, row actions 28px, segmented controls and pagination 30px. Table headers are 34px and rows 38px; cart lines 42px. Page padding is 16px, card padding 12px with a 12px radius and 1px border. Gaps are 8-12px. A page header is one 38-40px row: title, 12px muted hint, actions on the right. Filters, sale type and customer sit in one about-58px horizontal strip.
+Phone keeps 16px inputs and 44px touch targets, with the same compact padding. Every work screen must fit a 1366x600 window without page scroll; dashboards and ledgers keep their primary content above the fold. Long lists use the shared paginated DataTable (5-15 rows, computed from available height with ResizeObserver, about 6 on phones); a table never gets its own scrollbar. Reports paginate on screen, but Copy, CSV and Print always include every row and print has no pagination.
+
 ## Copy
 Sentence case, plain verbs, owner words: "Who owes most", "Running low". Buttons name the action ("Save sale"); confirmations repeat it ("Sale saved"). Errors say what happened and how to fix it. All strings live in one file so Amharic can be added later. English first.
 

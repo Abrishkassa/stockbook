@@ -13,6 +13,7 @@ import {
   readBalanceFilters,
   readBinCardFilters,
   readMovementRange,
+  reportExport,
   reportTabsForRole,
   sellingUnitConversion,
   sortReportRows,
@@ -254,6 +255,21 @@ describe("csv and copy text", () => {
     const text = toCopyText(headers, [["Cement", "Damage"]]);
     expect(text).toBe("Item\tReason\nCement\tDamage");
     expect(text.startsWith("\uFEFF")).toBe(false);
+  });
+
+  it("exports every row even when the screen shows only one page", () => {
+    const reportRows = Array.from({ length: 12 }, (_, index) => ({
+      cells: [`Item ${index + 1}`, `Reason ${index + 1}`],
+    }));
+    const page = reportRows.slice(0, 5);
+    const exported = reportExport(headers, reportRows);
+
+    expect(page).toHaveLength(5);
+    expect(exported.rowCount).toBe(12);
+    expect(exported.cells).toHaveLength(12);
+    expect(exported.copyText.split("\n")).toHaveLength(13);
+    expect(exported.csv.split("\r\n")).toHaveLength(13);
+    expect(exported.copyText).toContain("Item 12\tReason 12");
   });
 });
 

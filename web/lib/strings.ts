@@ -3,6 +3,19 @@ export const strings = {
   description: "Stock, credit sales and customer debts for small distributors.",
   currency: "ETB",
   businessNameFallback: "Dev Distributor",
+  pagination: {
+    label: "Pagination",
+    showingRange: (first: number, last: number, total: number) =>
+      `Showing ${first}-${last} of ${total}`,
+    prev: "‹ Prev",
+    next: "Next ›",
+    pageOf: (page: number, total: number) => `Page ${page} of ${total}`,
+    previousPage: "Previous page",
+    nextPage: "Next page",
+    pageNumber: (page: number) => `Page ${page}`,
+    loading: "Loading rows.",
+    empty: "No rows.",
+  },
   login: {
     heading: "Log in",
     subtitle: "Log in to your business",
