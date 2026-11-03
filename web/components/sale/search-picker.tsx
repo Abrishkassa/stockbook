@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 
 export type SearchOption = {
   id: string;
@@ -11,6 +11,9 @@ export type SearchOption = {
 type SearchPickerProps = {
   inputId: string;
   label: string;
+  /** Muted note in the desktop label row, for example the customer balance. */
+  labelMeta?: string;
+  labelAction?: ReactNode;
   placeholder: string;
   query: string;
   onQueryChange: (value: string) => void;
@@ -29,6 +32,8 @@ const MAX_VISIBLE = 8;
 export function SearchPicker({
   inputId,
   label,
+  labelMeta,
+  labelAction,
   placeholder,
   query,
   onQueryChange,
@@ -68,12 +73,25 @@ export function SearchPicker({
 
   return (
     <div className="relative">
-      <label
-        htmlFor={inputId}
-        className="block text-small font-semibold text-ink"
-      >
-        {label}
-      </label>
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <label
+          htmlFor={inputId}
+          className="shrink-0 text-small font-semibold text-ink"
+        >
+          {label}
+        </label>
+        <span className="flex min-w-0 items-center gap-1.5">
+          {labelMeta ? (
+            <span
+              className="hidden min-w-0 truncate text-small font-normal text-muted xl:block"
+              title={labelMeta}
+            >
+              {labelMeta}
+            </span>
+          ) : null}
+          {labelAction}
+        </span>
+      </div>
       <input
         ref={inputRef}
         id={inputId}

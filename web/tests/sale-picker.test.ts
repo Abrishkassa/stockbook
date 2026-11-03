@@ -5,14 +5,20 @@ import {
   MAX_PAGE_SIZE,
   MIN_PAGE_SIZE,
   addItemToCart,
+  cartEnterTarget,
   defaultUnitForItem,
   filterProducts,
+  invalidQuantityLineCount,
   pageAfterSearch,
   pageCount,
   pageItems,
   pageRangeText,
   pageSizeForHeight,
   quantityInputValue,
+  quantityIsValid,
+  quantityNeededMessage,
+  saleSaveDisabled,
+  stockBelowZero,
 } from "../lib/sale-picker";
 import type { SaleLineValues } from "../lib/sale";
 
@@ -132,7 +138,7 @@ describe("add to cart", () => {
     expect(defaultUnitForItem(item({ sellingUnits: [] }))).toBe("kg");
   });
 
-  it("adds a line with quantity one and the matching last price", () => {
+  it("adds a line with an empty quantity and the matching last price", () => {
     const lines = addItemToCart([], item(), [price()]);
 
     expect(lines).toEqual([
@@ -140,10 +146,27 @@ describe("add to cart", () => {
         itemId: "item-cement",
         itemQuery: "Cement 50kg",
         unit: "bag",
-        quantity: "1",
+        quantity: "",
         unitPrice: "700",
       },
     ]);
+  });
+
+  it("increments an empty line to one", () => {
+    const existing: SaleLineValues[] = [
+      {
+        itemId: "item-cement",
+        itemQuery: "Cement 50kg",
+        unit: "bag",
+        quantity: "",
+        unitPrice: "700",
+      },
+    ];
+
+    const lines = addItemToCart(existing, item(), [price()]);
+
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.quantity).toBe("1");
   });
 
   it("increments the quantity when the product is already in the cart", () => {
@@ -179,5 +202,70 @@ describe("add to cart", () => {
     expect(quantityInputValue(1000n)).toBe("1");
     expect(quantityInputValue(1500n)).toBe("1.5");
     expect(quantityInputValue(1_000_000n)).toBe("1000");
+  });
+});
+
+describe("cart quantity rules", () => {
+  it("rejects empty, zero and malformed quantities", () => {
+    expect(quantityIsValid("")).toBe(false);
+    expect(quantityIsValid("0")).toBe(false);
+    expect(quantityIsValid("not a number")).toBe(false);
+    expect(quantityIsValid("0.001")).toBe(true);
+    expect(quantityIsValid("2")).toBe(true);
+  });
+
+  it("counts invalid lines and writes the N-lines message", () => {
+    expect(
+      invalidQuantityLineCount([
+        { quantity: "" },
+        { quantity: "1" },
+        { quantity: "0" },
+      ]),
+    ).toBe(2);
+    expect(quantityNeededMessage(2)).toBe(
+      "Enter a quantity on 2 lines to save.",
+    );
+    expect(quantityNeededMessage(1)).toBe(
+      "Enter a quantity on 1 line to save.",
+    );
+  });
+
+  it("disables saving for invalid quantities and other blocked states", () => {
+    const ready = {
+      isSubmitting: false,
+      saved: false,
+      itemCount: 1,
+      lastPriceLoading: false,
+      invalidQuantityLines: 0,
+    };
+
+    expect(saleSaveDisabled(ready)).toBe(false);
+    expect(
+      saleSaveDisabled({ ...ready, invalidQuantityLines: 2 }),
+    ).toBe(true);
+    expect(saleSaveDisabled({ ...ready, lastPriceLoading: true })).toBe(true);
+    expect(saleSaveDisabled({ ...ready, isSubmitting: true })).toBe(true);
+    expect(saleSaveDisabled({ ...ready, saved: true })).toBe(true);
+    expect(saleSaveDisabled({ ...ready, itemCount: 0 })).toBe(true);
+  });
+
+  it("moves Enter from quantity to price and on to the next quantity", () => {
+    expect(cartEnterTarget("quantity", 0, 2)).toEqual({
+      index: 0,
+      field: "price",
+    });
+    expect(cartEnterTarget("price", 0, 2)).toEqual({
+      index: 1,
+      field: "quantity",
+    });
+    expect(cartEnterTarget("price", 1, 2)).toBeNull();
+    expect(cartEnterTarget("quantity", 4, 2)).toBeNull();
+  });
+
+  it("flags stock below zero only for a negative preview", () => {
+    expect(stockBelowZero(-1n)).toBe(true);
+    expect(stockBelowZero(0n)).toBe(false);
+    expect(stockBelowZero(1000n)).toBe(false);
+    expect(stockBelowZero(null)).toBe(false);
   });
 });

@@ -76,13 +76,18 @@
   /* Sale screen measured from the reference board (1366x600). */
   --spacing-sale-header: 2.5rem;
   --spacing-sale-search: 16.25rem;
+  --spacing-sale-strip: 3.625rem;
   --spacing-sale-gap: 0.875rem;
-  --spacing-cart: 23.75rem;
+  --spacing-cart: 29.375rem;
   --spacing-cart-pad: 0.75rem;
   --spacing-cart-gap: 0.5rem;
+  --spacing-cart-line: 2.625rem;
   --spacing-add: 1.75rem;
   --spacing-add-col: 6rem;
-  --spacing-cart-qty: 3.5rem;
+  --spacing-cart-qty: 3.375rem;
+  --spacing-cart-unit: 4rem;
+  --spacing-cart-price: 4.875rem;
+  --spacing-cart-total: 5.25rem;
   --spacing-remove: 1.75rem;
   --spacing-pager: 2.875rem;
   --spacing-page-button: 1.875rem;

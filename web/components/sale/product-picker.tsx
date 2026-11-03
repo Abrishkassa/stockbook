@@ -46,22 +46,23 @@ function AddButton({
   line: SaleLineValues | undefined;
   onAdd: (item: ItemListItem) => void;
 }) {
+  const inCart = line !== undefined;
   const quantity = line?.quantity.trim() ?? "";
-  const label = quantity
-    ? strings.sale.picker.inCart(quantity)
+  const label = inCart
+    ? strings.sale.picker.inCart(quantity || "0")
     : strings.sale.picker.add;
 
   return (
     <button
       type="button"
       aria-label={
-        quantity
+        inCart
           ? strings.sale.picker.addAnother(item.name)
           : strings.sale.picker.addToCart(item.name)
       }
       onClick={() => onAdd(item)}
       className={`${addButtonClass} ${
-        quantity
+        inCart
           ? "border-primary/30 bg-primary-tint text-primary hover:border-primary/60"
           : "border-primary/40 bg-card text-primary hover:bg-primary-tint"
       }`}

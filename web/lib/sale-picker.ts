@@ -157,10 +157,81 @@ export function incrementQuantity(value: string): string {
   return quantityInputValue((parsed ?? 0n) + 1000n);
 }
 
+/** Empty, zero and unreadable quantities cannot be saved. */
+export function quantityIsValid(value: string): boolean {
+  const parsed = parseQuantity(value);
+  return parsed !== null && parsed > 0n;
+}
+
+export function invalidQuantityLineCount(
+  lines: readonly Pick<SaleLineValues, "quantity">[],
+): number {
+  return lines.filter((line) => !quantityIsValid(line.quantity)).length;
+}
+
+export function quantityNeededMessage(count: number): string {
+  return strings.sale.quantityNeeded(count);
+}
+
+export type SaleSaveState = {
+  isSubmitting: boolean;
+  saved: boolean;
+  itemCount: number;
+  lastPriceLoading: boolean;
+  invalidQuantityLines: number;
+};
+
+export function saleSaveDisabled({
+  isSubmitting,
+  saved,
+  itemCount,
+  lastPriceLoading,
+  invalidQuantityLines,
+}: SaleSaveState): boolean {
+  return (
+    isSubmitting ||
+    saved ||
+    itemCount === 0 ||
+    lastPriceLoading ||
+    invalidQuantityLines > 0
+  );
+}
+
+export type CartFocusField = "quantity" | "price";
+
+export type CartFocusTarget = {
+  index: number;
+  field: CartFocusField;
+};
+
+/** Enter moves quantity to price on the same line, then price to the next quantity. */
+export function cartEnterTarget(
+  field: CartFocusField,
+  index: number,
+  lineCount: number,
+): CartFocusTarget | null {
+  if (index < 0 || index >= lineCount) return null;
+  if (field === "quantity") return { index, field: "price" };
+  return index + 1 < lineCount
+    ? { index: index + 1, field: "quantity" }
+    : null;
+}
+
+export function stockBelowZero(
+  stockLeftMilli: bigint | null | undefined,
+): boolean {
+  return (
+    stockLeftMilli !== null &&
+    stockLeftMilli !== undefined &&
+    stockLeftMilli < 0n
+  );
+}
+
 /**
  * Add a product to the cart. One line per product: a second press increments the
- * quantity. The price is prefilled only when the last-price unit matches the default
- * unit, so a per-kg price is never pasted into a per-bag line.
+ * quantity. New lines start empty so the quantity is always a deliberate entry.
+ * The price is prefilled only when the last-price unit matches the default unit,
+ * so a per-kg price is never pasted into a per-bag line.
  */
 export function addItemToCart(
   lines: readonly SaleLineValues[],
@@ -193,7 +264,7 @@ export function addItemToCart(
       itemId: item.id,
       itemQuery: item.name,
       unit,
-      quantity: "1",
+      quantity: "",
       unitPrice,
     },
   ];

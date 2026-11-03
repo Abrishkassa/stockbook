@@ -80,6 +80,12 @@ export const strings = {
       addAnother: (name: string) => `Add another ${name} to the cart`,
     },
     cartTitle: (count: number) => `Cart (${count})`,
+    cartHint: "Tab moves quantity → price → next line",
+    quantityNeeded: (count: number) =>
+      `Enter a quantity on ${count} ${count === 1 ? "line" : "lines"} to save.`,
+    belowZero: "below zero",
+    leftInStock: (quantity: string, unit: string) =>
+      `left: ${quantity} ${unit}`,
     cartEmpty: "No products yet. Pick from the list.",
     removeLine: (name: string) => `Remove ${name}`,
     walkIn: "Walk-in",

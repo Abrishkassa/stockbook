@@ -1,7 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import {
   useFieldArray,
   useForm,
@@ -37,7 +43,14 @@ import {
 } from "@/lib/sale";
 import {
   addItemToCart,
+  cartEnterTarget,
+  invalidQuantityLineCount,
   pageAfterSearch,
+  quantityIsValid,
+  quantityNeededMessage,
+  saleSaveDisabled,
+  stockBelowZero,
+  type CartFocusField,
 } from "@/lib/sale-picker";
 import {
   formatCentsEtb,
@@ -90,6 +103,8 @@ export function SaleScreen({
   >({});
   const [autoPrices, setAutoPrices] = useState<Record<string, AutoPrice>>({});
   const autoPricesRef = useRef<Record<string, AutoPrice>>({});
+  const cartListRef = useRef<HTMLDivElement>(null);
+  const previousLineCount = useRef(0);
 
   const {
     register,
@@ -154,10 +169,28 @@ export function SaleScreen({
   const selectedCustomer = customers.find(
     (customer) => customer.id === customerId,
   );
+  const customerOwes = selectedCustomer
+    ? strings.sale.currentlyOwes(formatEtb(selectedCustomer.balanceOwed))
+    : undefined;
+  const customerMeta = selectedCustomer
+    ? [
+        customerOwes,
+        selectedCustomer.creditLimit === null
+          ? strings.customers.noCreditLimit
+          : strings.customers.creditLimit(
+              formatEtb(selectedCustomer.creditLimit),
+            ),
+      ].join(" · ")
+    : undefined;
   const preview = useMemo(
     () => buildSalePreview(values, items),
     [items, values],
   );
+  const invalidQuantityLines = invalidQuantityLineCount(values.lines);
+  const quantityMessage =
+    invalidQuantityLines > 0
+      ? quantityNeededMessage(invalidQuantityLines)
+      : null;
 
   const cachedCustomerPrices = customerId
     ? customerPrices[customerId]
@@ -340,6 +373,26 @@ export function SaleScreen({
     };
   }, [reviewOpen]);
 
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 80rem)");
+
+    function closeOnDesktop(event: MediaQueryListEvent) {
+      if (event.matches) setReviewOpen(false);
+    }
+
+    media.addEventListener("change", closeOnDesktop);
+    return () => media.removeEventListener("change", closeOnDesktop);
+  }, []);
+
+  useEffect(() => {
+    const previous = previousLineCount.current;
+    previousLineCount.current = fields.length;
+    if (fields.length <= previous) return;
+
+    const list = cartListRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [fields.length]);
+
   const customerOptions: SearchOption[] = customers.map((customer) => ({
     id: customer.id,
     label: customer.name,
@@ -472,7 +525,7 @@ export function SaleScreen({
       if (index >= 0) {
         setValue(
           `lines.${index}.quantity`,
-          nextLines[index]?.quantity ?? "1",
+          nextLines[index]?.quantity ?? "",
           { shouldDirty: true, shouldValidate: true },
         );
         clearErrors(`lines.${index}.quantity`);
@@ -507,13 +560,259 @@ export function SaleScreen({
     clearErrors("customerId");
   }
 
-  const saveDisabled =
-    isSubmitting || saved || items.length === 0 || lastPriceLoading;
+  const saveDisabled = saleSaveDisabled({
+    isSubmitting,
+    saved,
+    itemCount: items.length,
+    lastPriceLoading,
+    invalidQuantityLines,
+  });
   const saveLabel = saved
     ? strings.sale.saved
     : isSubmitting
       ? strings.sale.saving
       : strings.sale.save;
+
+  const lineErrorMessages = fields.flatMap((_, index) => {
+    const lineErrors = errors.lines?.[index];
+    const itemName =
+      items.find((item) => item.id === values.lines[index]?.itemId)?.name ??
+      strings.sale.picker.product;
+    const messages = [
+      lineErrors?.itemId?.message,
+      lineErrors?.unit?.message,
+      lineErrors?.quantity?.message,
+      lineErrors?.unitPrice?.message,
+    ].filter((message): message is string => Boolean(message));
+    return messages.map((message) => `${itemName}: ${message}`);
+  });
+
+  function moveCartFocus(index: number, field: CartFocusField) {
+    const fieldId = fields[index]?.id;
+    if (!fieldId) return;
+
+    const input = document.getElementById(`sale-${field}-${fieldId}`);
+    if (input instanceof HTMLInputElement) {
+      input.focus();
+      input.select();
+    }
+  }
+
+  function handleCartEnter(
+    event: ReactKeyboardEvent<HTMLInputElement>,
+    index: number,
+    field: CartFocusField,
+  ) {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+
+    const target = cartEnterTarget(field, index, fields.length);
+    if (target) moveCartFocus(target.index, target.field);
+  }
+
+  const checkoutFields = (
+    <div className="flex min-w-0 flex-col gap-3 xl:flex-row xl:items-center xl:gap-3">
+      <div className="min-w-0 shrink-0 xl:order-1 xl:w-36">
+        <span className="hidden text-small font-semibold text-ink xl:block">
+          {strings.sale.typeLabel}
+        </span>
+        <div
+          role="radiogroup"
+          aria-label={strings.sale.typeLabel}
+          className="grid h-touch grid-cols-2 gap-0.5 rounded-control bg-page p-0.5 xl:mt-1 xl:h-control-compact"
+        >
+          {[SALE_TYPES.cash, SALE_TYPES.credit].map((type) => (
+            <label key={type} className="relative">
+              <input
+                type="radio"
+                value={type}
+                className="peer sr-only"
+                {...register("type", {
+                  onChange: () => clearErrors(["type", "customerId"]),
+                })}
+              />
+              <span className="flex h-full cursor-pointer items-center justify-center rounded-control border border-transparent text-small font-bold text-muted peer-checked:border-line peer-checked:bg-card peer-checked:text-primary peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-primary peer-focus-visible:outline-offset-2">
+                {type === SALE_TYPES.cash
+                  ? strings.sale.cash
+                  : strings.sale.credit}
+              </span>
+            </label>
+          ))}
+        </div>
+        {errors.type?.message ? (
+          <p className="mt-1 text-small text-danger">{errors.type.message}</p>
+        ) : null}
+      </div>
+
+      {saleType === SALE_TYPES.cash ? (
+        <div className="grid min-w-0 gap-1.5 xl:contents">
+          <div className="grid grid-cols-2 gap-1.5 xl:contents">
+            <div className="min-w-0 xl:order-3 xl:flex-1">
+              <label
+                htmlFor="sale-payment-method"
+                className="block text-small font-semibold text-ink"
+              >
+                {strings.sale.paymentMethodLabel}
+              </label>
+              <select
+                id="sale-payment-method"
+                className={`${compactField} mt-1`}
+                aria-invalid={errors.paymentMethod ? "true" : "false"}
+                {...register("paymentMethod", {
+                  onChange: () => {
+                    setValue("receivingAccountId", "", {
+                      shouldDirty: true,
+                    });
+                    clearErrors([
+                      "receivingAccountId",
+                      "paymentReference",
+                    ]);
+                  },
+                })}
+              >
+                {INVOICE_PAYMENT_METHODS.map((method) => (
+                  <option key={method} value={method}>
+                    {paymentMethodLabel(method)}
+                  </option>
+                ))}
+              </select>
+              {errors.paymentMethod?.message ? (
+                <p className="mt-1 text-small text-danger">
+                  {errors.paymentMethod.message}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="min-w-0 xl:order-5 xl:flex-[1.1]">
+              <label
+                htmlFor="sale-payment-reference"
+                className="block text-small font-semibold text-ink"
+              >
+                {strings.sale.paymentReferenceLabel}
+              </label>
+              <input
+                id="sale-payment-reference"
+                type="text"
+                autoComplete="off"
+                maxLength={100}
+                placeholder={strings.sale.paymentReferencePlaceholder}
+                className={`${compactField} mt-1`}
+                aria-invalid={errors.paymentReference ? "true" : "false"}
+                {...register("paymentReference")}
+              />
+              {errors.paymentReference?.message ? (
+                <p className="mt-1 text-small text-danger">
+                  {errors.paymentReference.message}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          {paymentMethod !== "Cash" ? (
+            <div className="min-w-0 xl:order-4 xl:flex-1">
+              <label
+                htmlFor="sale-receiving-account"
+                className="block text-small font-semibold text-ink"
+              >
+                {strings.sale.receivingAccountLabel}
+              </label>
+              <select
+                id="sale-receiving-account"
+                className={`${compactField} mt-1`}
+                aria-invalid={
+                  errors.receivingAccountId ? "true" : "false"
+                }
+                {...register("receivingAccountId")}
+              >
+                <option value="">
+                  {strings.sale.receivingAccountPlaceholder}
+                </option>
+                {methodAccounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {[account.name, account.accountNumber]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </option>
+                ))}
+              </select>
+              {errors.receivingAccountId?.message ? (
+                <p className="mt-1 text-small text-danger">
+                  {errors.receivingAccountId.message}
+                </p>
+              ) : null}
+              {methodAccounts.length === 0 ? (
+                <p className="mt-1 text-small font-semibold text-warning-text">
+                  {strings.sale.noActiveAccounts(
+                    paymentMethodLabel(paymentMethod),
+                  )}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="min-w-0 xl:order-2 xl:flex-[2]">
+        {customers.length === 0 && saleType === SALE_TYPES.credit ? (
+          <div
+            className="rounded-control border border-warning-text/30 bg-warning-bg p-2 text-small text-warning-text"
+            role="status"
+          >
+            {strings.sale.customerMissing}
+          </div>
+        ) : (
+          <SearchPicker
+            inputId="sale-customer"
+            label={strings.sale.customerLabel}
+            labelMeta={customerMeta}
+            labelAction={
+              selectedCustomer ? (
+                <button
+                  type="button"
+                  aria-label={strings.sale.clearCustomer}
+                  onClick={clearCustomer}
+                  className="hidden shrink-0 rounded-control px-1 text-small font-semibold text-primary xl:inline-flex"
+                >
+                  {strings.sale.walkIn}
+                </button>
+              ) : undefined
+            }
+            placeholder={
+              saleType === SALE_TYPES.cash
+                ? strings.sale.walkIn
+                : strings.sale.customerPlaceholder
+            }
+            query={customerQuery}
+            onQueryChange={(value) => {
+              setCustomerQuery(value);
+              if (value !== selectedCustomer?.name) {
+                setValue("customerId", "", { shouldDirty: true });
+              }
+            }}
+            options={customerOptions}
+            selectedId={customerId}
+            onSelect={handleCustomerSelect}
+            emptyText={strings.sale.customerEmpty}
+            error={errors.customerId?.message}
+            compact
+          />
+        )}
+        {selectedCustomer ? (
+          <div className="mt-1 flex items-center justify-between gap-2 text-small text-muted xl:hidden">
+            <span className="truncate">{customerOwes}</span>
+            <button
+              type="button"
+              aria-label={strings.sale.clearCustomer}
+              onClick={clearCustomer}
+              className="shrink-0 rounded-control px-1 font-semibold text-primary"
+            >
+              {strings.sale.walkIn}
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
 
   return (
     <div className="min-h-dvh bg-page xl:fixed xl:inset-y-0 xl:left-sidebar xl:right-0 xl:z-10 xl:flex xl:h-dvh xl:flex-col xl:overflow-hidden xl:p-5">
@@ -555,300 +854,285 @@ export function SaleScreen({
       <form
         noValidate
         onSubmit={onSubmit}
-        className="mt-4 flex min-h-0 flex-1 flex-col gap-4 xl:mt-3 xl:flex-row xl:gap-sale-gap"
+        className="mt-4 flex min-h-0 flex-1 flex-col gap-4 xl:mt-3 xl:gap-3"
       >
-        <ProductPicker
-          items={items}
-          lastPrices={activeLastPrices}
-          cartLines={values.lines}
-          query={productQuery}
-          inStockOnly={inStockOnly}
-          page={productPage}
-          onAdd={handleAddItem}
-          onPageChange={setProductPage}
-        />
+        {reviewOpen ? null : (
+          <section className="hidden min-w-0 shrink-0 xl:flex xl:min-h-sale-strip xl:items-center xl:rounded-control xl:border xl:border-line xl:bg-card xl:px-3">
+            {checkoutFields}
+          </section>
+        )}
 
-        <aside
-          aria-label={reviewOpen ? strings.sale.reviewTitle : strings.sale.title}
-          role={reviewOpen ? "dialog" : undefined}
-          aria-modal={reviewOpen ? "true" : undefined}
-          className={`${
-            reviewOpen
-              ? "fixed inset-0 z-40 flex h-dvh flex-col bg-card"
-              : "hidden"
-          } xl:static xl:z-auto xl:flex xl:h-full xl:w-cart xl:shrink-0 xl:flex-col xl:rounded-card xl:border xl:border-line xl:bg-card xl:p-cart-pad`}
-        >
-          <div className="flex shrink-0 items-center justify-between border-b border-line p-4 xl:hidden">
-            <h2 className="text-body font-bold text-ink">
-              {strings.sale.reviewTitle}
-            </h2>
-            <button
-              type="button"
-              onClick={() => setReviewOpen(false)}
-              className="min-h-touch rounded-control border border-line px-3 text-small font-semibold text-muted"
-            >
-              {strings.sale.closeReview}
-            </button>
-          </div>
+        <div className="flex min-h-0 flex-1 flex-col gap-4 xl:flex-row xl:gap-sale-gap">
+          <ProductPicker
+            items={items}
+            lastPrices={activeLastPrices}
+            cartLines={values.lines}
+            query={productQuery}
+            inStockOnly={inStockOnly}
+            page={productPage}
+            onAdd={handleAddItem}
+            onPageChange={setProductPage}
+          />
 
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 xl:gap-cart-gap xl:overflow-hidden xl:p-0">
-            <div>
-              <div
-                role="radiogroup"
-                aria-label={strings.sale.typeLabel}
-                className="grid h-touch grid-cols-2 gap-0.5 rounded-control bg-page p-0.5 xl:h-control-compact"
+          <aside
+            aria-label={
+              reviewOpen ? strings.sale.reviewTitle : strings.sale.title
+            }
+            role={reviewOpen ? "dialog" : undefined}
+            aria-modal={reviewOpen ? "true" : undefined}
+            className={`${
+              reviewOpen
+                ? "fixed inset-0 z-40 flex h-dvh flex-col bg-card"
+                : "hidden"
+            } xl:static xl:z-auto xl:flex xl:h-full xl:w-cart xl:shrink-0 xl:flex-col xl:rounded-card xl:border xl:border-line xl:bg-card xl:p-cart-pad`}
+          >
+            <div className="flex shrink-0 items-center justify-between border-b border-line p-4 xl:hidden">
+              <h2 className="text-body font-bold text-ink">
+                {strings.sale.reviewTitle}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setReviewOpen(false)}
+                className="min-h-touch rounded-control border border-line px-3 text-small font-semibold text-muted"
               >
-                {[SALE_TYPES.cash, SALE_TYPES.credit].map((type) => (
-                  <label key={type} className="relative">
-                    <input
-                      type="radio"
-                      value={type}
-                      className="peer sr-only"
-                      {...register("type", {
-                        onChange: () => clearErrors(["type", "customerId"]),
-                      })}
-                    />
-                    <span className="flex h-full cursor-pointer items-center justify-center rounded-control border border-transparent text-small font-bold text-muted peer-checked:border-line peer-checked:bg-card peer-checked:text-primary peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-primary peer-focus-visible:outline-offset-2">
-                      {type === SALE_TYPES.cash
-                        ? strings.sale.cash
-                        : strings.sale.credit}
-                    </span>
-                  </label>
-                ))}
-              </div>
-              {errors.type?.message ? (
-                <p className="mt-1 text-small text-danger">
-                  {errors.type.message}
-                </p>
-              ) : null}
+                {strings.sale.closeReview}
+              </button>
             </div>
 
-            {saleType === SALE_TYPES.cash ? (
-              <div className="grid gap-1.5">
-                <div className="grid grid-cols-2 gap-1.5">
-                  <div>
-                    <label
-                      htmlFor="sale-payment-method"
-                      className="block text-small font-semibold text-ink"
-                    >
-                      {strings.sale.paymentMethodLabel}
-                    </label>
-                    <select
-                      id="sale-payment-method"
-                      className={`${compactField} mt-1`}
-                      aria-invalid={errors.paymentMethod ? "true" : "false"}
-                      {...register("paymentMethod", {
-                        onChange: () => {
-                          setValue("receivingAccountId", "", {
-                            shouldDirty: true,
-                          });
-                          clearErrors([
-                            "receivingAccountId",
-                            "paymentReference",
-                          ]);
-                        },
-                      })}
-                    >
-                      {INVOICE_PAYMENT_METHODS.map((method) => (
-                        <option key={method} value={method}>
-                          {paymentMethodLabel(method)}
-                        </option>
-                      ))}
-                    </select>
-                    {errors.paymentMethod?.message ? (
-                      <p className="mt-1 text-small text-danger">
-                        {errors.paymentMethod.message}
-                      </p>
-                    ) : null}
-                  </div>
+            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 xl:gap-cart-gap xl:overflow-hidden xl:p-0">
+              {reviewOpen ? checkoutFields : null}
 
-                  <div>
-                    <label
-                      htmlFor="sale-payment-reference"
-                      className="block text-small font-semibold text-ink"
-                    >
-                      {strings.sale.paymentReferenceLabel}
-                    </label>
-                    <input
-                      id="sale-payment-reference"
-                      type="text"
-                      autoComplete="off"
-                      maxLength={100}
-                      placeholder={strings.sale.paymentReferencePlaceholder}
-                      className={`${compactField} mt-1`}
-                      aria-invalid={
-                        errors.paymentReference ? "true" : "false"
-                      }
-                      {...register("paymentReference")}
-                    />
-                    {errors.paymentReference?.message ? (
-                      <p className="mt-1 text-small text-danger">
-                        {errors.paymentReference.message}
-                      </p>
-                    ) : null}
-                  </div>
-                </div>
-
-                {paymentMethod !== "Cash" ? (
-                  <div>
-                    <label
-                      htmlFor="sale-receiving-account"
-                      className="block text-small font-semibold text-ink"
-                    >
-                      {strings.sale.receivingAccountLabel}
-                    </label>
-                    <select
-                      id="sale-receiving-account"
-                      className={`${compactField} mt-1`}
-                      aria-invalid={
-                        errors.receivingAccountId ? "true" : "false"
-                      }
-                      {...register("receivingAccountId")}
-                    >
-                      <option value="">
-                        {strings.sale.receivingAccountPlaceholder}
-                      </option>
-                      {methodAccounts.map((account) => (
-                        <option key={account.id} value={account.id}>
-                          {[account.name, account.accountNumber]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </option>
-                      ))}
-                    </select>
-                    {errors.receivingAccountId?.message ? (
-                      <p className="mt-1 text-small text-danger">
-                        {errors.receivingAccountId.message}
-                      </p>
-                    ) : null}
-                    {methodAccounts.length === 0 ? (
-                      <p className="mt-1 text-small font-semibold text-warning-text">
-                        {strings.sale.noActiveAccounts(
-                          paymentMethodLabel(paymentMethod),
-                        )}
-                      </p>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-
-            <div>
-              {customers.length === 0 && saleType === SALE_TYPES.credit ? (
-                <div
-                  className="rounded-control border border-warning-text/30 bg-warning-bg p-2 text-small text-warning-text"
-                  role="status"
-                >
-                  {strings.sale.customerMissing}
-                </div>
-              ) : (
-                <SearchPicker
-                  inputId="sale-customer"
-                  label={strings.sale.customerLabel}
-                  placeholder={
-                    saleType === SALE_TYPES.cash
-                      ? strings.sale.walkIn
-                      : strings.sale.customerPlaceholder
-                  }
-                  query={customerQuery}
-                  onQueryChange={(value) => {
-                    setCustomerQuery(value);
-                    if (value !== selectedCustomer?.name) {
-                      setValue("customerId", "", { shouldDirty: true });
-                    }
-                  }}
-                  options={customerOptions}
-                  selectedId={customerId}
-                  onSelect={handleCustomerSelect}
-                  emptyText={strings.sale.customerEmpty}
-                  error={errors.customerId?.message}
-                  compact
-                />
-              )}
-              {selectedCustomer ? (
-                <div className="mt-1 flex items-center justify-between gap-2 text-small text-muted">
-                  <span className="truncate">
-                    {strings.sale.currentlyOwes(
-                      formatEtb(selectedCustomer.balanceOwed),
-                    )}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={strings.sale.clearCustomer}
-                    onClick={clearCustomer}
-                    className="shrink-0 rounded-control px-1 font-semibold text-primary"
+              <section
+                aria-labelledby="sale-cart-heading"
+                className="flex flex-col xl:min-h-0 xl:flex-1"
+              >
+                <div className="sticky top-0 z-10 shrink-0 bg-card pb-1">
+                  <h2
+                    id="sale-cart-heading"
+                    className="text-body font-bold text-ink"
                   >
-                    {strings.sale.walkIn}
-                  </button>
-                </div>
-              ) : null}
-            </div>
-
-            <section
-              aria-labelledby="sale-cart-heading"
-              className="flex flex-col xl:min-h-0 xl:flex-1"
-            >
-              <div className="no-scrollbar xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
-                <h2
-                  id="sale-cart-heading"
-                  className="sticky top-0 z-10 bg-card pb-1 text-body font-bold text-ink"
-                >
-                  {strings.sale.cartTitle(values.lines.length)}
-                </h2>
-
-                {fields.length === 0 ? (
-                  <p className="py-2 text-small text-muted">
-                    {strings.sale.cartEmpty}
+                    {strings.sale.cartTitle(values.lines.length)}
+                  </h2>
+                  <p className="mt-0.5 hidden truncate text-small text-muted xl:block">
+                    {strings.sale.cartHint}
                   </p>
-                ) : (
-                  <ul className="space-y-2 xl:space-y-cart-gap">
-                    {fields.map((field, index) => {
-                      const line = values.lines[index];
-                      if (!line) return null;
+                </div>
 
-                      const item = items.find(
-                        (candidate) => candidate.id === line.itemId,
-                      );
-                      const unitNames = item ? unitsForItem(item) : [];
-                      const linePreview = preview.lines[index];
-                      const lineTotal =
-                        linePreview?.cents !== null &&
-                        linePreview?.cents !== undefined
-                          ? formatCentsEtb(linePreview.cents)
-                          : "—";
-                      const stockLeft =
-                        linePreview?.stockLeftMilli !== null &&
-                        linePreview?.stockLeftMilli !== undefined &&
-                        item
-                          ? formatQuantityMilli(linePreview.stockLeftMilli)
-                          : null;
-                      const stockWarning =
-                        linePreview?.stockLeftMilli !== null &&
-                        linePreview?.stockLeftMilli !== undefined &&
-                        linePreview.stockLeftMilli < 0n;
-                      const lineErrors = errors.lines?.[index];
-                      const lineMessages = [
-                        lineErrors?.itemId?.message,
-                        lineErrors?.unit?.message,
-                        lineErrors?.quantity?.message,
-                        lineErrors?.unitPrice?.message,
-                      ].filter((message): message is string =>
-                        Boolean(message),
-                      );
-                      const itemName = item?.name ?? strings.sale.picker.product;
+                <div
+                  ref={cartListRef}
+                  className="no-scrollbar xl:min-h-0 xl:flex-1 xl:overflow-y-auto"
+                >
+                  {fields.length === 0 ? (
+                    <p className="py-2 text-small text-muted">
+                      {strings.sale.cartEmpty}
+                    </p>
+                  ) : (
+                    <ul className="space-y-2 xl:space-y-0">
+                      {fields.map((field, index) => {
+                        const line = values.lines[index];
+                        if (!line) return null;
 
-                      return (
-                        <li
-                          key={field.id}
-                          className="rounded-control border border-line bg-page/40 p-2"
-                        >
-                          <div className="flex items-start gap-1">
+                        const item = items.find(
+                          (candidate) => candidate.id === line.itemId,
+                        );
+                        const unitNames = item ? unitsForItem(item) : [];
+                        const linePreview = preview.lines[index];
+                        const lineTotal =
+                          linePreview?.cents !== null &&
+                          linePreview?.cents !== undefined
+                            ? formatCentsEtb(linePreview.cents)
+                            : "—";
+                        const stockLeft =
+                          linePreview?.stockLeftMilli !== null &&
+                          linePreview?.stockLeftMilli !== undefined &&
+                          item
+                            ? formatQuantityMilli(linePreview.stockLeftMilli)
+                            : null;
+                        const stockWarning = stockBelowZero(
+                          linePreview?.stockLeftMilli,
+                        );
+                        const stockLeftTitle =
+                          stockLeft !== null && line.unit
+                            ? strings.sale.leftInStock(stockLeft, line.unit)
+                            : undefined;
+                        const quantityInvalid = !quantityIsValid(
+                          line.quantity,
+                        );
+                        const lineErrors = errors.lines?.[index];
+                        const lineMessages = [
+                          lineErrors?.itemId?.message,
+                          lineErrors?.unit?.message,
+                          lineErrors?.quantity?.message,
+                          lineErrors?.unitPrice?.message,
+                        ].filter((message): message is string =>
+                          Boolean(message),
+                        );
+                        const itemName =
+                          item?.name ?? strings.sale.picker.product;
+
+                        return (
+                          <li
+                            key={field.id}
+                            className="relative rounded-control border border-line bg-page/40 p-2 xl:flex xl:h-cart-line xl:items-center xl:gap-1.5 xl:rounded-none xl:border-0 xl:border-b xl:border-row xl:bg-card xl:p-0 xl:last:border-0"
+                          >
                             <p
-                              className="min-w-0 flex-1 truncate text-small font-bold text-ink"
+                              className="min-h-touch min-w-0 flex-1 truncate pr-12 text-small font-bold text-ink xl:order-1 xl:min-h-0 xl:pr-0"
                               title={itemName}
                             >
                               {itemName}
                             </p>
+
+                            {stockWarning ? (
+                              <span
+                                className="hidden shrink-0 rounded-full bg-warning-bg px-1.5 py-0.5 text-small font-bold leading-none text-warning-text xl:order-2 xl:inline-flex"
+                                title={strings.sale.stockBelowZero}
+                              >
+                                {strings.sale.belowZero}
+                              </span>
+                            ) : null}
+
+                            <div className="mt-1 flex min-w-0 items-center gap-1.5 xl:contents xl:mt-0">
+                              <div className="order-1 w-14 shrink-0 xl:order-3 xl:w-cart-qty">
+                                <label
+                                  htmlFor={`sale-quantity-${field.id}`}
+                                  className="sr-only"
+                                >
+                                  {strings.sale.quantityLabel}
+                                </label>
+                                <input
+                                  id={`sale-quantity-${field.id}`}
+                                  type="text"
+                                  inputMode="decimal"
+                                  autoComplete="off"
+                                  placeholder="0"
+                                  title={stockLeftTitle}
+                                  className={`${compactField} px-1.5 text-center tabular-nums ${
+                                    quantityInvalid
+                                      ? "ring-2 ring-warning-text"
+                                      : ""
+                                  }`}
+                                  aria-invalid={
+                                    quantityInvalid ||
+                                    Boolean(lineErrors?.quantity)
+                                      ? "true"
+                                      : "false"
+                                  }
+                                  onKeyDown={(event) =>
+                                    handleCartEnter(
+                                      event,
+                                      index,
+                                      "quantity",
+                                    )
+                                  }
+                                  {...register(`lines.${index}.quantity`)}
+                                />
+                              </div>
+
+                              <div className="order-3 min-w-0 flex-[1.1] xl:order-5 xl:w-cart-price xl:flex-none">
+                                <label
+                                  htmlFor={`sale-price-${field.id}`}
+                                  className="sr-only"
+                                >
+                                  {strings.sale.priceLabel}
+                                </label>
+                                <input
+                                  id={`sale-price-${field.id}`}
+                                  type="text"
+                                  inputMode="decimal"
+                                  autoComplete="off"
+                                  placeholder="0.00"
+                                  className={`${compactField} px-1.5 tabular-nums`}
+                                  aria-invalid={
+                                    lineErrors?.unitPrice ? "true" : "false"
+                                  }
+                                  onKeyDown={(event) =>
+                                    handleCartEnter(event, index, "price")
+                                  }
+                                  {...register(`lines.${index}.unitPrice`, {
+                                    onChange: () =>
+                                      updateAutoPrice(field.id, null),
+                                  })}
+                                />
+                              </div>
+
+                              <div className="order-2 min-w-0 flex-[0.9] xl:order-4 xl:w-cart-unit xl:flex-none">
+                                <label
+                                  htmlFor={`sale-unit-${field.id}`}
+                                  className="sr-only"
+                                >
+                                  {strings.sale.unitLabel}
+                                </label>
+                                <select
+                                  id={`sale-unit-${field.id}`}
+                                  className={`${compactField} px-1`}
+                                  aria-invalid={
+                                    lineErrors?.unit ? "true" : "false"
+                                  }
+                                  {...register(`lines.${index}.unit`, {
+                                    onChange: (event) => {
+                                      const auto = autoPrices[field.id];
+                                      if (
+                                        auto &&
+                                        event.target.value !== auto.unit
+                                      ) {
+                                        if (
+                                          getValues(
+                                            `lines.${index}.unitPrice`,
+                                          ) === auto.price
+                                        ) {
+                                          setValue(
+                                            `lines.${index}.unitPrice`,
+                                            "",
+                                            { shouldDirty: true },
+                                          );
+                                        }
+                                        updateAutoPrice(field.id, null);
+                                      }
+                                    },
+                                  })}
+                                >
+                                  {unitNames.map((unitName) => (
+                                    <option key={unitName} value={unitName}>
+                                      {unitName}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+
+                              <p
+                                className="order-4 shrink-0 truncate text-right text-small font-bold tabular-nums text-ink xl:order-6 xl:w-cart-total"
+                                title={lineTotal}
+                              >
+                                <span className="sr-only">
+                                  {strings.sale.lineTotal}:{" "}
+                                </span>
+                                {lineTotal}
+                              </p>
+                            </div>
+
+                            {stockLeft !== null && line.unit ? (
+                              <p
+                                className={`mt-1 truncate text-small xl:hidden ${
+                                  stockWarning
+                                    ? "font-semibold text-warning-text"
+                                    : "text-muted"
+                                }`}
+                              >
+                                {stockWarning
+                                  ? strings.sale.stockBelowZero
+                                  : strings.sale.stockLeft(
+                                      stockLeft,
+                                      line.unit,
+                                    )}
+                              </p>
+                            ) : null}
+
+                            {lineMessages.length > 0 ? (
+                              <p className="mt-1 text-small text-danger xl:hidden">
+                                {lineMessages.join(" ")}
+                              </p>
+                            ) : null}
+
                             <button
                               type="button"
                               aria-label={strings.sale.removeLine(itemName)}
@@ -856,182 +1140,81 @@ export function SaleScreen({
                                 remove(index);
                                 updateAutoPrice(field.id, null);
                               }}
-                              className="grid size-touch shrink-0 place-items-center rounded-control text-body leading-none text-muted hover:bg-page xl:size-remove"
+                              className="absolute right-2 top-2 grid size-touch shrink-0 place-items-center rounded-control text-body leading-none text-muted hover:bg-page xl:static xl:order-7 xl:size-remove"
                             >
                               <span aria-hidden="true">✕</span>
                             </button>
-                          </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              </section>
 
-                          <div className="mt-1 flex items-center gap-1.5">
-                            <div className="w-cart-qty shrink-0">
-                              <label
-                                htmlFor={`sale-quantity-${field.id}`}
-                                className="sr-only"
-                              >
-                                {strings.sale.quantityLabel}
-                              </label>
-                              <input
-                                id={`sale-quantity-${field.id}`}
-                                type="text"
-                                inputMode="decimal"
-                                autoComplete="off"
-                                placeholder="0"
-                                className={`${compactField} px-1.5 text-center tabular-nums`}
-                                aria-invalid={
-                                  lineErrors?.quantity ? "true" : "false"
-                                }
-                                {...register(`lines.${index}.quantity`)}
-                              />
-                            </div>
-
-                            <div className="min-w-0 flex-[0.9]">
-                              <label
-                                htmlFor={`sale-unit-${field.id}`}
-                                className="sr-only"
-                              >
-                                {strings.sale.unitLabel}
-                              </label>
-                              <select
-                                id={`sale-unit-${field.id}`}
-                                className={`${compactField} px-1`}
-                                aria-invalid={
-                                  lineErrors?.unit ? "true" : "false"
-                                }
-                                {...register(`lines.${index}.unit`, {
-                                  onChange: (event) => {
-                                    const auto = autoPrices[field.id];
-                                    if (
-                                      auto &&
-                                      event.target.value !== auto.unit
-                                    ) {
-                                      if (
-                                        getValues(
-                                          `lines.${index}.unitPrice`,
-                                        ) === auto.price
-                                      ) {
-                                        setValue(
-                                          `lines.${index}.unitPrice`,
-                                          "",
-                                          { shouldDirty: true },
-                                        );
-                                      }
-                                      updateAutoPrice(field.id, null);
-                                    }
-                                  },
-                                })}
-                              >
-                                {unitNames.map((unitName) => (
-                                  <option key={unitName} value={unitName}>
-                                    {unitName}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-
-                            <div className="min-w-0 flex-[1.1]">
-                              <label
-                                htmlFor={`sale-price-${field.id}`}
-                                className="sr-only"
-                              >
-                                {strings.sale.priceLabel}
-                              </label>
-                              <input
-                                id={`sale-price-${field.id}`}
-                                type="text"
-                                inputMode="decimal"
-                                autoComplete="off"
-                                placeholder="0.00"
-                                className={`${compactField} px-1.5 tabular-nums`}
-                                aria-invalid={
-                                  lineErrors?.unitPrice ? "true" : "false"
-                                }
-                                {...register(`lines.${index}.unitPrice`, {
-                                  onChange: () =>
-                                    updateAutoPrice(field.id, null),
-                                })}
-                              />
-                            </div>
-
-                            <p className="shrink-0 text-right text-small font-bold tabular-nums text-ink">
-                              <span className="sr-only">
-                                {strings.sale.lineTotal}:{" "}
-                              </span>
-                              {lineTotal}
-                            </p>
-                          </div>
-
-                          {stockLeft !== null && line.unit ? (
-                            <p
-                              className={`mt-1 truncate text-small ${
-                                stockWarning
-                                  ? "font-semibold text-warning-text"
-                                  : "text-muted"
-                              }`}
-                            >
-                              {stockWarning
-                                ? strings.sale.stockBelowZero
-                                : strings.sale.stockLeft(stockLeft, line.unit)}
-                            </p>
-                          ) : null}
-
-                          {lineMessages.length > 0 ? (
-                            <p className="mt-1 text-small text-danger">
-                              {lineMessages.join(" ")}
-                            </p>
-                          ) : null}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
+              <div className="min-h-6 shrink-0" aria-live="polite">
+                {quantityMessage ? (
+                  <p className="rounded-control bg-warning-bg px-2 py-1 text-small font-semibold text-warning-text">
+                    {quantityMessage}
+                  </p>
+                ) : null}
+                {preview.stockWarnings.length > 0 ? (
+                  <div
+                    className="mt-1 rounded-control bg-warning-bg px-2 py-1 text-small text-warning-text"
+                    title={strings.sale.stockBelowZero}
+                  >
+                    <p className="font-semibold">
+                      {strings.sale.stockBelowZero}
+                    </p>
+                    <p className="truncate xl:hidden">
+                      {preview.stockWarnings
+                        .map((warning) => warning.item.name)
+                        .join(", ")}
+                    </p>
+                  </div>
+                ) : null}
               </div>
-            </section>
 
-            {preview.stockWarnings.length > 0 ? (
-              <div
-                className="rounded-control bg-warning-bg px-2 py-1 text-small text-warning-text"
-                role="status"
-              >
-                <p className="font-semibold">
-                  {strings.sale.stockBelowZero}
+              {lineErrorMessages.length > 0 ? (
+                <p
+                  className="hidden truncate text-small text-danger xl:block"
+                  role="alert"
+                  title={lineErrorMessages.join(" ")}
+                >
+                  {lineErrorMessages.join(" ")}
                 </p>
-                <p className="truncate">
-                  {preview.stockWarnings
-                    .map((warning) => warning.item.name)
-                    .join(", ")}
+              ) : null}
+
+              {formError ? (
+                <p className="text-small text-danger" role="alert">
+                  {formError}
                 </p>
+              ) : null}
+
+              <p className="text-small text-muted xl:hidden">{summary}</p>
+
+              <div className="flex shrink-0 items-baseline justify-between gap-2">
+                <span className="text-small font-semibold text-muted">
+                  {strings.sale.total}
+                </span>
+                <span className="text-stat font-bold leading-none tabular-nums text-ink">
+                  {total}
+                </span>
               </div>
-            ) : null}
-
-            {formError ? (
-              <p className="text-small text-danger" role="alert">
-                {formError}
-              </p>
-            ) : null}
-
-            <p className="text-small text-muted">{summary}</p>
-
-            <div className="flex items-end justify-between gap-2">
-              <span className="text-small font-semibold text-muted">
-                {strings.sale.total}
-              </span>
-              <span className="text-stat font-bold tabular-nums text-ink">
-                {total}
-              </span>
             </div>
-          </div>
 
-          <div className="shrink-0 border-t border-line bg-card p-4 xl:border-0 xl:p-0 xl:pt-cart-gap">
-            <button
-              type="submit"
-              disabled={saveDisabled}
-              aria-busy={isSubmitting}
-              className="flex h-touch min-h-touch w-full items-center justify-center rounded-control bg-primary px-4 text-body font-bold text-white disabled:opacity-60 xl:h-save xl:min-h-save xl:text-small"
-            >
-              {saveLabel}
-            </button>
-          </div>
-        </aside>
+            <div className="shrink-0 border-t border-line bg-card p-4 xl:border-0 xl:p-0 xl:pt-cart-gap">
+              <button
+                type="submit"
+                disabled={saveDisabled}
+                aria-busy={isSubmitting}
+                className="flex h-touch min-h-touch w-full items-center justify-center rounded-control bg-primary px-4 text-body font-bold text-white disabled:opacity-60 xl:h-save xl:min-h-save xl:text-small"
+              >
+                {saveLabel}
+              </button>
+            </div>
+          </aside>
+        </div>
 
         <div className="fixed inset-x-0 bottom-phone-bar z-30 border-t border-line bg-card p-3 xl:hidden print:hidden">
           <div className="mx-auto flex max-w-3xl items-center gap-3">
