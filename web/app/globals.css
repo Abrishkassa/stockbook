@@ -3,6 +3,10 @@
 @theme {
   --font-sans: "Segoe UI", system-ui, "Nirmala UI", sans-serif;
 
+  /* Density tokens. Phone keeps 16px inputs and 44px targets; the xl block below
+     tightens the same tokens for 1366x600 laptop windows. */
+  --spacing: 0.25rem;
+
   --color-primary: #0b6b3a;
   --color-primary-tint: #e7f4ec;
   --color-rail-group: #0f7f47;
@@ -53,7 +57,10 @@
   --text-small: 0.8125rem;
   --text-small--line-height: 1.4;
 
-  --spacing-touch: 3rem;
+  --spacing-touch: 2.75rem;
+  --spacing-control: 2.5rem;
+  --spacing-control-compact: 2.125rem;
+  --spacing-table-row: 2.375rem;
   --spacing-page: 1rem;
   --spacing-sidebar: 15rem;
   --spacing-sidebar-cta: 2.875rem;
@@ -65,12 +72,55 @@
   --spacing-report-action: 1.875rem;
   --spacing-report-preview: 2.5rem;
   --spacing-report-search: 11.25rem;
+
+  /* Sale screen measured from the reference board (1366x600). */
+  --spacing-sale-header: 2.5rem;
+  --spacing-sale-search: 16.25rem;
+  --spacing-sale-strip: 3.625rem;
+  --spacing-sale-gap: 0.875rem;
+  --spacing-cart: 29.375rem;
+  --spacing-cart-pad: 0.75rem;
+  --spacing-cart-gap: 0.5rem;
+  --spacing-cart-line: 2.625rem;
+  --spacing-add: 1.75rem;
+  --spacing-add-col: 6rem;
+  --spacing-cart-qty: 3.375rem;
+  --spacing-cart-unit: 4rem;
+  --spacing-cart-price: 4.875rem;
+  --spacing-cart-total: 5.25rem;
+  --spacing-remove: 1.75rem;
+  --spacing-pager: 2.875rem;
+  --spacing-page-button: 1.875rem;
+  --spacing-save: 2.625rem;
+  --spacing-phone-bar: 2.75rem;
+
   --radius-card: 0.875rem;
   --radius-control: 0.75rem;
   --radius-rail: 0.625rem;
   --radius-tab: 1.25rem;
   --radius-action: 0.5rem;
   --radius-header: 1.75rem;
+}
+
+/* Laptop density: the same tokens, tightened once for xl and up. */
+@media (min-width: 80rem) {
+  :root {
+    --spacing: 0.2rem;
+    --text-body: 0.875rem;
+    --text-table: 0.8125rem;
+    --text-small: 0.75rem;
+    --text-page-title: 1.375rem;
+    --text-report-page: 1.375rem;
+    --text-stat: 1.75rem;
+    --text-hero-lg: 2.125rem;
+    --spacing-touch: 2.5rem;
+    --spacing-sidebar-cta: 2.5rem;
+    --spacing-sidebar-group: 2.5rem;
+    --spacing-sidebar-child: 2rem;
+    --text-sidebar-group: 0.875rem;
+    --text-sidebar-link: 0.8125rem;
+    --text-sidebar-label: 0.75rem;
+  }
 }
 
 @layer base {
@@ -94,6 +144,15 @@
   button,
   input {
     font: inherit;
+  }
+
+  @media (min-width: 80rem) {
+    /* Compact table and cart inputs opt out with min-h-control-compact. */
+    input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+    select,
+    textarea {
+      min-height: var(--spacing-control);
+    }
   }
 
   :focus-visible {

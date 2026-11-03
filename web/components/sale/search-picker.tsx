@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 
 export type SearchOption = {
   id: string;
@@ -11,6 +11,9 @@ export type SearchOption = {
 type SearchPickerProps = {
   inputId: string;
   label: string;
+  /** Muted note in the desktop label row, for example the customer balance. */
+  labelMeta?: string;
+  labelAction?: ReactNode;
   placeholder: string;
   query: string;
   onQueryChange: (value: string) => void;
@@ -20,6 +23,8 @@ type SearchPickerProps = {
   emptyText: string;
   error?: string;
   disabled?: boolean;
+  /** Dense variant for the 380px sale panel and cart lines. */
+  compact?: boolean;
 };
 
 const MAX_VISIBLE = 8;
@@ -27,6 +32,8 @@ const MAX_VISIBLE = 8;
 export function SearchPicker({
   inputId,
   label,
+  labelMeta,
+  labelAction,
   placeholder,
   query,
   onQueryChange,
@@ -36,6 +43,7 @@ export function SearchPicker({
   emptyText,
   error,
   disabled = false,
+  compact = false,
 }: SearchPickerProps) {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -65,12 +73,25 @@ export function SearchPicker({
 
   return (
     <div className="relative">
-      <label
-        htmlFor={inputId}
-        className="block text-small font-semibold text-ink"
-      >
-        {label}
-      </label>
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <label
+          htmlFor={inputId}
+          className="shrink-0 text-small font-semibold text-ink"
+        >
+          {label}
+        </label>
+        <span className="flex min-w-0 items-center gap-1.5">
+          {labelMeta ? (
+            <span
+              className="hidden min-w-0 truncate text-small font-normal text-muted xl:block"
+              title={labelMeta}
+            >
+              {labelMeta}
+            </span>
+          ) : null}
+          {labelAction}
+        </span>
+      </div>
       <input
         ref={inputRef}
         id={inputId}
@@ -90,7 +111,11 @@ export function SearchPicker({
         disabled={disabled}
         value={query}
         placeholder={placeholder}
-        className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink placeholder:text-muted/70 disabled:bg-page"
+        className={`mt-1.5 w-full rounded-control border border-line bg-card px-3 text-ink placeholder:text-muted/70 disabled:bg-page ${
+          compact
+            ? "h-control min-h-control text-body xl:h-control-compact xl:min-h-control-compact xl:text-small"
+            : "h-12 text-body"
+        }`}
         onChange={(event) => {
           onQueryChange(event.target.value);
           setOpen(true);
