@@ -1,0 +1,183 @@
+import { describe, expect, it } from "vitest";
+import type { ItemListItem, LastPrice } from "../lib/api/types";
+import {
+  DEFAULT_PAGE_SIZE,
+  MAX_PAGE_SIZE,
+  MIN_PAGE_SIZE,
+  addItemToCart,
+  defaultUnitForItem,
+  filterProducts,
+  pageAfterSearch,
+  pageCount,
+  pageItems,
+  pageRangeText,
+  pageSizeForHeight,
+  quantityInputValue,
+} from "../lib/sale-picker";
+import type { SaleLineValues } from "../lib/sale";
+
+function item(overrides: Partial<ItemListItem> = {}): ItemListItem {
+  return {
+    id: "item-cement",
+    name: "Cement 50kg",
+    sku: "CEM-50",
+    baseUnit: "kg",
+    reorderLevel: 100,
+    balance: 1850,
+    isLow: false,
+    sellingUnits: [{ unitName: "bag", factorToBase: 50 }],
+    ...overrides,
+  };
+}
+
+function price(overrides: Partial<LastPrice> = {}): LastPrice {
+  return {
+    itemId: "item-cement",
+    unitName: "bag",
+    unitPrice: 700,
+    customerId: null,
+    forCustomer: false,
+    issuedAt: "2026-10-26T10:00:00Z",
+    ...overrides,
+  };
+}
+
+describe("sale pagination", () => {
+  it("counts pages and never goes below one", () => {
+    expect(pageCount(31, 10)).toBe(4);
+    expect(pageCount(0, 10)).toBe(1);
+    expect(pageCount(20, 10)).toBe(2);
+  });
+
+  it("writes the range text", () => {
+    expect(pageRangeText(1, 10, 31)).toBe("Showing 1-10 of 31");
+    expect(pageRangeText(4, 10, 31)).toBe("Showing 31-31 of 31");
+    expect(pageRangeText(1, 10, 0)).toBe("Showing 0-0 of 0");
+  });
+
+  it("lists every page up to seven and adds ellipses after that", () => {
+    expect(pageItems(1, 4)).toEqual([1, 2, 3, 4]);
+    expect(pageItems(5, 12)).toEqual([
+      1,
+      "ellipsis",
+      4,
+      5,
+      6,
+      "ellipsis",
+      12,
+    ]);
+    expect(pageItems(1, 12)).toEqual([1, 2, 3, 4, 5, "ellipsis", 12]);
+    expect(pageItems(12, 12)).toEqual([
+      1,
+      "ellipsis",
+      8,
+      9,
+      10,
+      11,
+      12,
+    ]);
+  });
+
+  it("computes page size from height with a 5-15 range and 8 default", () => {
+    expect(pageSizeForHeight(0)).toBe(DEFAULT_PAGE_SIZE);
+    expect(pageSizeForHeight(38 * 10)).toBe(10);
+    expect(pageSizeForHeight(38 * 2)).toBe(MIN_PAGE_SIZE);
+    expect(pageSizeForHeight(38 * 40)).toBe(MAX_PAGE_SIZE);
+  });
+
+  it("resets to page one only when the search text changes", () => {
+    expect(pageAfterSearch(3, "cement", "cement")).toBe(3);
+    expect(pageAfterSearch(3, "cement", "bag")).toBe(1);
+  });
+});
+
+describe("sale product filtering", () => {
+  const cement = item();
+  const tiles = item({
+    id: "item-tiles",
+    name: "Tiles 60x60",
+    sku: "TIL-60",
+    baseUnit: "m2",
+    balance: 0,
+    sellingUnits: [{ unitName: "box", factorToBase: 1.44 }],
+  });
+
+  it("matches name, code and selling unit without case drift", () => {
+    expect(filterProducts([cement, tiles], "cement", false)).toEqual([cement]);
+    expect(filterProducts([cement, tiles], "TIL-60", false)).toEqual([tiles]);
+    expect(filterProducts([cement, tiles], "BAG", false)).toEqual([cement]);
+  });
+
+  it("hides zero balances when In stock only is on", () => {
+    expect(filterProducts([cement, tiles], "", true)).toEqual([cement]);
+    expect(filterProducts([cement, tiles], "", false)).toEqual([
+      cement,
+      tiles,
+    ]);
+  });
+});
+
+describe("add to cart", () => {
+  it("uses the largest selling unit, else the base unit", () => {
+    expect(
+      defaultUnitForItem(
+        item({
+          sellingUnits: [
+            { unitName: "bag", factorToBase: 50 },
+            { unitName: "pallet", factorToBase: 1000 },
+          ],
+        }),
+      ),
+    ).toBe("pallet");
+    expect(defaultUnitForItem(item({ sellingUnits: [] }))).toBe("kg");
+  });
+
+  it("adds a line with quantity one and the matching last price", () => {
+    const lines = addItemToCart([], item(), [price()]);
+
+    expect(lines).toEqual([
+      {
+        itemId: "item-cement",
+        itemQuery: "Cement 50kg",
+        unit: "bag",
+        quantity: "1",
+        unitPrice: "700",
+      },
+    ]);
+  });
+
+  it("increments the quantity when the product is already in the cart", () => {
+    const existing: SaleLineValues[] = [
+      {
+        itemId: "item-cement",
+        itemQuery: "Cement 50kg",
+        unit: "bag",
+        quantity: "1.5",
+        unitPrice: "700",
+      },
+    ];
+
+    const lines = addItemToCart(existing, item(), [price()]);
+
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.quantity).toBe("2.5");
+  });
+
+  it("allows an out-of-stock product to be added", () => {
+    const lines = addItemToCart([], item({ balance: 0 }), []);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.unitPrice).toBe("");
+  });
+
+  it("does not paste a last price from a different unit", () => {
+    const lines = addItemToCart([], item(), [price({ unitName: "kg" })]);
+    expect(lines[0]?.unit).toBe("bag");
+    expect(lines[0]?.unitPrice).toBe("");
+  });
+
+  it("formats quantity input without grouping separators", () => {
+    expect(quantityInputValue(1000n)).toBe("1");
+    expect(quantityInputValue(1500n)).toBe("1.5");
+    expect(quantityInputValue(1_000_000n)).toBe("1000");
+  });
+});

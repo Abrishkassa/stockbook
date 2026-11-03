@@ -81,6 +81,9 @@
   --spacing-cart-pad: 0.75rem;
   --spacing-cart-gap: 0.5rem;
   --spacing-add: 1.75rem;
+  --spacing-add-col: 6rem;
+  --spacing-cart-qty: 3.5rem;
+  --spacing-remove: 1.75rem;
   --spacing-pager: 2.875rem;
   --spacing-page-button: 1.875rem;
   --spacing-save: 2.625rem;

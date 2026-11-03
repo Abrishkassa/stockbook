@@ -20,6 +20,8 @@ type SearchPickerProps = {
   emptyText: string;
   error?: string;
   disabled?: boolean;
+  /** Dense variant for the 380px sale panel and cart lines. */
+  compact?: boolean;
 };
 
 const MAX_VISIBLE = 8;
@@ -36,6 +38,7 @@ export function SearchPicker({
   emptyText,
   error,
   disabled = false,
+  compact = false,
 }: SearchPickerProps) {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -90,7 +93,11 @@ export function SearchPicker({
         disabled={disabled}
         value={query}
         placeholder={placeholder}
-        className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink placeholder:text-muted/70 disabled:bg-page"
+        className={`mt-1.5 w-full rounded-control border border-line bg-card px-3 text-ink placeholder:text-muted/70 disabled:bg-page ${
+          compact
+            ? "h-control min-h-control text-body xl:h-control-compact xl:min-h-control-compact xl:text-small"
+            : "h-12 text-body"
+        }`}
         onChange={(event) => {
           onQueryChange(event.target.value);
           setOpen(true);
