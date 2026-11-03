@@ -227,7 +227,7 @@ export function StockList({ items, canWrite }: StockListProps) {
               <tbody className="divide-y divide-row">
                 {visible.map((item) => (
                   <tr key={item.id}>
-                    <td className="px-5 py-4 align-top">
+                    <td className="px-5 py-3 align-top">
                       <Link
                         href={`/stock/${item.id}`}
                         className="break-words font-semibold text-primary underline-offset-2 hover:underline"
@@ -238,10 +238,10 @@ export function StockList({ items, canWrite }: StockListProps) {
                         {item.sku ?? strings.stock.detail.noSku}
                       </p>
                     </td>
-                    <td className="px-5 py-4 align-top">
+                    <td className="px-5 py-3 align-top">
                       <SellingUnits item={item} />
                     </td>
-                    <td className="px-5 py-4 text-right align-top">
+                    <td className="px-5 py-3 text-right align-top">
                       <p className="font-bold tabular-nums text-ink">
                         {formatQuantity(item.balance)}
                         <span className="ml-1 text-small font-semibold text-muted">
@@ -255,7 +255,7 @@ export function StockList({ items, canWrite }: StockListProps) {
                         )}
                       </p>
                     </td>
-                    <td className="px-5 py-4 align-top">
+                    <td className="px-5 py-3 align-top">
                       <LowPill item={item} />
                     </td>
                   </tr>
