@@ -28,17 +28,17 @@ export function SavedSaleBanner({ invoiceId }: SavedSaleBannerProps) {
 
   return (
     <section
-      className="rounded-card border border-primary/20 bg-primary-tint p-4 print:hidden"
+      className="rounded-card border border-primary/20 bg-primary-tint p-3 print:hidden"
       role="status"
     >
-      <h2 className="text-body font-bold text-primary">
+      <h2 className="text-card-title font-bold text-primary">
         {strings.sale.saved}
       </h2>
 
       {notice.warnings.length > 0 ? (
-        <div className="mt-3 rounded-control border border-warning-text/30 bg-warning-bg p-3 text-small text-warning-text">
+        <div className="mt-2 rounded-control border border-warning-text/30 bg-warning-bg p-2 text-small text-warning-text">
           <p className="font-semibold">{strings.sale.savedWithWarning}</p>
-          <ul className="mt-1 space-y-1">
+          <ul className="mt-1 space-y-0.5">
             {notice.warnings.map((warning) => {
               const unit =
                 notice.baseUnits[warning.itemId] ?? strings.sale.baseUnits;

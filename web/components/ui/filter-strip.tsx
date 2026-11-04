@@ -4,6 +4,7 @@ type FilterStripProps = {
   action: string;
   children: ReactNode;
   submitLabel: string;
+  secondaryAction?: ReactNode;
   note?: string;
   error?: string | null;
   hiddenFields?: Record<string, string>;
@@ -18,6 +19,7 @@ export function FilterStrip({
   action,
   children,
   submitLabel,
+  secondaryAction,
   note,
   error,
   hiddenFields,
@@ -33,16 +35,19 @@ export function FilterStrip({
         <input key={name} type="hidden" name={name} value={value} />
       ))}
 
-      <div className="flex min-h-filter-strip items-center gap-2 overflow-x-auto pb-0.5 xl:overflow-visible">
-        <div className="flex min-w-0 flex-1 items-end gap-2 [&>*]:min-w-0 [&>*]:flex-1">
+      <div className="flex min-h-filter-strip items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-end gap-2 overflow-x-auto pb-0.5 [&>*]:min-w-[8rem] [&>*]:flex-1 xl:overflow-visible xl:[&>*]:min-w-0">
           {children}
         </div>
-        <button
-          type="submit"
-          className="min-h-save shrink-0 rounded-control bg-primary px-4 text-small font-bold text-white"
-        >
-          {submitLabel}
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          {secondaryAction}
+          <button
+            type="submit"
+            className="min-h-save shrink-0 rounded-control bg-primary px-4 text-small font-bold text-white"
+          >
+            {submitLabel}
+          </button>
+        </div>
       </div>
 
       {error ? (

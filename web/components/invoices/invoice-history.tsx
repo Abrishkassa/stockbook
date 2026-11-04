@@ -1,5 +1,11 @@
+"use client";
+
 import Link from "next/link";
 import { StatusPill } from "@/components/status-pill";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { Field } from "@/components/ui/field";
+import { FilterStrip } from "@/components/ui/filter-strip";
+import { PageHeader } from "@/components/ui/page-header";
 import type { CustomerSummary, InvoiceListItem } from "@/lib/api/types";
 import { addisToday, formatAddisDate } from "@/lib/dates";
 import {
@@ -17,20 +23,106 @@ type InvoiceHistoryProps = {
   rangeError: string | null;
 };
 
+function paymentDetail(invoice: InvoiceListItem): string {
+  if (invoice.type !== "Cash" || !invoice.paymentMethod) return "";
+  return [
+    paymentMethodLabel(invoice.paymentMethod),
+    invoice.receivingAccountName,
+    invoice.paymentReference,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 function InvoiceStatus({ invoice }: { invoice: InvoiceListItem }) {
   if (!invoice.voided) return <span className="text-muted">—</span>;
 
   return (
-    <div className="space-y-1">
+    <span
+      title={
+        invoice.voidReason
+          ? strings.invoices.voidedReason(invoice.voidReason)
+          : undefined
+      }
+    >
       <StatusPill tone="neutral">{strings.invoices.voided}</StatusPill>
-      {invoice.voidReason ? (
-        <p className="max-w-xs whitespace-pre-wrap break-words text-small text-muted">
-          {strings.invoices.voidedReason(invoice.voidReason)}
-        </p>
-      ) : null}
-    </div>
+    </span>
   );
 }
+
+const columns: DataTableColumn<InvoiceListItem>[] = [
+  {
+    key: "date",
+    header: strings.invoices.columns.date,
+    cell: (invoice) =>
+      formatAddisDate(addisToday(new Date(invoice.issuedAt))),
+    className: "text-muted",
+    width: "7.5rem",
+  },
+  {
+    key: "number",
+    header: strings.invoices.columns.number,
+    cell: (invoice) => (
+      <Link
+        href={`/invoices/${invoice.id}`}
+        title={invoice.number}
+        className="block truncate font-bold text-primary underline-offset-2 hover:underline"
+      >
+        {invoice.number}
+      </Link>
+    ),
+    title: (invoice) => invoice.number,
+    width: "8.5rem",
+  },
+  {
+    key: "customer",
+    header: strings.invoices.columns.customer,
+    cell: (invoice) => (
+      <span
+        title={invoice.customerName ?? strings.invoices.walkIn}
+        className="block truncate font-semibold text-ink"
+      >
+        {invoice.customerName ?? strings.invoices.walkIn}
+      </span>
+    ),
+    title: (invoice) => invoice.customerName ?? strings.invoices.walkIn,
+  },
+  {
+    key: "type",
+    header: strings.invoices.columns.type,
+    cell: (invoice) => {
+      const detail = paymentDetail(invoice);
+      return (
+        <span className="block truncate text-ink">
+          {invoice.type}
+          {detail ? <span className="text-muted"> · {detail}</span> : null}
+        </span>
+      );
+    },
+    title: (invoice) => {
+      const detail = paymentDetail(invoice);
+      return detail ? `${invoice.type} · ${detail}` : invoice.type;
+    },
+    width: "12rem",
+  },
+  {
+    key: "total",
+    header: strings.invoices.columns.total,
+    numeric: true,
+    cell: (invoice) => (
+      <span className="font-bold tabular-nums text-ink">
+        {formatEtb(invoice.total)}
+      </span>
+    ),
+    width: "7.5rem",
+  },
+  {
+    key: "status",
+    header: strings.invoices.columns.status,
+    cell: (invoice) => <InvoiceStatus invoice={invoice} />,
+    width: "7.5rem",
+  },
+];
 
 export function InvoiceHistory({
   invoices,
@@ -41,247 +133,135 @@ export function InvoiceHistory({
   const visible = filterInvoicesByText(invoices, filters.q);
 
   return (
-    <div className="space-y-5">
-      <header>
-        <p className="text-small font-semibold text-primary">
-          {strings.invoices.eyebrow}
-        </p>
-        <h1 className="mt-1 text-page-title font-bold text-ink">
-          {strings.invoices.title}
-        </h1>
-        <p className="mt-2 max-w-prose text-muted">
-          {strings.invoices.subtitle}
-        </p>
-      </header>
+    <div className="space-y-3">
+      <PageHeader
+        title={strings.invoices.title}
+        hint={strings.invoices.subtitle}
+      />
 
-      <form
-        method="get"
+      <FilterStrip
         action="/invoices"
-        className="rounded-card border border-line bg-card p-4 md:p-5"
-      >
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 className="text-body font-bold text-ink">
-            {strings.invoices.filtersTitle}
-          </h2>
+        submitLabel={strings.invoices.apply}
+        error={rangeError}
+        secondaryAction={
           <Link
             href="/invoices"
-            className="inline-flex min-h-touch items-center text-small font-semibold text-primary underline"
+            className="inline-flex min-h-touch items-center text-small font-semibold text-primary underline xl:min-h-save"
           >
             {strings.invoices.clear}
           </Link>
-        </div>
-
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <div>
-            <label
-              htmlFor="invoice-from"
-              className="block text-small font-semibold text-ink"
-            >
-              {strings.invoices.from}
-            </label>
-            <input
-              id="invoice-from"
-              name="from"
-              type="date"
-              defaultValue={filters.from}
-              className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="invoice-to"
-              className="block text-small font-semibold text-ink"
-            >
-              {strings.invoices.to}
-            </label>
-            <input
-              id="invoice-to"
-              name="to"
-              type="date"
-              defaultValue={filters.to}
-              className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="invoice-customer"
-              className="block text-small font-semibold text-ink"
-            >
-              {strings.invoices.customer}
-            </label>
-            <select
-              id="invoice-customer"
-              name="customerId"
-              defaultValue={filters.customerId}
-              className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
-            >
-              <option value="">{strings.invoices.allCustomers}</option>
-              {customers.map((customer) => (
-                <option key={customer.id} value={customer.id}>
-                  {customer.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label
-              htmlFor="invoice-search"
-              className="block text-small font-semibold text-ink"
-            >
-              {strings.invoices.search}
-            </label>
-            <input
-              id="invoice-search"
-              name="q"
-              type="search"
-              defaultValue={filters.q}
-              placeholder={strings.invoices.searchPlaceholder}
-              className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
-            />
-          </div>
-        </div>
-
-        {rangeError ? (
-          <p className="mt-3 text-small text-danger" role="alert">
-            {rangeError}
-          </p>
-        ) : null}
-
-        <button
-          type="submit"
-          className="mt-4 min-h-touch rounded-control bg-primary px-4 text-body font-bold text-white"
-        >
-          {strings.invoices.apply}
-        </button>
-      </form>
+        }
+      >
+        <Field label={strings.invoices.from} htmlFor="invoice-from">
+          <input
+            id="invoice-from"
+            name="from"
+            type="date"
+            defaultValue={filters.from}
+            className="min-h-control w-full rounded-rail border border-field bg-card px-2.5 text-body text-ink xl:text-small"
+          />
+        </Field>
+        <Field label={strings.invoices.to} htmlFor="invoice-to">
+          <input
+            id="invoice-to"
+            name="to"
+            type="date"
+            defaultValue={filters.to}
+            className="min-h-control w-full rounded-rail border border-field bg-card px-2.5 text-body text-ink xl:text-small"
+          />
+        </Field>
+        <Field label={strings.invoices.customer} htmlFor="invoice-customer">
+          <select
+            id="invoice-customer"
+            name="customerId"
+            defaultValue={filters.customerId}
+            className="min-h-control w-full rounded-rail border border-field bg-card px-2.5 text-body text-ink xl:text-small"
+          >
+            <option value="">{strings.invoices.allCustomers}</option>
+            {customers.map((customer) => (
+              <option key={customer.id} value={customer.id}>
+                {customer.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={strings.invoices.search} htmlFor="invoice-search">
+          <input
+            id="invoice-search"
+            name="q"
+            type="search"
+            defaultValue={filters.q}
+            placeholder={strings.invoices.searchPlaceholder}
+            className="min-h-control w-full rounded-rail border border-field bg-card px-2.5 text-body text-ink xl:text-small"
+          />
+        </Field>
+      </FilterStrip>
 
       {rangeError ? null : visible.length === 0 ? (
-        <div className="rounded-card border border-line bg-card p-5 md:p-6">
-          <h2 className="text-body font-bold text-ink">
+        <section className="rounded-card border border-line bg-card p-3">
+          <h2 className="text-card-title font-bold text-ink">
             {strings.invoices.emptyTitle}
           </h2>
-          <p className="mt-1 text-muted">{strings.invoices.emptyBody}</p>
-        </div>
+          <p className="mt-1 text-small text-muted">
+            {strings.invoices.emptyBody}
+          </p>
+        </section>
       ) : (
-        <section className="rounded-card border border-line bg-card p-4 md:p-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-body font-bold text-ink">
+        <section className="rounded-card border border-line bg-card">
+          <div className="flex items-center justify-between gap-2 p-3">
+            <h2 className="text-card-title font-bold text-ink">
               {strings.invoices.title}
             </h2>
-            <p className="text-small font-semibold text-muted">
+            <p className="shrink-0 text-small font-semibold text-muted">
               {strings.invoices.count(visible.length)}
             </p>
           </div>
 
-          <div className="mt-3 hidden overflow-x-auto md:block">
-            <table className="w-full text-table">
-              <thead>
-                <tr className="border-b border-row text-left text-small text-muted">
-                  <th className="pb-2 pr-3 font-semibold">
-                    {strings.invoices.columns.date}
-                  </th>
-                  <th className="pb-2 pr-3 font-semibold">
-                    {strings.invoices.columns.number}
-                  </th>
-                  <th className="pb-2 pr-3 font-semibold">
-                    {strings.invoices.columns.customer}
-                  </th>
-                  <th className="pb-2 pr-3 font-semibold">
-                    {strings.invoices.columns.type}
-                  </th>
-                  <th className="pb-2 pr-3 text-right font-semibold">
-                    {strings.invoices.columns.total}
-                  </th>
-                  <th className="pb-2 font-semibold">
-                    {strings.invoices.columns.status}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-row">
-                {visible.map((invoice) => (
-                  <tr key={invoice.id}>
-                    <td className="py-3 pr-3 align-top text-muted">
-                      {formatAddisDate(
-                        addisToday(new Date(invoice.issuedAt)),
-                      )}
-                    </td>
-                    <td className="py-3 pr-3 align-top">
+          <DataTable
+            label={strings.invoices.title}
+            columns={columns}
+            rows={visible}
+            rowKey={(invoice) => invoice.id}
+            className="border-t border-row"
+            desktopFixed
+            bare
+            rowClassName={(invoice) =>
+              invoice.voided ? "bg-page/60" : ""
+            }
+            mobileRow={(invoice) => {
+              const detail = paymentDetail(invoice);
+              return (
+                <div className="space-y-1.5 px-3 py-2">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
                       <Link
                         href={`/invoices/${invoice.id}`}
-                        className="font-bold text-primary underline"
+                        className="block truncate text-small font-bold text-primary underline-offset-2 hover:underline"
                       >
                         {invoice.number}
                       </Link>
-                    </td>
-                    <td className="py-3 pr-3 align-top">
-                      <p className="font-semibold text-ink">
-                        {invoice.customerName ?? strings.invoices.walkIn}
+                      <p className="truncate text-small text-muted">
+                        {formatAddisDate(
+                          addisToday(new Date(invoice.issuedAt)),
+                        )}{" "}
+                        · {invoice.type}
+                        {detail ? ` · ${detail}` : ""}
                       </p>
-                    </td>
-                    <td className="py-3 pr-3 align-top text-muted">
-                      <p>{invoice.type}</p>
-                      {invoice.type === "Cash" && invoice.paymentMethod ? (
-                        <div className="mt-1 text-small">
-                          <p>
-                            {paymentMethodLabel(invoice.paymentMethod)}
-                            {invoice.receivingAccountName
-                              ? ` · ${invoice.receivingAccountName}`
-                              : ""}
-                          </p>
-                          {invoice.paymentReference ? (
-                            <p className="mt-0.5">
-                              {invoice.paymentReference}
-                            </p>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </td>
-                    <td className="py-3 pr-3 text-right align-top font-semibold tabular-nums text-ink">
+                    </div>
+                    <p className="shrink-0 text-small font-bold tabular-nums text-ink">
                       {formatEtb(invoice.total)}
-                    </td>
-                    <td className="py-3 align-top">
-                      <InvoiceStatus invoice={invoice} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <ul className="mt-3 divide-y divide-row md:hidden">
-            {visible.map((invoice) => (
-              <li key={invoice.id} className="py-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <Link
-                      href={`/invoices/${invoice.id}`}
-                      className="font-bold text-primary underline"
-                    >
-                      {invoice.number}
-                    </Link>
-                    <p className="mt-1 text-small text-muted">
-                      {formatAddisDate(
-                        addisToday(new Date(invoice.issuedAt)),
-                      )}{" "}
-                      · {invoice.type}
-                      {invoice.type === "Cash" && invoice.paymentMethod
-                        ? ` · ${paymentMethodLabel(invoice.paymentMethod)}`
-                        : ""}
-                    </p>
-                    <p className="mt-1 break-words font-semibold text-ink">
-                      {invoice.customerName ?? strings.invoices.walkIn}
                     </p>
                   </div>
-                  <p className="shrink-0 font-bold tabular-nums text-ink">
-                    {formatEtb(invoice.total)}
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate text-small font-semibold text-ink">
+                      {invoice.customerName ?? strings.invoices.walkIn}
+                    </p>
+                    <InvoiceStatus invoice={invoice} />
+                  </div>
                 </div>
-                <div className="mt-2">
-                  <InvoiceStatus invoice={invoice} />
-                </div>
-              </li>
-            ))}
-          </ul>
+              );
+            }}
+          />
         </section>
       )}
     </div>
