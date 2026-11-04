@@ -27,14 +27,14 @@ export function FilterStrip({
     <form
       method="get"
       action={action}
-      className={`rounded-card border border-line bg-card px-3 py-2 print:hidden ${className}`}
+      className={`rounded-card border border-line bg-card px-3 print:hidden ${className}`}
     >
       {Object.entries(hiddenFields ?? {}).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
 
-      <div className="flex min-h-filter-strip items-end gap-2 overflow-x-auto pb-0.5 xl:overflow-visible">
-        <div className="flex min-w-0 flex-1 items-end gap-2">
+      <div className="flex min-h-filter-strip items-center gap-2 overflow-x-auto pb-0.5 xl:overflow-visible">
+        <div className="flex min-w-0 flex-1 items-end gap-2 [&>*]:min-w-0 [&>*]:flex-1">
           {children}
         </div>
         <button

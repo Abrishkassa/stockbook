@@ -28,6 +28,7 @@ export function useIsDesktop(): boolean {
 /**
  * Measures the space between the table wrapper and the bottom of the window.
  * ResizeObserver follows browser-window changes; the table itself never scrolls.
+ * The 96px reserve covers the 34px table header, the pager and the page padding.
  */
 export function usePageSize<T extends HTMLElement>() {
   const ref = useRef<T | null>(null);
@@ -44,7 +45,7 @@ export function usePageSize<T extends HTMLElement>() {
 
     function measure() {
       const top = wrapper.getBoundingClientRect().top;
-      const available = window.innerHeight - top - 48;
+      const available = window.innerHeight - top - 96;
       setDesktopPageSize(pageSizeForHeight(available, TABLE_ROW_HEIGHT));
     }
 

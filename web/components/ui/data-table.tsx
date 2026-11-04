@@ -14,6 +14,8 @@ export type DataTableColumn<T> = {
   className?: string;
   headerClassName?: string;
   title?: (row: T) => string;
+  width?: string;
+  ariaSort?: "ascending" | "descending" | "none";
 };
 
 type DataTableProps<T> = {
@@ -29,6 +31,8 @@ type DataTableProps<T> = {
   bare?: boolean;
   footer?: ReactNode;
   mobileRow?: (row: T, index: number) => ReactNode;
+  rowClassName?: (row: T, index: number) => string;
+  desktopFixed?: boolean;
 };
 
 /**
@@ -48,6 +52,8 @@ export function DataTable<T>({
   bare = false,
   footer,
   mobileRow,
+  rowClassName,
+  desktopFixed = false,
 }: DataTableProps<T>) {
   const { ref, pageSize } = usePageSize<HTMLDivElement>();
   const [pagination, setPagination] = useState<{
@@ -101,7 +107,11 @@ export function DataTable<T>({
       >
         <table
           aria-label={label}
-          className="w-full border-collapse text-table"
+          className={`w-full border-collapse text-table ${
+            desktopFixed
+              ? "min-w-[52rem] xl:min-w-0 xl:table-fixed"
+              : ""
+          }`}
         >
           <thead className="sticky top-0 z-10 bg-primary">
             <tr className="h-table-head text-left font-bold text-white">
@@ -109,6 +119,8 @@ export function DataTable<T>({
                 <th
                   key={column.key}
                   scope="col"
+                  aria-sort={column.ariaSort}
+                  style={column.width ? { width: column.width } : undefined}
                   className={`whitespace-nowrap px-2.5 text-small font-bold ${
                     column.numeric ? "text-right" : "text-left"
                   } ${column.headerClassName ?? ""}`}
@@ -122,7 +134,9 @@ export function DataTable<T>({
             {result.rows.map((row, index) => (
               <tr
                 key={rowKey(row, index)}
-                className="h-table-row border-t border-row"
+                className={`h-table-row border-t border-row ${
+                  rowClassName?.(row, index) ?? ""
+                }`}
               >
                 {columns.map((column) => (
                   <td

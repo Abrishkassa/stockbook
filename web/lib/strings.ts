@@ -937,6 +937,7 @@ export const strings = {
     print: "Print",
     searchLabel: "Search in report",
     searchPlaceholder: "Search rows",
+    sortBy: (label: string) => `Sort by ${label}`,
     noValue: "—",
     countItems: (count: number) =>
       `${count} ${count === 1 ? "product" : "products"}`,

@@ -221,9 +221,6 @@ export default async function StockMovementsPage({
         />
       ) : rangeError ? null : (
         <>
-          {movements.dailyTotals.length > 0 ? (
-            <DailyTotals totals={movements.dailyTotals} />
-          ) : null}
           <ReportCard
             businessName={getBusinessName()}
             title={strings.reports.movementsTitle}
@@ -240,6 +237,9 @@ export default async function StockMovementsPage({
             emptyMessage={strings.reports.emptyMovements}
             rangeTo={filters.to}
           />
+          {movements.dailyTotals.length > 0 ? (
+            <DailyTotals totals={movements.dailyTotals} />
+          ) : null}
         </>
       )}
     </ReportShell>
