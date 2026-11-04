@@ -27,7 +27,7 @@ export function MoneyTile({
 
   return (
     <div
-      className={`relative h-full overflow-hidden rounded-card border p-4 md:p-5 ${toneClasses[tone]}`}
+      className={`relative h-full overflow-hidden rounded-card border p-3 ${toneClasses[tone]}`}
     >
       {hasRedEdge ? (
         <span
@@ -44,7 +44,7 @@ export function MoneyTile({
           {label}
         </p>
         <p
-          className={`mt-1 font-bold tabular-nums ${
+          className={`mt-0.5 font-bold tabular-nums ${
             emphasis === "hero" ? "text-hero md:text-hero-lg" : "text-stat"
           } ${
             isDanger

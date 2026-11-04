@@ -19,17 +19,17 @@ export function LastSevenDays({ days, lastSaleDate }: LastSevenDaysProps) {
   return (
     <section
       aria-labelledby="last-seven-days-heading"
-      className="rounded-card border border-line bg-card p-4 md:p-5"
+      className="rounded-card border border-line bg-card p-3"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2
             id="last-seven-days-heading"
-            className="text-body font-bold text-ink"
+            className="text-card-title font-bold text-ink"
           >
             {strings.today.lastSevenDays}
           </h2>
-          <p className="mt-1 text-small text-muted">
+          <p className="text-small text-muted">
             {strings.today.lastSale}:{" "}
             <span className="font-semibold text-ink">
               {lastSaleDate ? formatAddisDate(lastSaleDate) : "—"}
@@ -39,16 +39,16 @@ export function LastSevenDays({ days, lastSaleDate }: LastSevenDaysProps) {
         <p className="text-small text-muted">{strings.today.salesCollectedEtb}</p>
       </div>
 
-      <div className="mt-3 hidden grid-cols-7 gap-2 xl:grid">
+      <div className="mt-2 hidden grid-cols-7 gap-1.5 xl:grid">
         {days.map((day) => (
           <div
             key={day.date}
-            className="rounded-control bg-page px-2 py-3 text-center"
+            className="rounded-control bg-page px-2 py-1.5 text-center"
           >
             <p className="text-small font-semibold text-muted">
               {formatAddisShortDate(day.date)}
             </p>
-            <p className="mt-2 text-small font-bold tabular-nums text-ink">
+            <p className="mt-0.5 text-small font-bold tabular-nums text-ink">
               {amount(day.sales)}
             </p>
             <p className="text-small tabular-nums text-primary">
@@ -58,7 +58,7 @@ export function LastSevenDays({ days, lastSaleDate }: LastSevenDaysProps) {
         ))}
       </div>
 
-      <div className="mt-3 xl:hidden">
+      <div className="mt-2 xl:hidden">
         {days.map((day) => (
           <div
             key={day.date}
@@ -79,7 +79,7 @@ export function LastSevenDays({ days, lastSaleDate }: LastSevenDaysProps) {
         ))}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-muted">
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-muted">
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden="true" className="h-2 w-2 rounded-full bg-ink" />
           {strings.today.sales}
