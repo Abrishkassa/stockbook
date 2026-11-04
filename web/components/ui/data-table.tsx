@@ -33,6 +33,8 @@ type DataTableProps<T> = {
   mobileRow?: (row: T, index: number) => ReactNode;
   rowClassName?: (row: T, index: number) => string;
   desktopFixed?: boolean;
+  desktopMinWidthClass?: string;
+  paginated?: boolean;
 };
 
 /**
@@ -54,6 +56,8 @@ export function DataTable<T>({
   mobileRow,
   rowClassName,
   desktopFixed = false,
+  desktopMinWidthClass = "min-w-[52rem]",
+  paginated = true,
 }: DataTableProps<T>) {
   const { ref, pageSize } = usePageSize<HTMLDivElement>();
   const [pagination, setPagination] = useState<{
@@ -91,7 +95,15 @@ export function DataTable<T>({
     );
   }
 
-  const result = paginate(rows, page, pageSize);
+  const result = paginated
+    ? paginate(rows, page, pageSize)
+    : {
+        rows: [...rows],
+        page: 1,
+        pageSize: Math.max(1, rows.length),
+        total: rows.length,
+        totalPages: 1,
+      };
 
   return (
     <div
@@ -109,7 +121,7 @@ export function DataTable<T>({
           aria-label={label}
           className={`w-full border-collapse text-table ${
             desktopFixed
-              ? "min-w-[52rem] xl:min-w-0 xl:table-fixed"
+              ? `${desktopMinWidthClass} xl:min-w-0 xl:table-fixed`
               : ""
           }`}
         >
@@ -165,12 +177,14 @@ export function DataTable<T>({
 
       {footer}
 
-      <Pagination
-        page={result.page}
-        pageSize={pageSize}
-        total={result.total}
-        onPageChange={changePage}
-      />
+      {paginated ? (
+        <Pagination
+          page={result.page}
+          pageSize={pageSize}
+          total={result.total}
+          onPageChange={changePage}
+        />
+      ) : null}
     </div>
   );
 }

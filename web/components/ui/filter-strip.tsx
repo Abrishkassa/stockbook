@@ -9,6 +9,7 @@ type FilterStripProps = {
   error?: string | null;
   hiddenFields?: Record<string, string>;
   className?: string;
+  bare?: boolean;
 };
 
 /**
@@ -24,12 +25,15 @@ export function FilterStrip({
   error,
   hiddenFields,
   className = "",
+  bare = false,
 }: FilterStripProps) {
   return (
     <form
       method="get"
       action={action}
-      className={`rounded-card border border-line bg-card px-3 print:hidden ${className}`}
+      className={`${
+        bare ? "" : "rounded-card border border-line bg-card px-3"
+      } print:hidden ${className}`}
     >
       {Object.entries(hiddenFields ?? {}).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
