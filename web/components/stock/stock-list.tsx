@@ -3,12 +3,11 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { StatusPill } from "@/components/status-pill";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { PageHeader } from "@/components/ui/page-header";
 import type { ItemListItem } from "@/lib/api/types";
 import { formatQuantity } from "@/lib/quantity";
-import {
-  filterItems,
-  sellingUnitText,
-} from "@/lib/stock";
+import { filterItems, sellingUnitText } from "@/lib/stock";
 import { strings } from "@/lib/strings";
 
 type StockListProps = {
@@ -16,35 +15,91 @@ type StockListProps = {
   canWrite: boolean;
 };
 
-function SellingUnits({ item }: { item: ItemListItem }) {
-  if (item.sellingUnits.length === 0) {
+function sellingText(item: ItemListItem): string {
+  if (item.sellingUnits.length === 0) return strings.stock.noSellingUnits;
+  return item.sellingUnits
+    .map((unit) => sellingUnitText(item, unit))
+    .join(" · ");
+}
+
+function Status({ item }: { item: ItemListItem }) {
+  if (item.isLow) {
     return (
-      <span className="text-small text-muted">
-        {strings.stock.noSellingUnits}
-      </span>
+      <StatusPill tone="warning">
+        {strings.stock.lowPill(formatQuantity(item.balance), item.baseUnit)}
+      </StatusPill>
     );
   }
 
-  return (
-    <ul className="space-y-1 text-small text-muted">
-      {item.sellingUnits.map((unit) => (
-        <li key={unit.unitName}>{sellingUnitText(item, unit)}</li>
-      ))}
-    </ul>
-  );
+  return <StatusPill tone="success">{strings.stock.inStockPill}</StatusPill>;
 }
 
-function LowPill({ item }: { item: ItemListItem }) {
-  if (!item.isLow) return null;
-  return (
-    <StatusPill tone="warning">
-      {strings.stock.lowPill(
-        formatQuantity(item.balance),
-        item.baseUnit,
-      )}
-    </StatusPill>
-  );
-}
+const columns: DataTableColumn<ItemListItem>[] = [
+  {
+    key: "item",
+    header: strings.stock.columns.item,
+    cell: (item) => (
+      <span className="flex min-w-0 items-center gap-2">
+        <Link
+          href={`/stock/${item.id}`}
+          className="truncate font-semibold text-primary underline-offset-2 hover:underline"
+          title={item.name}
+        >
+          {item.name}
+        </Link>
+        <span className="shrink-0 text-small text-muted">
+          {item.sku ?? strings.stock.detail.noSku}
+        </span>
+      </span>
+    ),
+    className: "max-w-[22rem]",
+    title: (item) => item.name,
+  },
+  {
+    key: "selling",
+    header: strings.stock.columns.selling,
+    cell: (item) => (
+      <span className="block truncate text-muted" title={sellingText(item)}>
+        {sellingText(item)}
+      </span>
+    ),
+    className: "max-w-[20rem] text-small",
+    title: sellingText,
+  },
+  {
+    key: "balance",
+    header: strings.stock.columns.balance,
+    numeric: true,
+    cell: (item) => (
+      <span className="font-bold text-ink">
+        {formatQuantity(item.balance)}
+        <span className="ml-1 text-small font-semibold text-muted">
+          {item.baseUnit}
+        </span>
+      </span>
+    ),
+  },
+  {
+    key: "status",
+    header: strings.stock.columns.status,
+    cell: (item) => <Status item={item} />,
+  },
+  {
+    key: "action",
+    header: <span className="sr-only">{strings.stock.viewItem}</span>,
+    cell: (item) => (
+      <Link
+        href={`/stock/${item.id}`}
+        aria-label={`${strings.stock.viewItem}: ${item.name}`}
+        className="inline-flex min-h-remove items-center rounded-action border border-line px-2 text-small font-semibold text-primary hover:bg-page"
+      >
+        {strings.stock.viewItem}
+      </Link>
+    ),
+    headerClassName: "w-24",
+    className: "text-right",
+  },
+];
 
 export function StockList({ items, canWrite }: StockListProps) {
   const [query, setQuery] = useState("");
@@ -60,82 +115,66 @@ export function StockList({ items, canWrite }: StockListProps) {
   const lowCount = items.filter((item) => item.isLow).length;
 
   return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-small font-semibold text-primary">
-            {strings.stock.eyebrow}
-          </p>
-          <h1 className="mt-1 text-page-title font-bold text-ink">
-            {strings.stock.title}
-          </h1>
-          <p className="mt-2 max-w-prose text-muted">
-            {strings.stock.subtitle}
-          </p>
-        </div>
-
-        {canWrite ? (
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href="/stock/receive"
-              className="inline-flex min-h-touch items-center rounded-control border border-primary/30 bg-primary-tint px-4 text-body font-bold text-primary"
-            >
-              {strings.stock.receiveStock}
-            </Link>
-            <Link
-              href="/stock/new"
-              className="inline-flex min-h-touch items-center rounded-control bg-primary px-4 text-body font-bold text-white"
-            >
-              {strings.stock.addItem}
-            </Link>
-          </div>
-        ) : null}
-      </header>
+    <div className="space-y-3">
+      <PageHeader
+        title={strings.stock.title}
+        hint={strings.stock.subtitle}
+        actions={
+          canWrite ? (
+            <>
+              <Link
+                href="/stock/receive"
+                className="inline-flex min-h-save items-center rounded-control border border-primary/30 bg-primary-tint px-3 text-small font-bold text-primary"
+              >
+                {strings.stock.receiveStock}
+              </Link>
+              <Link
+                href="/stock/new"
+                className="inline-flex min-h-save items-center rounded-control bg-primary px-3 text-small font-bold text-white"
+              >
+                {strings.stock.addItem}
+              </Link>
+            </>
+          ) : null
+        }
+      />
 
       <section
         aria-label={strings.stock.searchLabel}
-        className="rounded-card border border-line bg-card p-4 md:p-5"
+        className="flex min-h-filter-strip items-center gap-2 rounded-card border border-line bg-card px-3"
       >
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <label
-              htmlFor="stock-search"
-              className="block text-small font-semibold text-ink"
-            >
-              {strings.stock.searchLabel}
-            </label>
-            <input
-              id="stock-search"
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={strings.stock.searchPlaceholder}
-              className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
-            />
-          </div>
-          {query ? (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              className="mb-0.5 min-h-touch rounded-control border border-line px-3 text-small font-semibold text-muted"
-            >
-              {strings.stock.clearSearch}
-            </button>
-          ) : null}
-        </div>
-
-        <p className="mt-3 text-small text-muted">
+        <label htmlFor="stock-search" className="sr-only">
+          {strings.stock.searchLabel}
+        </label>
+        <input
+          id="stock-search"
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={strings.stock.searchPlaceholder}
+          className="min-h-control min-w-0 flex-1 rounded-rail border border-field bg-card px-2.5 text-body text-ink xl:text-small"
+        />
+        {query ? (
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            className="inline-flex min-h-control shrink-0 items-center rounded-control border border-line px-2 text-small font-semibold text-muted"
+          >
+            {strings.stock.clearSearch}
+          </button>
+        ) : null}
+        <p className="shrink-0 whitespace-nowrap text-small text-muted">
           {strings.stock.itemCount(items.length)}
           {lowCount > 0 ? ` · ${strings.stock.lowCount(lowCount)}` : ""}
         </p>
       </section>
 
       {items.length === 0 ? (
-        <section className="rounded-card border border-line bg-card p-5">
-          <h2 className="text-body font-bold text-ink">
+        <section className="rounded-card border border-line bg-card p-3">
+          <h2 className="text-card-title font-bold text-ink">
             {strings.stock.noItemsTitle}
           </h2>
-          <p className="mt-1 max-w-prose text-muted">
+          <p className="mt-1 max-w-prose text-small text-muted">
             {canWrite
               ? strings.stock.noItemsBody
               : strings.stock.noItemsReadOnly}
@@ -143,127 +182,46 @@ export function StockList({ items, canWrite }: StockListProps) {
           {canWrite ? (
             <Link
               href="/stock/new"
-              className="mt-4 inline-flex min-h-touch items-center rounded-control bg-primary px-4 text-body font-bold text-white"
+              className="mt-2 inline-flex min-h-save items-center rounded-control bg-primary px-3 text-small font-bold text-white"
             >
               {strings.stock.addItem}
             </Link>
           ) : null}
         </section>
       ) : visible.length === 0 ? (
-        <section className="rounded-card border border-line bg-card p-5">
-          <h2 className="text-body font-bold text-ink">
+        <section className="rounded-card border border-line bg-card p-3">
+          <h2 className="text-card-title font-bold text-ink">
             {strings.stock.noMatchesTitle}
           </h2>
-          <p className="mt-1 text-muted">{strings.stock.noMatchesBody}</p>
+          <p className="mt-1 text-small text-muted">
+            {strings.stock.noMatchesBody}
+          </p>
         </section>
       ) : (
-        <>
-          <section aria-label={strings.stock.title} className="space-y-3 md:hidden">
-            {visible.map((item) => (
-              <Link
-                key={item.id}
-                href={`/stock/${item.id}`}
-                className="block rounded-card border border-line bg-card p-4"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="break-words text-body font-bold text-ink">
-                      {item.name}
-                    </p>
-                    <p className="mt-1 text-small text-muted">
-                      {item.sku ?? strings.stock.detail.noSku}
-                    </p>
-                  </div>
-                  <LowPill item={item} />
-                </div>
-
-                <div className="mt-4 flex items-end justify-between gap-3">
-                  <div>
-                    <p className="text-small font-semibold text-muted">
-                      {strings.stock.detail.balanceLabel}
-                    </p>
-                    <p className="mt-1 text-stat font-bold tabular-nums text-ink">
-                      {formatQuantity(item.balance)}
-                      <span className="ml-1 text-body font-semibold text-muted">
-                        {item.baseUnit}
-                      </span>
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-3 border-t border-row pt-3">
-                  <p className="text-small font-semibold text-muted">
-                    {strings.stock.sellingUnitsLabel}
-                  </p>
-                  <div className="mt-1">
-                    <SellingUnits item={item} />
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </section>
-
-          <section className="hidden rounded-card border border-line bg-card md:block">
-            <table className="w-full table-fixed text-table">
-              <thead>
-                <tr className="border-b border-row text-left text-small text-muted">
-                  <th scope="col" className="w-[30%] px-5 py-3 font-semibold">
-                    {strings.stock.columns.item}
-                  </th>
-                  <th scope="col" className="w-[34%] px-5 py-3 font-semibold">
-                    {strings.stock.columns.selling}
-                  </th>
-                  <th
-                    scope="col"
-                    className="w-[18%] px-5 py-3 text-right font-semibold"
-                  >
-                    {strings.stock.columns.balance}
-                  </th>
-                  <th scope="col" className="w-[18%] px-5 py-3 font-semibold">
-                    {strings.stock.columns.status}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-row">
-                {visible.map((item) => (
-                  <tr key={item.id}>
-                    <td className="px-5 py-3 align-top">
-                      <Link
-                        href={`/stock/${item.id}`}
-                        className="break-words font-semibold text-primary underline-offset-2 hover:underline"
-                      >
-                        {item.name}
-                      </Link>
-                      <p className="mt-1 text-small text-muted">
-                        {item.sku ?? strings.stock.detail.noSku}
-                      </p>
-                    </td>
-                    <td className="px-5 py-3 align-top">
-                      <SellingUnits item={item} />
-                    </td>
-                    <td className="px-5 py-3 text-right align-top">
-                      <p className="font-bold tabular-nums text-ink">
-                        {formatQuantity(item.balance)}
-                        <span className="ml-1 text-small font-semibold text-muted">
-                          {item.baseUnit}
-                        </span>
-                      </p>
-                      <p className="mt-1 text-small text-muted">
-                        {strings.stock.reorderAt(
-                          formatQuantity(item.reorderLevel),
-                          item.baseUnit,
-                        )}
-                      </p>
-                    </td>
-                    <td className="px-5 py-3 align-top">
-                      <LowPill item={item} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-        </>
+        <DataTable
+          label={strings.stock.title}
+          columns={columns}
+          rows={visible}
+          rowKey={(item) => item.id}
+          resetKey={query}
+          mobileRow={(item) => (
+            <Link
+              href={`/stock/${item.id}`}
+              className="flex min-w-0 items-center justify-between gap-3 px-3 py-2"
+            >
+              <div className="min-w-0">
+                <p className="truncate text-small font-bold text-ink">
+                  {item.name}
+                </p>
+                <p className="truncate text-small text-muted">
+                  {item.sku ?? strings.stock.detail.noSku} ·{" "}
+                  {formatQuantity(item.balance)} {item.baseUnit}
+                </p>
+              </div>
+              <Status item={item} />
+            </Link>
+          )}
+        />
       )}
 
       {!canWrite ? (

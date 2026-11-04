@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useForm, useWatch, type FieldPath } from "react-hook-form";
 import { SearchPicker, type SearchOption } from "@/components/sale/search-picker";
+import { PageHeader } from "@/components/ui/page-header";
 import type { ItemListItem } from "@/lib/api/types";
 import {
   createIdempotencyKey,
@@ -168,34 +169,29 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
   });
 
   return (
-    <div className="space-y-5">
-      <header>
-        <Link
-          href="/stock"
-          className="text-small font-semibold text-primary underline-offset-2 hover:underline"
-        >
-          {strings.stock.backToStock}
-        </Link>
-        <p className="mt-3 text-small font-semibold text-primary">
-          {strings.stock.adjust.eyebrow}
-        </p>
-        <h1 className="mt-1 text-page-title font-bold text-ink">
-          {strings.stock.adjust.title}
-        </h1>
-        <p className="mt-2 max-w-prose text-muted">
-          {strings.stock.adjust.subtitle}
-        </p>
-      </header>
+    <div className="space-y-3">
+      <PageHeader
+        title={strings.stock.adjust.title}
+        hint={strings.stock.adjust.subtitle}
+        actions={
+          <Link
+            href="/stock"
+            className="inline-flex min-h-control items-center rounded-control border border-line px-3 text-small font-semibold text-muted"
+          >
+            {strings.stock.backToStock}
+          </Link>
+        }
+      />
 
       {items.length === 0 ? (
         <div
-          className="rounded-card border border-warning-text/30 bg-warning-bg p-4 text-warning-text"
+          className="rounded-card border border-warning-text/30 bg-warning-bg p-3 text-warning-text"
           role="status"
         >
           <p className="font-semibold">{strings.stock.adjust.noItems}</p>
           <Link
             href="/stock/new"
-            className="mt-3 inline-flex min-h-touch items-center rounded-control bg-primary px-4 text-body font-bold text-white"
+            className="mt-2 inline-flex min-h-save items-center rounded-control bg-primary px-3 text-small font-bold text-white"
           >
             {strings.stock.addItem}
           </Link>
@@ -204,7 +200,7 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
 
       {saved ? (
         <div
-          className="rounded-card border border-primary/30 bg-primary-tint p-4 text-primary"
+          className="rounded-card border border-primary/30 bg-primary-tint p-3 text-small text-primary"
           role="status"
         >
           {saved}
@@ -213,7 +209,7 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
 
       {formError ? (
         <div
-          className="rounded-card border border-danger/30 bg-danger-tint p-4 text-danger"
+          className="rounded-card border border-danger/30 bg-danger-tint p-3 text-small text-danger"
           role="alert"
         >
           {formError}
@@ -223,10 +219,10 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
       <form
         onSubmit={onSubmit}
         noValidate
-        className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
+        className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
       >
-        <div className="space-y-4">
-          <section className="rounded-card border border-line bg-card p-4 md:p-5">
+        <div className="space-y-3">
+          <section className="rounded-card border border-line bg-card p-3">
             <SearchPicker
               inputId="adjust-item"
               label={strings.stock.adjust.itemLabel}
@@ -239,20 +235,21 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
               emptyText={strings.stock.adjust.itemEmpty}
               error={errors.itemId?.message}
               disabled={items.length === 0}
+              compact
             />
 
             {item ? (
-              <p className="mt-3 text-small text-muted">
+              <p className="mt-2 text-small text-muted">
                 {strings.stock.detail.balanceLabel}:{" "}
                 {formatQuantity(item.balance)} {item.baseUnit}
               </p>
             ) : null}
 
-            <fieldset className="mt-4">
-              <legend className="block text-small font-semibold text-ink">
+            <fieldset className="mt-3">
+              <legend className="block text-small font-bold text-muted">
                 {strings.stock.adjust.directionLabel}
               </legend>
-              <div className="mt-2 grid grid-cols-2 gap-2 rounded-control bg-page p-1">
+              <div className="mt-1.5 grid grid-cols-2 gap-2 rounded-control bg-page p-1">
                 {[
                   { value: "add" as const, label: strings.stock.adjust.add },
                   {
@@ -267,7 +264,7 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
                       className="peer sr-only"
                       {...register("direction")}
                     />
-                    <span className="flex min-h-touch cursor-pointer items-center justify-center rounded-control border border-transparent text-body font-bold text-muted peer-checked:border-line peer-checked:bg-card peer-checked:text-primary peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-primary peer-focus-visible:outline-offset-2">
+                    <span className="flex min-h-touch cursor-pointer items-center justify-center rounded-control border border-transparent text-small font-bold text-muted peer-checked:border-line peer-checked:bg-card peer-checked:text-primary peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-primary peer-focus-visible:outline-offset-2 xl:min-h-segment">
                       {option.label}
                     </span>
                   </label>
@@ -275,11 +272,11 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
               </div>
             </fieldset>
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <div>
                 <label
                   htmlFor="adjust-quantity"
-                  className="block text-small font-semibold text-ink"
+                  className="block text-small font-bold text-muted"
                 >
                   {strings.stock.adjust.quantityLabel}
                 </label>
@@ -289,7 +286,7 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
                   inputMode="decimal"
                   autoComplete="off"
                   placeholder={strings.stock.adjust.quantityPlaceholder}
-                  className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body tabular-nums text-ink"
+                  className="mt-1.5 min-h-control w-full rounded-control border border-line bg-card px-2.5 text-body tabular-nums text-ink"
                   aria-invalid={errors.quantity ? "true" : "false"}
                   {...register("quantity")}
                 />
@@ -303,13 +300,13 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
               <div>
                 <label
                   htmlFor="adjust-unit"
-                  className="block text-small font-semibold text-ink"
+                  className="block text-small font-bold text-muted"
                 >
                   {strings.stock.adjust.unitLabel}
                 </label>
                 <select
                   id="adjust-unit"
-                  className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
+                  className="mt-1.5 min-h-control w-full rounded-control border border-line bg-card px-2.5 text-body text-ink"
                   aria-invalid={errors.unit ? "true" : "false"}
                   {...register("unit")}
                 >
@@ -327,19 +324,19 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
               </div>
             </div>
 
-            <div className="mt-4">
+            <div className="mt-3">
               <label
                 htmlFor="adjust-reason"
-                className="block text-small font-semibold text-ink"
+                className="block text-small font-bold text-muted"
               >
                 {strings.stock.adjust.reasonLabel}
               </label>
               <textarea
                 id="adjust-reason"
-                rows={3}
+                rows={2}
                 autoComplete="off"
                 placeholder={strings.stock.adjust.reasonPlaceholder}
-                className="mt-1.5 w-full rounded-control border border-line bg-card px-3 py-2.5 text-body text-ink"
+                className="mt-1.5 min-h-control w-full rounded-control border border-line bg-card px-2.5 py-1.5 text-body text-ink"
                 aria-invalid={errors.reason ? "true" : "false"}
                 {...register("reason")}
               />
@@ -352,7 +349,7 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
           </section>
         </div>
 
-        <aside className="rounded-card border border-line bg-card p-4 md:p-5">
+        <aside className="rounded-card border border-line bg-card p-3">
           <p className="text-small font-semibold text-muted">
             {strings.stock.adjust.directionLabel}
           </p>
@@ -383,7 +380,7 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
           <button
             type="submit"
             disabled={isSubmitting || items.length === 0}
-            className="mt-4 flex min-h-touch w-full items-center justify-center rounded-control bg-primary px-4 text-body font-bold text-white disabled:opacity-60"
+            className="mt-3 flex min-h-save w-full items-center justify-center rounded-control bg-primary px-4 text-small font-bold text-white disabled:opacity-60"
           >
             {isSubmitting
               ? strings.stock.adjust.saving

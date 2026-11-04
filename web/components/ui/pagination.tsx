@@ -17,7 +17,7 @@ type PaginationProps = {
 };
 
 const buttonClass =
-  "inline-flex h-page-button min-w-page-button items-center justify-center rounded-action border px-2 text-small font-bold";
+  "inline-flex min-h-touch min-w-touch items-center justify-center rounded-action border px-2 text-small font-bold xl:min-h-page-button xl:min-w-page-button";
 
 /**
  * Desktop: showing range, previous/next and numbered pages. Phone: Page N of M

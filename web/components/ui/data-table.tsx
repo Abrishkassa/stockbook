@@ -28,6 +28,7 @@ type DataTableProps<T> = {
   className?: string;
   bare?: boolean;
   footer?: ReactNode;
+  mobileRow?: (row: T, index: number) => ReactNode;
 };
 
 /**
@@ -46,6 +47,7 @@ export function DataTable<T>({
   className = "",
   bare = false,
   footer,
+  mobileRow,
 }: DataTableProps<T>) {
   const { ref, pageSize } = usePageSize<HTMLDivElement>();
   const [pagination, setPagination] = useState<{
@@ -90,7 +92,13 @@ export function DataTable<T>({
       ref={ref}
       className={`${bare ? "" : "rounded-card border border-line bg-card"} min-w-0 ${className}`}
     >
-      <div className="overflow-x-auto">
+      <div
+        className={
+          mobileRow
+            ? "hidden overflow-x-auto xl:block"
+            : "overflow-x-auto"
+        }
+      >
         <table
           aria-label={label}
           className="w-full border-collapse text-table"
@@ -132,6 +140,14 @@ export function DataTable<T>({
           </tbody>
         </table>
       </div>
+
+      {mobileRow ? (
+        <ul className="divide-y divide-row xl:hidden">
+          {result.rows.map((row, index) => (
+            <li key={rowKey(row, index)}>{mobileRow(row, index)}</li>
+          ))}
+        </ul>
+      ) : null}
 
       {footer}
 

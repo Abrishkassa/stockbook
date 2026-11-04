@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 export const fieldLabelClass = "block text-small font-bold text-muted";
 
 export const fieldInputClass =
-  "min-h-control w-full rounded-rail border border-field bg-card px-2.5 text-small text-ink disabled:bg-page disabled:text-muted";
+  "min-h-control w-full rounded-rail border border-field bg-card px-2.5 text-body text-ink disabled:bg-page disabled:text-muted xl:text-small";
 
 export const fieldErrorClass = "mt-1 text-small font-semibold text-danger";
 

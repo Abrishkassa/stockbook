@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useFieldArray, useForm, type FieldPath } from "react-hook-form";
+import { PageHeader } from "@/components/ui/page-header";
 import type { ItemListItem } from "@/lib/api/types";
 import {
   emptyItemForm,
@@ -119,32 +120,34 @@ export function ItemForm({ mode, item }: ItemFormProps) {
   });
 
   return (
-    <div className="space-y-5">
-      <header>
-        <Link
-          href={backHref}
-          className="text-small font-semibold text-primary underline-offset-2 hover:underline"
-        >
-          {isEdit ? strings.stock.backToItem : strings.stock.backToStock}
-        </Link>
-        <p className="mt-3 text-small font-semibold text-primary">
-          {isEdit
-            ? strings.stock.editItemPage.eyebrow
-            : strings.stock.newItem.eyebrow}
-        </p>
-        <h1 className="mt-1 text-page-title font-bold text-ink">{title}</h1>
-        <p className="mt-2 max-w-prose text-muted">
-          {isEdit
+    <div className="space-y-3">
+      <PageHeader
+        title={title}
+        hint={
+          isEdit
             ? strings.stock.editItemPage.subtitle
-            : strings.stock.newItem.subtitle}
-        </p>
-      </header>
+            : strings.stock.newItem.subtitle
+        }
+        actions={
+          <Link
+            href={backHref}
+            className="inline-flex min-h-control items-center rounded-control border border-line px-3 text-small font-semibold text-muted"
+          >
+            {isEdit ? strings.stock.backToItem : strings.stock.backToStock}
+          </Link>
+        }
+      />
 
-      <form onSubmit={onSubmit} noValidate className="space-y-4">
+      <form
+        onSubmit={onSubmit}
+        noValidate
+        className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_18rem] xl:items-start"
+      >
+        <div className="space-y-3">
         {formError ? (
           <div
             role="alert"
-            className="rounded-card border border-danger/30 bg-danger-tint p-4 text-danger"
+            className="rounded-card border border-danger/30 bg-danger-tint p-3 text-small text-danger"
           >
             {formError}
           </div>
@@ -152,17 +155,17 @@ export function ItemForm({ mode, item }: ItemFormProps) {
 
         <section
           aria-labelledby="item-basics-heading"
-          className="rounded-card border border-line bg-card p-4 md:p-5"
+          className="rounded-card border border-line bg-card p-3"
         >
-          <h2 id="item-basics-heading" className="text-body font-bold text-ink">
+          <h2 id="item-basics-heading" className="text-card-title font-bold text-ink">
             {title}
           </h2>
 
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
             <div className="md:col-span-2">
               <label
                 htmlFor="item-name"
-                className="block text-small font-semibold text-ink"
+                className="block text-small font-bold text-muted"
               >
                 {strings.stock.itemForm.nameLabel}
               </label>
@@ -171,7 +174,7 @@ export function ItemForm({ mode, item }: ItemFormProps) {
                 type="text"
                 autoComplete="off"
                 placeholder={strings.stock.itemForm.namePlaceholder}
-                className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
+                className="mt-1.5 min-h-control w-full rounded-control border border-line bg-card px-2.5 text-body text-ink"
                 aria-invalid={errors.name ? "true" : "false"}
                 {...register("name")}
               />
@@ -185,7 +188,7 @@ export function ItemForm({ mode, item }: ItemFormProps) {
             <div>
               <label
                 htmlFor="item-sku"
-                className="block text-small font-semibold text-ink"
+                className="block text-small font-bold text-muted"
               >
                 {strings.stock.itemForm.skuLabel}
               </label>
@@ -194,7 +197,7 @@ export function ItemForm({ mode, item }: ItemFormProps) {
                 type="text"
                 autoComplete="off"
                 placeholder={strings.stock.itemForm.skuPlaceholder}
-                className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
+                className="mt-1.5 min-h-control w-full rounded-control border border-line bg-card px-2.5 text-body text-ink"
                 {...register("sku")}
               />
             </div>
@@ -202,7 +205,7 @@ export function ItemForm({ mode, item }: ItemFormProps) {
             <div>
               <label
                 htmlFor="item-base-unit"
-                className="block text-small font-semibold text-ink"
+                className="block text-small font-bold text-muted"
               >
                 {strings.stock.itemForm.baseUnitLabel}
               </label>
@@ -211,7 +214,7 @@ export function ItemForm({ mode, item }: ItemFormProps) {
                 type="text"
                 autoComplete="off"
                 placeholder={strings.stock.itemForm.baseUnitPlaceholder}
-                className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
+                className="mt-1.5 min-h-control w-full rounded-control border border-line bg-card px-2.5 text-body text-ink"
                 aria-invalid={errors.baseUnit ? "true" : "false"}
                 {...register("baseUnit")}
               />
@@ -229,7 +232,7 @@ export function ItemForm({ mode, item }: ItemFormProps) {
             <div>
               <label
                 htmlFor="item-reorder"
-                className="block text-small font-semibold text-ink"
+                className="block text-small font-bold text-muted"
               >
                 {strings.stock.itemForm.reorderLabel}
               </label>
@@ -239,7 +242,7 @@ export function ItemForm({ mode, item }: ItemFormProps) {
                 inputMode="decimal"
                 autoComplete="off"
                 placeholder="0"
-                className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body tabular-nums text-ink"
+                className="mt-1.5 min-h-control w-full rounded-control border border-line bg-card px-2.5 text-body tabular-nums text-ink"
                 aria-invalid={errors.reorderLevel ? "true" : "false"}
                 {...register("reorderLevel")}
               />
@@ -258,13 +261,13 @@ export function ItemForm({ mode, item }: ItemFormProps) {
 
         <section
           aria-labelledby="item-units-heading"
-          className="rounded-card border border-line bg-card p-4 md:p-5"
+          className="rounded-card border border-line bg-card p-3"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2
                 id="item-units-heading"
-                className="text-body font-bold text-ink"
+                className="text-card-title font-bold text-ink"
               >
                 {strings.stock.itemForm.sellingTitle}
               </h2>
@@ -275,18 +278,18 @@ export function ItemForm({ mode, item }: ItemFormProps) {
             <button
               type="button"
               onClick={() => append(emptySellingUnit())}
-              className="min-h-touch rounded-control border border-primary/30 bg-primary-tint px-3 text-small font-bold text-primary"
+              className="min-h-control rounded-control border border-primary/30 bg-primary-tint px-3 text-small font-bold text-primary"
             >
               {strings.stock.itemForm.addSellingUnit}
             </button>
           </div>
 
           {fields.length === 0 ? (
-            <p className="mt-4 text-small text-muted">
+            <p className="mt-3 text-small text-muted">
               {strings.stock.noSellingUnits}
             </p>
           ) : (
-            <div className="mt-4 space-y-3">
+            <div className="mt-3 space-y-2">
               {fields.map((field, index) => (
                 <fieldset
                   key={field.id}
@@ -299,7 +302,7 @@ export function ItemForm({ mode, item }: ItemFormProps) {
                     <div>
                       <label
                         htmlFor={`selling-unit-name-${field.id}`}
-                        className="block text-small font-semibold text-ink"
+                        className="block text-small font-bold text-muted"
                       >
                         {strings.stock.itemForm.unitNameLabel}
                       </label>
@@ -308,7 +311,7 @@ export function ItemForm({ mode, item }: ItemFormProps) {
                         type="text"
                         autoComplete="off"
                         placeholder={strings.stock.itemForm.unitNamePlaceholder}
-                        className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
+                        className="mt-1.5 min-h-control w-full rounded-control border border-line bg-card px-2.5 text-body text-ink"
                         aria-invalid={
                           errors.sellingUnits?.[index]?.unitName
                             ? "true"
@@ -328,7 +331,7 @@ export function ItemForm({ mode, item }: ItemFormProps) {
                     <div>
                       <label
                         htmlFor={`selling-unit-factor-${field.id}`}
-                        className="block text-small font-semibold text-ink"
+                        className="block text-small font-bold text-muted"
                       >
                         {strings.stock.itemForm.factorLabel}
                       </label>
@@ -338,7 +341,7 @@ export function ItemForm({ mode, item }: ItemFormProps) {
                         inputMode="decimal"
                         autoComplete="off"
                         placeholder={strings.stock.itemForm.factorPlaceholder}
-                        className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body tabular-nums text-ink"
+                        className="mt-1.5 min-h-control w-full rounded-control border border-line bg-card px-2.5 text-body tabular-nums text-ink"
                         aria-invalid={
                           errors.sellingUnits?.[index]?.factorToBase
                             ? "true"
@@ -362,7 +365,7 @@ export function ItemForm({ mode, item }: ItemFormProps) {
                     <button
                       type="button"
                       onClick={() => remove(index)}
-                      className="min-h-touch rounded-control border border-line px-3 text-small font-semibold text-muted sm:mt-6"
+                      className="min-h-control rounded-control border border-line px-3 text-small font-semibold text-muted sm:mt-6"
                     >
                       {strings.stock.itemForm.removeSellingUnit}
                     </button>
@@ -372,24 +375,26 @@ export function ItemForm({ mode, item }: ItemFormProps) {
             </div>
           )}
         </section>
+        </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <Link
-            href={backHref}
-            className="inline-flex min-h-touch items-center rounded-control border border-line px-4 text-body font-semibold text-muted"
-          >
-            {strings.stock.backToStock}
-          </Link>
+        <aside className="rounded-card border border-line bg-card p-3 xl:sticky xl:top-4">
+          <h2 className="text-card-title font-bold text-ink">{title}</h2>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex min-h-touch items-center rounded-control bg-primary px-5 text-body font-bold text-white disabled:opacity-60"
+            className="mt-2 flex min-h-save w-full items-center justify-center rounded-control bg-primary px-4 text-small font-bold text-white disabled:opacity-60"
           >
             {isSubmitting
               ? strings.stock.itemForm.saving
               : strings.stock.itemForm.save}
           </button>
-        </div>
+          <Link
+            href={backHref}
+            className="mt-2 flex min-h-control w-full items-center justify-center rounded-control border border-line px-3 text-small font-semibold text-muted"
+          >
+            {isEdit ? strings.stock.backToItem : strings.stock.backToStock}
+          </Link>
+        </aside>
       </form>
     </div>
   );

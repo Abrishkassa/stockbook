@@ -219,6 +219,7 @@ export const strings = {
     lowCount: (count: number) => `${count} running low`,
     lowPill: (quantity: string, unit: string) =>
       `Low: ${quantity} ${unit}`,
+    inStockPill: "In stock",
     reorderAt: (quantity: string, unit: string) =>
       `Reorder at ${quantity} ${unit}`,
     sellingUnitsLabel: "Selling units",
