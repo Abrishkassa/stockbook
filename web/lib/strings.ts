@@ -751,9 +751,11 @@ export const strings = {
       owed: "Owed",
       overdue: "Overdue",
       credit: "Credit",
+      creditLimit: "Credit limit",
     },
     noPhone: "—",
     ledger: "Open ledger",
+    recordPayment: "Record payment",
     salesNoLedger:
       "Only the owner or accountant can open a customer ledger.",
     creditLimit: (amount: string) => `Credit limit ${amount}`,

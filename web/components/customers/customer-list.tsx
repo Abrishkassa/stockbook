@@ -1,4 +1,8 @@
+"use client";
+
 import Link from "next/link";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { PageHeader } from "@/components/ui/page-header";
 import type { CustomerSummary } from "@/lib/api/types";
 import { formatEtb } from "@/lib/money";
 import { strings } from "@/lib/strings";
@@ -8,177 +12,222 @@ type CustomerListProps = {
   canOpenLedger: boolean;
 };
 
+const rowActionClass =
+  "inline-flex min-h-remove items-center rounded-action border border-line px-2 text-small font-semibold text-primary hover:bg-page";
+
+function customerColumns(
+  canOpenLedger: boolean,
+): DataTableColumn<CustomerSummary>[] {
+  return [
+    {
+      key: "customer",
+      header: strings.customers.columns.customer,
+      cell: (customer) =>
+        canOpenLedger ? (
+          <Link
+            href={`/customers/${customer.id}`}
+            title={customer.name}
+            className="block truncate font-bold text-primary underline-offset-2 hover:underline"
+          >
+            {customer.name}
+          </Link>
+        ) : (
+          <span
+            title={customer.name}
+            className="block truncate font-bold text-ink"
+          >
+            {customer.name}
+          </span>
+        ),
+      title: (customer) => customer.name,
+    },
+    {
+      key: "phone",
+      header: strings.customers.columns.phone,
+      cell: (customer) => (
+        <span className="block truncate text-small text-muted">
+          {customer.phone ?? strings.customers.noPhone}
+        </span>
+      ),
+      width: "8rem",
+    },
+    {
+      key: "owed",
+      header: strings.customers.columns.owed,
+      numeric: true,
+      cell: (customer) => (
+        <span className="font-bold tabular-nums text-ink">
+          {formatEtb(customer.balanceOwed)}
+        </span>
+      ),
+      width: "7.5rem",
+    },
+    {
+      key: "overdue",
+      header: strings.customers.columns.overdue,
+      numeric: true,
+      cell: (customer) => (
+        <span
+          className={`font-semibold tabular-nums ${
+            customer.overdue > 0 ? "text-danger" : "text-muted"
+          }`}
+        >
+          {formatEtb(customer.overdue)}
+        </span>
+      ),
+      width: "7.5rem",
+    },
+    {
+      key: "credit",
+      header: strings.customers.columns.credit,
+      numeric: true,
+      cell: (customer) => (
+        <span className="tabular-nums text-muted">
+          {formatEtb(customer.customerCredit)}
+        </span>
+      ),
+      width: "7rem",
+    },
+    {
+      key: "creditLimit",
+      header: strings.customers.columns.creditLimit,
+      numeric: true,
+      cell: (customer) => (
+        <span
+          title={
+            customer.creditLimit === null
+              ? strings.customers.noCreditLimit
+              : formatEtb(customer.creditLimit)
+          }
+          className="block truncate text-small text-muted"
+        >
+          {customer.creditLimit === null
+            ? strings.customers.noCreditLimit
+            : formatEtb(customer.creditLimit)}
+        </span>
+      ),
+      width: "8.5rem",
+    },
+    {
+      key: "actions",
+      header: <span className="sr-only">{strings.customers.recordPayment}</span>,
+      cell: (customer) => (
+        <span className="flex items-center justify-end gap-1.5">
+          {canOpenLedger ? (
+            <Link
+              href={`/customers/${customer.id}`}
+              aria-label={`${strings.customers.ledger}: ${customer.name}`}
+              className={rowActionClass}
+            >
+              {strings.customers.ledger}
+            </Link>
+          ) : null}
+          <Link
+            href={`/payments/new?customerId=${customer.id}`}
+            aria-label={`${strings.customers.recordPayment}: ${customer.name}`}
+            className="inline-flex min-h-remove items-center rounded-action border border-primary/30 bg-primary-tint px-2 text-small font-bold text-primary hover:bg-primary/10"
+          >
+            {strings.customers.recordPayment}
+          </Link>
+        </span>
+      ),
+      headerClassName: "w-48",
+      className: "text-right",
+      width: "13rem",
+    },
+  ];
+}
+
 export function CustomerList({
   customers,
   canOpenLedger,
 }: CustomerListProps) {
+  const columns = customerColumns(canOpenLedger);
+
   return (
-    <div className="space-y-5">
-      <header>
-        <p className="text-small font-semibold text-primary">
-          {strings.customers.eyebrow}
-        </p>
-        <h1 className="mt-1 text-page-title font-bold text-ink">
-          {strings.customers.title}
-        </h1>
-        <p className="mt-2 max-w-prose text-muted">
-          {strings.customers.subtitle}
-        </p>
-      </header>
+    <div className="space-y-3">
+      <PageHeader
+        title={strings.customers.title}
+        hint={`${strings.customers.subtitle} · ${strings.customers.count(
+          customers.length,
+        )}`}
+      />
 
       {customers.length === 0 ? (
-        <div className="rounded-card border border-line bg-card p-5 md:p-6">
-          <h2 className="text-body font-bold text-ink">
+        <section className="rounded-card border border-line bg-card p-3">
+          <h2 className="text-card-title font-bold text-ink">
             {strings.customers.emptyTitle}
           </h2>
-          <p className="mt-1 text-muted">{strings.customers.emptyBody}</p>
-        </div>
+          <p className="mt-1 max-w-prose text-small text-muted">
+            {strings.customers.emptyBody}
+          </p>
+        </section>
       ) : (
-        <section className="rounded-card border border-line bg-card p-4 md:p-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-body font-bold text-ink">
-              {strings.customers.title}
-            </h2>
-            <p className="text-small font-semibold text-muted">
-              {strings.customers.count(customers.length)}
-            </p>
-          </div>
-
-          {!canOpenLedger ? (
-            <p className="mt-2 text-small text-muted">
-              {strings.customers.salesNoLedger}
-            </p>
-          ) : null}
-
-          <div className="mt-3 hidden overflow-x-auto md:block">
-            <table className="w-full text-table">
-              <thead>
-                <tr className="border-b border-row text-left text-small text-muted">
-                  <th className="pb-2 pr-3 font-semibold">
-                    {strings.customers.columns.customer}
-                  </th>
-                  <th className="pb-2 pr-3 font-semibold">
-                    {strings.customers.columns.phone}
-                  </th>
-                  <th className="pb-2 pr-3 text-right font-semibold">
-                    {strings.customers.columns.owed}
-                  </th>
-                  <th className="pb-2 pr-3 text-right font-semibold">
-                    {strings.customers.columns.overdue}
-                  </th>
-                  <th className="pb-2 pr-3 text-right font-semibold">
-                    {strings.customers.columns.credit}
-                  </th>
-                  <th className="pb-2 font-semibold">
-                    <span className="sr-only">{strings.customers.ledger}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-row">
-                {customers.map((customer) => (
-                  <tr key={customer.id}>
-                    <td className="py-3 pr-3 align-top">
-                      {canOpenLedger ? (
-                        <Link
-                          href={`/customers/${customer.id}`}
-                          className="font-bold text-primary underline"
-                        >
-                          {customer.name}
-                        </Link>
-                      ) : (
-                        <span className="font-bold text-ink">
-                          {customer.name}
-                        </span>
-                      )}
-                      <p className="mt-1 text-small text-muted">
-                        {customer.creditLimit === null
-                          ? strings.customers.noCreditLimit
-                          : strings.customers.creditLimit(
-                              formatEtb(customer.creditLimit),
-                            )}
-                      </p>
-                    </td>
-                    <td className="py-3 pr-3 align-top text-muted">
-                      {customer.phone ?? strings.customers.noPhone}
-                    </td>
-                    <td className="py-3 pr-3 text-right align-top font-bold tabular-nums text-ink">
-                      {formatEtb(customer.balanceOwed)}
-                    </td>
-                    <td
-                      className={`py-3 pr-3 text-right align-top font-semibold tabular-nums ${
-                        customer.overdue > 0 ? "text-danger" : "text-muted"
-                      }`}
+        <DataTable
+          label={strings.customers.title}
+          columns={columns}
+          rows={customers}
+          rowKey={(customer) => customer.id}
+          desktopFixed
+          mobileRow={(customer) => (
+            <div className="space-y-2 px-3 py-2">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  {canOpenLedger ? (
+                    <Link
+                      href={`/customers/${customer.id}`}
+                      className="block truncate text-small font-bold text-primary underline-offset-2 hover:underline"
                     >
+                      {customer.name}
+                    </Link>
+                  ) : (
+                    <p className="truncate text-small font-bold text-ink">
+                      {customer.name}
+                    </p>
+                  )}
+                  <p className="truncate text-small text-muted">
+                    {customer.phone ?? strings.customers.noPhone}
+                  </p>
+                  {customer.overdue > 0 ? (
+                    <p className="text-small font-semibold text-danger">
+                      {strings.customers.columns.overdue}:{" "}
                       {formatEtb(customer.overdue)}
-                    </td>
-                    <td className="py-3 pr-3 text-right align-top tabular-nums text-muted">
-                      {formatEtb(customer.customerCredit)}
-                    </td>
-                    <td className="py-3 align-top text-right">
-                      {canOpenLedger ? (
-                        <Link
-                          href={`/customers/${customer.id}`}
-                          className="inline-flex min-h-touch items-center text-small font-semibold text-primary underline"
-                        >
-                          {strings.customers.ledger}
-                        </Link>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <ul className="mt-3 divide-y divide-row md:hidden">
-            {customers.map((customer) => (
-              <li key={customer.id} className="py-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    {canOpenLedger ? (
-                      <Link
-                        href={`/customers/${customer.id}`}
-                        className="break-words font-bold text-primary underline"
-                      >
-                        {customer.name}
-                      </Link>
-                    ) : (
-                      <p className="break-words font-bold text-ink">
-                        {customer.name}
-                      </p>
-                    )}
-                    <p className="mt-1 text-small text-muted">
-                      {customer.phone ?? strings.customers.noPhone}
                     </p>
-                    {customer.overdue > 0 ? (
-                      <p className="mt-1 text-small font-semibold text-danger">
-                        {strings.customers.columns.overdue}:{" "}
-                        {formatEtb(customer.overdue)}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="font-bold tabular-nums text-ink">
-                      {formatEtb(customer.balanceOwed)}
-                    </p>
-                    <p className="mt-1 text-small text-muted">
-                      {strings.customers.columns.owed}
-                    </p>
-                  </div>
+                  ) : null}
                 </div>
+                <div className="shrink-0 text-right">
+                  <p className="text-small font-bold tabular-nums text-ink">
+                    {formatEtb(customer.balanceOwed)}
+                  </p>
+                  <p className="text-small text-muted">
+                    {strings.customers.columns.owed}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center justify-end gap-2">
                 {canOpenLedger ? (
                   <Link
                     href={`/customers/${customer.id}`}
-                    className="mt-2 inline-flex min-h-touch items-center text-small font-semibold text-primary underline"
+                    className="inline-flex min-h-touch items-center rounded-control border border-line px-3 text-small font-semibold text-primary"
                   >
                     {strings.customers.ledger}
                   </Link>
                 ) : null}
-              </li>
-            ))}
-          </ul>
-        </section>
+                <Link
+                  href={`/payments/new?customerId=${customer.id}`}
+                  className="inline-flex min-h-touch items-center rounded-control border border-primary/30 bg-primary-tint px-3 text-small font-bold text-primary"
+                >
+                  {strings.customers.recordPayment}
+                </Link>
+              </div>
+            </div>
+          )}
+        />
       )}
+
+      {!canOpenLedger ? (
+        <p className="text-small text-muted">{strings.customers.salesNoLedger}</p>
+      ) : null}
     </div>
   );
 }
