@@ -5,18 +5,18 @@ import { LoginForm } from "./login-form";
 // API calls: POST /api/session/login.
 export default function LoginPage() {
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-page px-page py-8 md:py-12">
-      <div className="w-full md:max-w-md">
-        <div className="overflow-hidden rounded-card border border-line bg-card">
-          <div className="bg-primary p-6 text-white md:p-8">
-            <div className="flex items-center gap-3">
+    <main className="flex min-h-dvh items-center justify-center bg-page px-page py-6">
+      <div className="w-full max-w-sm">
+        <section className="overflow-hidden rounded-card border border-line bg-card">
+          <div className="bg-primary p-4 text-white">
+            <div className="flex items-center gap-2.5">
               <span
                 aria-hidden="true"
-                className="grid h-12 w-12 place-items-center rounded-control bg-primary-tint text-page-title font-bold text-primary"
+                className="grid size-10 place-items-center rounded-control bg-primary-tint text-body font-bold text-primary"
               >
                 S
               </span>
-              <div>
+              <div className="min-w-0">
                 <p className="text-small font-semibold text-primary-tint">
                   {strings.appName}
                 </p>
@@ -25,13 +25,15 @@ export default function LoginPage() {
                 </h1>
               </div>
             </div>
-            <p className="mt-4 text-primary-tint">{strings.login.subtitle}</p>
+            <p className="mt-2 text-small text-primary-tint">
+              {strings.login.subtitle}
+            </p>
           </div>
 
-          <div className="p-6 md:p-8">
+          <div className="p-4">
             <LoginForm />
           </div>
-        </div>
+        </section>
       </div>
     </main>
   );

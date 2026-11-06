@@ -1023,6 +1023,14 @@ export const strings = {
     stockBody: "Stock and products are coming next.",
     backHome: "Back to Home",
   },
+  notFound: {
+    pill: "Page not found",
+    title: "This page is not here.",
+    body: "The address may be wrong, or the page has moved.",
+    helpLabel: "Go back",
+    helpText: "Your data is safe. Open a screen from the menu.",
+    backHome: "Back to Home",
+  },
   forbidden: {
     noAccess: "No access",
     title: "You don't have access to this.",
@@ -1031,9 +1039,15 @@ export const strings = {
     backHome: "Back to Home",
   },
   errors: {
+    pill: "Something went wrong",
     loadFailed: "Could not load this screen. Try again.",
+    title: "This screen could not load.",
     retryHint: "Nothing was changed. Try again.",
+    helpLabel: "What to do",
+    helpText:
+      "Try again. If it keeps failing, go back to Home and open the screen again.",
     retry: "Try again",
+    backHome: "Back to Home",
     requestFailed: "The server could not complete the request.",
     backendUnavailable: "Could not reach the server. Try again.",
     authenticationRequired: "Authentication is required.",

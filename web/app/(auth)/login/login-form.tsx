@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { fieldInputClass } from "@/components/ui/field";
 import { strings } from "@/lib/strings";
 
 const loginSchema = z.object({
@@ -85,14 +86,14 @@ export function LoginForm() {
 
   return (
     <form
-      className="space-y-5"
+      className="space-y-3"
       onSubmit={onSubmit}
       noValidate
       aria-describedby={formError ? "form-error" : undefined}
     >
       <div>
         <label
-          className="block text-small font-semibold text-ink"
+          className="block text-small font-bold text-muted"
           htmlFor="email"
         >
           {strings.login.email}
@@ -102,13 +103,13 @@ export function LoginForm() {
           type="email"
           autoComplete="email"
           inputMode="email"
-          className="mt-2 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink focus-visible:border-primary"
+          className={`${fieldInputClass} mt-1`}
           aria-invalid={errors.email ? "true" : "false"}
           aria-describedby={errors.email ? "email-error" : undefined}
           {...register("email")}
         />
         {errors.email?.message ? (
-          <p id="email-error" className="mt-2 text-small text-danger">
+          <p id="email-error" className="mt-1 text-small text-danger">
             {errors.email.message}
           </p>
         ) : null}
@@ -116,7 +117,7 @@ export function LoginForm() {
 
       <div>
         <label
-          className="block text-small font-semibold text-ink"
+          className="block text-small font-bold text-muted"
           htmlFor="password"
         >
           {strings.login.password}
@@ -125,13 +126,13 @@ export function LoginForm() {
           id="password"
           type="password"
           autoComplete="current-password"
-          className="mt-2 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink focus-visible:border-primary"
+          className={`${fieldInputClass} mt-1`}
           aria-invalid={errors.password ? "true" : "false"}
           aria-describedby={passwordDescribedBy}
           {...register("password")}
         />
         {errors.password?.message ? (
-          <p id="password-error" className="mt-2 text-small text-danger">
+          <p id="password-error" className="mt-1 text-small text-danger">
             {errors.password.message}
           </p>
         ) : null}
@@ -141,7 +142,7 @@ export function LoginForm() {
         type="submit"
         disabled={isSubmitting}
         aria-busy={isSubmitting}
-        className="h-14 w-full rounded-control bg-primary text-body font-bold text-white disabled:opacity-60"
+        className="min-h-save w-full rounded-control bg-primary px-3 text-small font-bold text-white disabled:opacity-60"
       >
         {strings.login.submit}
       </button>
