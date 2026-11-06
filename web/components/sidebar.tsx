@@ -25,6 +25,8 @@ type SidebarProps = {
 
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+const activeFocusRing =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
 function initialsFor(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -44,10 +46,8 @@ function TopLink({
     <Link
       href={link.href}
       aria-current={active ? "page" : undefined}
-      className={`flex h-sidebar-group items-center gap-3 rounded-control px-3 text-sidebar-group transition-colors duration-150 ${focusRing} ${
-        active
-          ? "font-bold text-white"
-          : "font-semibold text-sidebar-child hover:text-white"
+      className={`flex h-sidebar-group items-center gap-3 rounded-control px-3 text-sidebar-group transition-colors duration-150 ${
+        active ? `${activeFocusRing} bg-card font-bold text-primary` : `${focusRing} font-semibold text-sidebar-child hover:bg-rail-group hover:text-white`
       }`}
     >
       <Icon name={link.icon} />
@@ -67,10 +67,8 @@ function ChildLink({
     <Link
       href={link.href}
       aria-current={active ? "page" : undefined}
-      className={`flex h-sidebar-child items-center rounded-sm px-3 text-sidebar-link transition-colors duration-150 ${focusRing} ${
-        active
-          ? "font-bold text-white"
-          : "font-medium text-sidebar-child hover:text-white"
+      className={`flex h-sidebar-child items-center rounded-sm px-3 text-sidebar-link transition-colors duration-150 ${
+        active ? `${activeFocusRing} bg-card font-bold text-primary` : `${focusRing} font-medium text-sidebar-child hover:bg-rail-group hover:text-white`
       }`}
     >
       {link.label}
@@ -100,10 +98,10 @@ function GroupBlock({
         aria-expanded={open}
         aria-controls={`nav-group-${group.id}`}
         onClick={onToggle}
-        className={`flex h-sidebar-group w-full items-center gap-3 rounded-control px-3 text-sidebar-group transition-colors duration-150 ${focusRing} ${
+        className={`flex h-sidebar-group w-full items-center gap-3 rounded-control px-3 text-sidebar-group transition-colors duration-150 ${
           groupActive
-            ? "bg-rail-group font-bold text-white"
-            : "font-semibold text-white hover:bg-rail-group"
+            ? `${activeFocusRing} bg-card font-bold text-primary`
+            : `${focusRing} font-semibold text-white hover:bg-rail-group`
         }`}
       >
         <Icon name={group.icon} />
