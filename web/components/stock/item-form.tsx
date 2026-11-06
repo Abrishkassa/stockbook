@@ -161,8 +161,8 @@ export function ItemForm({ mode, item }: ItemFormProps) {
             {title}
           </h2>
 
-          <div className="mt-3 grid gap-3 md:grid-cols-2">
-            <div className="md:col-span-2">
+          <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <div className="md:col-span-2 xl:col-span-3">
               <label
                 htmlFor="item-name"
                 className="block text-small font-bold text-muted"
@@ -263,7 +263,7 @@ export function ItemForm({ mode, item }: ItemFormProps) {
           aria-labelledby="item-units-heading"
           className="rounded-card border border-line bg-card p-3"
         >
-          <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-3 xl:items-center">
             <div>
               <h2
                 id="item-units-heading"
@@ -289,89 +289,102 @@ export function ItemForm({ mode, item }: ItemFormProps) {
               {strings.stock.noSellingUnits}
             </p>
           ) : (
-            <div className="mt-3 space-y-2">
-              {fields.map((field, index) => (
-                <fieldset
-                  key={field.id}
-                  className="rounded-control border border-line bg-page/60 p-3"
-                >
-                  <legend className="px-1 text-small font-semibold text-muted">
-                    {strings.stock.itemForm.sellingTitle} {index + 1}
-                  </legend>
-                  <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-start">
-                    <div>
-                      <label
-                        htmlFor={`selling-unit-name-${field.id}`}
-                        className="block text-small font-bold text-muted"
-                      >
-                        {strings.stock.itemForm.unitNameLabel}
-                      </label>
-                      <input
-                        id={`selling-unit-name-${field.id}`}
-                        type="text"
-                        autoComplete="off"
-                        placeholder={strings.stock.itemForm.unitNamePlaceholder}
-                        className="mt-1.5 min-h-control w-full rounded-control border border-line bg-card px-2.5 text-body text-ink"
-                        aria-invalid={
-                          errors.sellingUnits?.[index]?.unitName
-                            ? "true"
-                            : "false"
-                        }
-                        {...register(
-                          `sellingUnits.${index}.unitName` as const,
-                        )}
-                      />
-                      {errors.sellingUnits?.[index]?.unitName?.message ? (
-                        <p className="mt-1.5 text-small text-danger">
-                          {errors.sellingUnits[index]?.unitName?.message}
-                        </p>
-                      ) : null}
-                    </div>
+            <div className="mt-3">
+              <div
+                aria-hidden="true"
+                className="hidden gap-3 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_4.5rem]"
+              >
+                <p className="text-small font-bold text-muted">
+                  {strings.stock.itemForm.unitNameLabel}
+                </p>
+                <p className="text-small font-bold text-muted">
+                  {strings.stock.itemForm.factorLabel}
+                </p>
+              </div>
+              <div className="mt-3 space-y-2 xl:mt-1.5 xl:space-y-1.5">
+                {fields.map((field, index) => (
+                  <fieldset
+                    key={field.id}
+                    className="rounded-control border border-line bg-page/60 p-3 xl:p-2"
+                  >
+                    <legend className="px-1 text-small font-semibold text-muted xl:sr-only">
+                      {strings.stock.itemForm.sellingTitle} {index + 1}
+                    </legend>
+                    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-start xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_4.5rem] xl:items-center">
+                      <div>
+                        <label
+                          htmlFor={`selling-unit-name-${field.id}`}
+                          className="block text-small font-bold text-muted xl:sr-only"
+                        >
+                          {strings.stock.itemForm.unitNameLabel}
+                        </label>
+                        <input
+                          id={`selling-unit-name-${field.id}`}
+                          type="text"
+                          autoComplete="off"
+                          placeholder={strings.stock.itemForm.unitNamePlaceholder}
+                          className="mt-1.5 min-h-control w-full rounded-control border border-line bg-card px-2.5 text-body text-ink xl:mt-0"
+                          aria-invalid={
+                            errors.sellingUnits?.[index]?.unitName
+                              ? "true"
+                              : "false"
+                          }
+                          {...register(
+                            `sellingUnits.${index}.unitName` as const,
+                          )}
+                        />
+                        {errors.sellingUnits?.[index]?.unitName?.message ? (
+                          <p className="mt-1.5 text-small text-danger">
+                            {errors.sellingUnits[index]?.unitName?.message}
+                          </p>
+                        ) : null}
+                      </div>
 
-                    <div>
-                      <label
-                        htmlFor={`selling-unit-factor-${field.id}`}
-                        className="block text-small font-bold text-muted"
-                      >
-                        {strings.stock.itemForm.factorLabel}
-                      </label>
-                      <input
-                        id={`selling-unit-factor-${field.id}`}
-                        type="text"
-                        inputMode="decimal"
-                        autoComplete="off"
-                        placeholder={strings.stock.itemForm.factorPlaceholder}
-                        className="mt-1.5 min-h-control w-full rounded-control border border-line bg-card px-2.5 text-body tabular-nums text-ink"
-                        aria-invalid={
-                          errors.sellingUnits?.[index]?.factorToBase
-                            ? "true"
-                            : "false"
-                        }
-                        {...register(
-                          `sellingUnits.${index}.factorToBase` as const,
+                      <div>
+                        <label
+                          htmlFor={`selling-unit-factor-${field.id}`}
+                          className="block text-small font-bold text-muted xl:sr-only"
+                        >
+                          {strings.stock.itemForm.factorLabel}
+                        </label>
+                        <input
+                          id={`selling-unit-factor-${field.id}`}
+                          type="text"
+                          inputMode="decimal"
+                          autoComplete="off"
+                          placeholder={strings.stock.itemForm.factorPlaceholder}
+                          className="mt-1.5 min-h-control w-full rounded-control border border-line bg-card px-2.5 text-body tabular-nums text-ink xl:mt-0"
+                          aria-invalid={
+                            errors.sellingUnits?.[index]?.factorToBase
+                              ? "true"
+                              : "false"
+                          }
+                          {...register(
+                            `sellingUnits.${index}.factorToBase` as const,
+                          )}
+                        />
+                        {errors.sellingUnits?.[index]?.factorToBase?.message ? (
+                          <p className="mt-1.5 text-small text-danger">
+                            {errors.sellingUnits[index]?.factorToBase?.message}
+                          </p>
+                        ) : (
+                          <p className="mt-1.5 text-small text-muted xl:hidden">
+                            {strings.stock.itemForm.factorHint}
+                          </p>
                         )}
-                      />
-                      {errors.sellingUnits?.[index]?.factorToBase?.message ? (
-                        <p className="mt-1.5 text-small text-danger">
-                          {errors.sellingUnits[index]?.factorToBase?.message}
-                        </p>
-                      ) : (
-                        <p className="mt-1.5 text-small text-muted">
-                          {strings.stock.itemForm.factorHint}
-                        </p>
-                      )}
-                    </div>
+                      </div>
 
-                    <button
-                      type="button"
-                      onClick={() => remove(index)}
-                      className="min-h-control rounded-control border border-line px-3 text-small font-semibold text-muted sm:mt-6"
-                    >
-                      {strings.stock.itemForm.removeSellingUnit}
-                    </button>
-                  </div>
-                </fieldset>
-              ))}
+                      <button
+                        type="button"
+                        onClick={() => remove(index)}
+                        className="min-h-control rounded-control border border-line px-3 text-small font-semibold text-muted sm:mt-6 xl:mt-0"
+                      >
+                        {strings.stock.itemForm.removeSellingUnit}
+                      </button>
+                    </div>
+                  </fieldset>
+                ))}
+              </div>
             </div>
           )}
         </section>

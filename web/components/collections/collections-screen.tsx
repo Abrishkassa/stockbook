@@ -619,41 +619,43 @@ export function CollectionsScreen({
             <h2 className="text-card-title font-bold text-ink">
               {strings.collections.submitTitle}
             </h2>
-            <label
-              htmlFor="collection-declared"
-              className="mt-2 block text-small font-bold text-muted"
-            >
-              {strings.collections.declaredCashLabel}
-            </label>
-            <input
-              id="collection-declared"
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder={strings.collections.declaredCashPlaceholder}
-              className="mt-1 min-h-control w-full rounded-control border border-line bg-page px-2.5 text-body tabular-nums text-ink xl:text-small"
-              value={declared}
-              onChange={(event) => setDeclared(event.target.value)}
-            />
+            <div className="mt-2 xl:flex xl:items-center xl:gap-2">
+              <label
+                htmlFor="collection-declared"
+                className="block text-small font-bold text-muted xl:shrink-0"
+              >
+                {strings.collections.declaredCashLabel}
+              </label>
+              <input
+                id="collection-declared"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder={strings.collections.declaredCashPlaceholder}
+                className="mt-1 min-h-control w-full rounded-control border border-line bg-page px-2.5 text-body tabular-nums text-ink xl:mt-0 xl:min-w-0 xl:flex-1 xl:text-small"
+                value={declared}
+                onChange={(event) => setDeclared(event.target.value)}
+              />
+            </div>
+            <p className="mt-1 text-small text-muted">
+              {strings.collections.differenceHint}
+            </p>
             {declaredNumber !== null && difference !== null ? (
-              <div className="mt-1.5 rounded-control bg-page p-2 text-small">
-                <p className="text-muted">
+              <div className="mt-1.5 flex items-center justify-between gap-2 rounded-control bg-page px-2 py-1 text-small">
+                <span className="text-muted">
                   {strings.collections.differenceLabel}
-                </p>
-                <p
-                  className={`mt-0.5 font-semibold ${
+                </span>
+                <span
+                  className={`font-semibold ${
                     differenceTone(difference) === "success"
                       ? "text-primary"
                       : "text-warning-text"
                   }`}
                 >
                   {differenceText(difference)}
-                </p>
+                </span>
               </div>
             ) : null}
-            <p className="mt-1 text-small text-muted">
-              {strings.collections.differenceHint}
-            </p>
 
             <label
               htmlFor="collection-note"
@@ -663,19 +665,19 @@ export function CollectionsScreen({
             </label>
             <textarea
               id="collection-note"
-              rows={2}
+              rows={1}
               maxLength={500}
               value={note}
               onChange={(event) => setNote(event.target.value)}
               placeholder={strings.collections.notePlaceholder}
-              className="mt-1 min-h-control w-full rounded-control border border-line bg-page px-2.5 py-1.5 text-body text-ink xl:text-small"
+              className="mt-1 min-h-control w-full rounded-control border border-line bg-page px-2.5 py-1 text-body text-ink xl:text-small"
             />
 
             <button
               type="submit"
               disabled={submitting || current.items.length === 0}
               aria-busy={submitting}
-              className="mt-2 min-h-save w-full rounded-control bg-primary px-3 text-small font-bold text-white disabled:opacity-60"
+              className="mt-1.5 min-h-save w-full rounded-control bg-primary px-3 text-small font-bold text-white disabled:opacity-60"
             >
               {submitting
                 ? strings.collections.submitting

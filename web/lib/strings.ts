@@ -611,7 +611,7 @@ export const strings = {
       "New sales and repayments you record will appear here until you submit them.",
     expectedCash: "Expected cash",
     expectedCashHint:
-      "Cash-method sales and repayments only. Bank, mobile, cheque and credit are listed separately.",
+      "Cash sales and repayments only. Bank, mobile, cheque and credit are listed separately.",
     totalsTitle: "By method",
     cash: "Cash",
     bank: "Bank",
@@ -639,8 +639,7 @@ export const strings = {
     noteLabel: "Note",
     notePlaceholder: "Anything the owner should know about this handover",
     differenceLabel: "Difference",
-    differenceHint:
-      "Positive means you counted more than expected; negative means less.",
+    differenceHint: "Positive means more; negative means less.",
     submit: "Submit collection",
     submitting: "Submitting...",
     submitError: "The collection was not submitted. Your entries are still here.",

@@ -216,134 +216,138 @@ export function PaymentForm({
               )}
             </div>
 
-            <div>
-              <label
-                htmlFor="payment-amount"
-                className="block text-small font-bold text-muted"
-              >
-                {strings.payments.newPayment.amountLabel}
-              </label>
-              <input
-                id="payment-amount"
-                type="text"
-                inputMode="decimal"
-                autoComplete="off"
-                placeholder={strings.payments.newPayment.amountPlaceholder}
-                className="mt-1.5 min-h-control w-full rounded-control border border-line bg-page px-2.5 text-body tabular-nums text-ink"
-                aria-invalid={fieldErrors.amount ? "true" : "false"}
-                value={values.amount}
-                onChange={(event) => update("amount", event.target.value)}
-              />
-              {fieldErrors.amount ? (
-                <p className="mt-1.5 text-small text-danger">
-                  {fieldErrors.amount}
-                </p>
-              ) : null}
-            </div>
-
-            <div>
-              <label
-                htmlFor="payment-method"
-                className="block text-small font-bold text-muted"
-              >
-                {strings.payments.newPayment.methodLabel}
-              </label>
-              <select
-                id="payment-method"
-                className="mt-1.5 min-h-control w-full rounded-control border border-line bg-page px-2.5 text-body text-ink"
-                value={values.method}
-                onChange={(event) =>
-                  chooseMethod(event.target.value as PaymentMethod)
-                }
-              >
-                {PAYMENT_METHODS.map((method) => (
-                  <option key={method} value={method}>
-                    {paymentMethodLabel(method)}
-                  </option>
-                ))}
-              </select>
-              {fieldErrors.method ? (
-                <p className="mt-1.5 text-small text-danger">
-                  {fieldErrors.method}
-                </p>
-              ) : null}
-            </div>
-
-            {needsAccount ? (
+            <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label
-                  htmlFor="payment-account"
+                  htmlFor="payment-amount"
                   className="block text-small font-bold text-muted"
                 >
-                  {strings.payments.newPayment.accountLabel}
+                  {strings.payments.newPayment.amountLabel}
                 </label>
-                <select
-                  id="payment-account"
-                  className="mt-1.5 min-h-control w-full rounded-control border border-line bg-page px-2.5 text-body text-ink"
-                  aria-invalid={
-                    fieldErrors.receivingAccountId ? "true" : "false"
-                  }
-                  value={values.receivingAccountId}
-                  onChange={(event) =>
-                    update("receivingAccountId", event.target.value)
-                  }
-                >
-                  <option value="">
-                    {strings.payments.newPayment.accountPlaceholder}
-                  </option>
-                  {methodAccounts.map((account) => (
-                    <option key={account.id} value={account.id}>
-                      {receivingAccountLabel(account)}
-                    </option>
-                  ))}
-                </select>
-                {fieldErrors.receivingAccountId ? (
+                <input
+                  id="payment-amount"
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder={strings.payments.newPayment.amountPlaceholder}
+                  className="mt-1.5 min-h-control w-full rounded-control border border-line bg-page px-2.5 text-body tabular-nums text-ink"
+                  aria-invalid={fieldErrors.amount ? "true" : "false"}
+                  value={values.amount}
+                  onChange={(event) => update("amount", event.target.value)}
+                />
+                {fieldErrors.amount ? (
                   <p className="mt-1.5 text-small text-danger">
-                    {fieldErrors.receivingAccountId}
-                  </p>
-                ) : null}
-                {methodAccounts.length === 0 ? (
-                  <p className="mt-1.5 text-small font-semibold text-warning-text">
-                    {strings.payments.newPayment.noAccounts(
-                      paymentMethodLabel(values.method),
-                    )}
-                  </p>
-                ) : null}
-                {selectedAccount?.holderName ? (
-                  <p className="mt-1.5 text-small text-muted">
-                    {selectedAccount.holderName}
+                    {fieldErrors.amount}
                   </p>
                 ) : null}
               </div>
-            ) : null}
 
-            <div>
-              <label
-                htmlFor="payment-reference"
-                className="block text-small font-bold text-muted"
-              >
-                {strings.payments.newPayment.referenceLabel}
-              </label>
-              <input
-                id="payment-reference"
-                type="text"
-                autoComplete="off"
-                maxLength={100}
-                placeholder={strings.payments.newPayment.referencePlaceholder}
-                className="mt-1.5 min-h-control w-full rounded-control border border-line bg-page px-2.5 text-body text-ink"
-                aria-invalid={fieldErrors.reference ? "true" : "false"}
-                value={values.reference}
-                onChange={(event) => update("reference", event.target.value)}
-              />
-              {fieldErrors.reference ? (
-                <p className="mt-1.5 text-small text-danger">
-                  {fieldErrors.reference}
-                </p>
-              ) : (
-                <p className="mt-1.5 text-small text-muted">
-                  {strings.payments.newPayment.referenceHint}
-                </p>
-              )}
+              <div>
+                <label
+                  htmlFor="payment-method"
+                  className="block text-small font-bold text-muted"
+                >
+                  {strings.payments.newPayment.methodLabel}
+                </label>
+                <select
+                  id="payment-method"
+                  className="mt-1.5 min-h-control w-full rounded-control border border-line bg-page px-2.5 text-body text-ink"
+                  value={values.method}
+                  onChange={(event) =>
+                    chooseMethod(event.target.value as PaymentMethod)
+                  }
+                >
+                  {PAYMENT_METHODS.map((method) => (
+                    <option key={method} value={method}>
+                      {paymentMethodLabel(method)}
+                    </option>
+                  ))}
+                </select>
+                {fieldErrors.method ? (
+                  <p className="mt-1.5 text-small text-danger">
+                    {fieldErrors.method}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              {needsAccount ? (
+                <div>
+                  <label
+                    htmlFor="payment-account"
+                    className="block text-small font-bold text-muted"
+                  >
+                    {strings.payments.newPayment.accountLabel}
+                  </label>
+                  <select
+                    id="payment-account"
+                    className="mt-1.5 min-h-control w-full rounded-control border border-line bg-page px-2.5 text-body text-ink"
+                    aria-invalid={
+                      fieldErrors.receivingAccountId ? "true" : "false"
+                    }
+                    value={values.receivingAccountId}
+                    onChange={(event) =>
+                      update("receivingAccountId", event.target.value)
+                    }
+                  >
+                    <option value="">
+                      {strings.payments.newPayment.accountPlaceholder}
+                    </option>
+                    {methodAccounts.map((account) => (
+                      <option key={account.id} value={account.id}>
+                        {receivingAccountLabel(account)}
+                      </option>
+                    ))}
+                  </select>
+                  {fieldErrors.receivingAccountId ? (
+                    <p className="mt-1.5 text-small text-danger">
+                      {fieldErrors.receivingAccountId}
+                    </p>
+                  ) : null}
+                  {methodAccounts.length === 0 ? (
+                    <p className="mt-1.5 text-small font-semibold text-warning-text">
+                      {strings.payments.newPayment.noAccounts(
+                        paymentMethodLabel(values.method),
+                      )}
+                    </p>
+                  ) : null}
+                  {selectedAccount?.holderName ? (
+                    <p className="mt-1.5 text-small text-muted">
+                      {selectedAccount.holderName}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <div className={needsAccount ? "" : "sm:col-span-2"}>
+                <label
+                  htmlFor="payment-reference"
+                  className="block text-small font-bold text-muted"
+                >
+                  {strings.payments.newPayment.referenceLabel}
+                </label>
+                <input
+                  id="payment-reference"
+                  type="text"
+                  autoComplete="off"
+                  maxLength={100}
+                  placeholder={strings.payments.newPayment.referencePlaceholder}
+                  className="mt-1.5 min-h-control w-full rounded-control border border-line bg-page px-2.5 text-body text-ink"
+                  aria-invalid={fieldErrors.reference ? "true" : "false"}
+                  value={values.reference}
+                  onChange={(event) => update("reference", event.target.value)}
+                />
+                {fieldErrors.reference ? (
+                  <p className="mt-1.5 text-small text-danger">
+                    {fieldErrors.reference}
+                  </p>
+                ) : (
+                  <p className="mt-1.5 text-small text-muted">
+                    {strings.payments.newPayment.referenceHint}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         </section>
