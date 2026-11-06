@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHeader } from "@/components/ui/page-header";
 import { strings } from "@/lib/strings";
 
 type RoleHomeProps = {
@@ -15,23 +16,25 @@ export function RoleHome({
   actionHref,
 }: RoleHomeProps) {
   return (
-    <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
-      <header>
-        <p className="text-small font-semibold text-primary">{strings.appName}</p>
-        <h1 className="mt-1 text-page-title font-bold text-ink">{title}</h1>
-        <p className="mt-2 max-w-prose text-muted">{body}</p>
-      </header>
+    <div className="space-y-3">
+      <PageHeader title={title} hint={strings.appName} />
 
-      <div className="rounded-card border border-line bg-card p-5 md:p-6">
-        <p className="text-small font-semibold text-muted">
-          {strings.roleHome.nextStep}
-        </p>
-        <Link
-          href={actionHref}
-          className="mt-3 flex min-h-touch w-full items-center justify-center rounded-control bg-primary px-4 text-body font-bold text-white"
-        >
-          {actionLabel}
-        </Link>
+      <div className="grid gap-3 xl:grid-cols-[1fr_22rem]">
+        <section className="rounded-card border border-line bg-card p-3">
+          <p className="max-w-prose text-ink">{body}</p>
+        </section>
+
+        <section className="rounded-card border border-line bg-card p-3">
+          <p className="text-small font-semibold text-muted">
+            {strings.roleHome.nextStep}
+          </p>
+          <Link
+            href={actionHref}
+            className="mt-2 flex min-h-save w-full items-center justify-center rounded-control bg-primary px-4 text-small font-bold text-white"
+          >
+            {actionLabel}
+          </Link>
+        </section>
       </div>
     </div>
   );

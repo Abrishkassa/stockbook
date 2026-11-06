@@ -1,5 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import { StatusPill } from "@/components/status-pill";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { PageHeader } from "@/components/ui/page-header";
 import type { CustomerLedger, CustomerLedgerEntry } from "@/lib/api/types";
 import { addisToday, formatAddisDate } from "@/lib/dates";
 import { formatEtb } from "@/lib/money";
@@ -13,85 +17,152 @@ function EntryStatus({ entry }: { entry: CustomerLedgerEntry }) {
   if (!entry.voided) return <span className="text-muted">—</span>;
 
   return (
-    <div className="space-y-1">
+    <span
+      title={
+        entry.voidReason
+          ? strings.ledger.voidedReason(entry.voidReason)
+          : undefined
+      }
+    >
       <StatusPill tone="neutral">{strings.ledger.voided}</StatusPill>
-      {entry.voidReason ? (
-        <p className="max-w-xs whitespace-pre-wrap break-words text-small text-muted">
-          {strings.ledger.voidedReason(entry.voidReason)}
-        </p>
-      ) : null}
-    </div>
+    </span>
   );
 }
 
 function AgingBox({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-control border border-line bg-page/60 p-3">
-      <p className="text-small font-semibold text-muted">{label}</p>
-      <p className="mt-1 font-bold tabular-nums text-ink">{value}</p>
+    <div className="rounded-control border border-line bg-page/60 px-2 py-1.5">
+      <p className="truncate text-small font-semibold text-muted">{label}</p>
+      <p className="mt-0.5 truncate text-body font-bold tabular-nums text-ink">
+        {value}
+      </p>
     </div>
   );
 }
+
+const columns: DataTableColumn<CustomerLedgerEntry>[] = [
+  {
+    key: "date",
+    header: strings.ledger.columns.date,
+    cell: (entry) =>
+      formatAddisDate(addisToday(new Date(entry.date))),
+    className: "text-muted",
+    width: "7.5rem",
+  },
+  {
+    key: "type",
+    header: strings.ledger.columns.type,
+    cell: (entry) => (
+      <span className="font-semibold text-ink">
+        {strings.ledger.types[entry.type]}
+      </span>
+    ),
+    width: "8rem",
+  },
+  {
+    key: "reference",
+    header: strings.ledger.columns.reference,
+    cell: (entry) => (
+      <span className="block truncate text-small text-muted" title={entry.reference}>
+        {entry.reference}
+      </span>
+    ),
+    title: (entry) => entry.reference,
+  },
+  {
+    key: "amount",
+    header: strings.ledger.columns.amount,
+    numeric: true,
+    cell: (entry) => (
+      <span className="font-semibold tabular-nums text-ink">
+        {formatEtb(entry.amount)}
+      </span>
+    ),
+    width: "7.5rem",
+  },
+  {
+    key: "balance",
+    header: strings.ledger.columns.balance,
+    numeric: true,
+    cell: (entry) => (
+      <span className="tabular-nums text-ink">{formatEtb(entry.balance)}</span>
+    ),
+    width: "7.5rem",
+  },
+  {
+    key: "status",
+    header: strings.ledger.columns.status,
+    cell: (entry) => <EntryStatus entry={entry} />,
+    width: "6.5rem",
+  },
+];
 
 export function CustomerLedgerView({ ledger }: CustomerLedgerProps) {
   const { customer, aging } = ledger;
 
   return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <Link
-            href="/customers"
-            className="text-small font-semibold text-primary underline"
-          >
-            {strings.ledger.back}
-          </Link>
-          <p className="mt-3 text-small font-semibold text-primary">
-            {strings.ledger.eyebrow}
-          </p>
-          <h1 className="mt-1 break-words text-page-title font-bold text-ink">
-            {customer.name}
-          </h1>
-          <p className="mt-1 text-muted">
+    <div className="space-y-3">
+      <PageHeader
+        title={customer.name}
+        hint={
+          <span>
             {customer.phone ?? strings.ledger.noPhone} ·{" "}
             {customer.creditLimit === null
               ? strings.ledger.noCreditLimit
-              : `${strings.ledger.creditLimit}: ${formatEtb(customer.creditLimit)}`}
-          </p>
-          <p className="mt-1 text-small text-muted">
-            {strings.ledger.asOf(
-              formatAddisDate(addisToday(new Date(ledger.asOf))),
-            )}
-          </p>
-        </div>
-        <div className="text-right">
-          <p className="text-small font-semibold text-muted">
-            {strings.ledger.balance}
-          </p>
-          <p className="mt-1 text-stat font-bold tabular-nums text-ink">
-            {formatEtb(ledger.balance)}
-          </p>
-          {ledger.customerCredit > 0 ? (
-            <p className="mt-1 text-small font-semibold text-primary">
-              {strings.ledger.customerCredit}:{" "}
-              {formatEtb(ledger.customerCredit)}
-            </p>
-          ) : null}
-        </div>
-      </header>
+              : `${strings.ledger.creditLimit}: ${formatEtb(
+                  customer.creditLimit,
+                )}`}
+          </span>
+        }
+        actions={
+          <>
+            <Link
+              href={`/payments/new?customerId=${customer.id}`}
+              className="inline-flex min-h-save items-center rounded-control bg-primary px-3 text-small font-bold text-white"
+            >
+              {strings.customers.recordPayment}
+            </Link>
+            <Link
+              href="/customers"
+              className="inline-flex min-h-control items-center rounded-control border border-line px-3 text-small font-semibold text-muted"
+            >
+              {strings.ledger.back}
+            </Link>
+          </>
+        }
+      />
 
-      <section className="rounded-card border border-line bg-card p-4 md:p-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-body font-bold text-ink">
-            {strings.ledger.agingTitle}
-          </h2>
-          {aging.overdue > 0 ? (
-            <p className="text-small font-bold text-danger">
-              {strings.ledger.overdue}: {formatEtb(aging.overdue)}
+      <section className="rounded-card border border-line bg-card p-3">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <p className="text-small font-semibold text-muted">
+              {strings.ledger.balance}
             </p>
-          ) : null}
+            <p className="mt-0.5 text-stat font-bold tabular-nums text-ink">
+              {formatEtb(ledger.balance)}
+            </p>
+          </div>
+          <div className="text-right">
+            {ledger.customerCredit > 0 ? (
+              <p className="text-small font-semibold text-primary">
+                {strings.ledger.customerCredit}:{" "}
+                {formatEtb(ledger.customerCredit)}
+              </p>
+            ) : null}
+            <p className="text-small text-muted">
+              {strings.ledger.asOf(
+                formatAddisDate(addisToday(new Date(ledger.asOf))),
+              )}
+            </p>
+            {aging.overdue > 0 ? (
+              <p className="text-small font-bold text-danger">
+                {strings.ledger.overdue}: {formatEtb(aging.overdue)}
+              </p>
+            ) : null}
+          </div>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+
+        <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-4">
           <AgingBox
             label={strings.ledger.aging0}
             value={formatEtb(aging.days0To30)}
@@ -111,113 +182,55 @@ export function CustomerLedgerView({ ledger }: CustomerLedgerProps) {
         </div>
       </section>
 
-      <section className="rounded-card border border-line bg-card p-4 md:p-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-body font-bold text-ink">
+      <section className="rounded-card border border-line bg-card">
+        <div className="flex flex-wrap items-center justify-between gap-2 p-3">
+          <h2 className="text-card-title font-bold text-ink">
             {strings.ledger.entriesTitle}
           </h2>
-          <p className="text-small text-muted">
+          <p className="min-w-0 truncate text-small text-muted">
             {strings.ledger.voidedNote}
           </p>
         </div>
 
-        {ledger.entries.length === 0 ? (
-          <p className="mt-3 text-muted">{strings.ledger.emptyEntries}</p>
-        ) : (
-          <>
-            <div className="mt-3 hidden overflow-x-auto md:block">
-              <table className="w-full text-table">
-                <thead>
-                  <tr className="border-b border-row text-left text-small text-muted">
-                    <th className="pb-2 pr-3 font-semibold">
-                      {strings.ledger.columns.date}
-                    </th>
-                    <th className="pb-2 pr-3 font-semibold">
-                      {strings.ledger.columns.type}
-                    </th>
-                    <th className="pb-2 pr-3 font-semibold">
-                      {strings.ledger.columns.reference}
-                    </th>
-                    <th className="pb-2 pr-3 text-right font-semibold">
-                      {strings.ledger.columns.amount}
-                    </th>
-                    <th className="pb-2 pr-3 text-right font-semibold">
-                      {strings.ledger.columns.balance}
-                    </th>
-                    <th className="pb-2 font-semibold">
-                      {strings.ledger.columns.status}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-row">
-                  {ledger.entries.map((entry, index) => (
-                    <tr
-                      key={`${entry.type}-${entry.reference}-${index}`}
-                      className={
-                        entry.voided ? "bg-page/60 text-muted opacity-70" : ""
-                      }
-                    >
-                      <td className="py-3 pr-3 align-top text-muted">
-                        {formatAddisDate(
-                          addisToday(new Date(entry.date)),
-                        )}
-                      </td>
-                      <td className="py-3 pr-3 align-top font-semibold text-ink">
-                        {strings.ledger.types[entry.type]}
-                      </td>
-                      <td className="py-3 pr-3 align-top text-muted">
-                        {entry.reference}
-                      </td>
-                      <td className="py-3 pr-3 text-right align-top font-semibold tabular-nums text-ink">
-                        {formatEtb(entry.amount)}
-                      </td>
-                      <td className="py-3 pr-3 text-right align-top tabular-nums text-ink">
-                        {formatEtb(entry.balance)}
-                      </td>
-                      <td className="py-3 align-top">
-                        <EntryStatus entry={entry} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        <DataTable
+          label={strings.ledger.entriesTitle}
+          columns={columns}
+          rows={ledger.entries}
+          rowKey={(entry, index) =>
+            `${entry.type}-${entry.reference}-${index}`
+          }
+          bare
+          className="border-t border-row"
+          desktopFixed
+          empty={strings.ledger.emptyEntries}
+          rowClassName={(entry) =>
+            entry.voided ? "bg-page/60 text-muted opacity-70" : ""
+          }
+          mobileRow={(entry) => (
+            <div className={`space-y-1.5 px-3 py-2 ${
+              entry.voided ? "opacity-60" : ""
+            }`}>
+              <div className="flex items-center justify-between gap-2">
+                <p className="truncate text-small font-semibold text-ink">
+                  {strings.ledger.types[entry.type]}
+                </p>
+                <p className="shrink-0 text-small font-bold tabular-nums text-ink">
+                  {formatEtb(entry.amount)}
+                </p>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-small text-muted">
+                <span className="truncate">
+                  {formatAddisDate(addisToday(new Date(entry.date)))} ·{" "}
+                  {entry.reference}
+                </span>
+                <span className="shrink-0 tabular-nums">
+                  {formatEtb(entry.balance)}
+                </span>
+              </div>
+              <EntryStatus entry={entry} />
             </div>
-
-            <ul className="mt-3 divide-y divide-row md:hidden">
-              {ledger.entries.map((entry, index) => (
-                <li
-                  key={`${entry.type}-${entry.reference}-${index}`}
-                  className={`py-3 ${entry.voided ? "opacity-60" : ""}`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-semibold text-ink">
-                        {strings.ledger.types[entry.type]}
-                      </p>
-                      <p className="mt-1 text-small text-muted">
-                        {formatAddisDate(
-                          addisToday(new Date(entry.date)),
-                        )}{" "}
-                        · {entry.reference}
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="font-semibold tabular-nums text-ink">
-                        {formatEtb(entry.amount)}
-                      </p>
-                      <p className="mt-1 text-small tabular-nums text-muted">
-                        {formatEtb(entry.balance)}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="mt-2">
-                    <EntryStatus entry={entry} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+          )}
+        />
       </section>
     </div>
   );

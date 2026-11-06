@@ -37,7 +37,7 @@ export function AppShell({ user, businessName, children }: AppShellProps) {
       </header>
 
       <div className="print:pl-0 xl:pl-sidebar">
-        <main className="w-full px-page pb-28 pt-6 xl:px-8 xl:pb-10 xl:pt-8 print:px-0 print:py-0 print:pb-0">
+        <main className="w-full px-page pb-28 pt-4 xl:px-page xl:pb-4 xl:pt-4 print:px-0 print:py-0 print:pb-0">
           {children}
         </main>
       </div>

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StatusPill } from "@/components/status-pill";
+import { Pagination } from "@/components/ui/pagination";
 import type { ItemListItem, LastPrice } from "@/lib/api/types";
 import { formatQuantity } from "@/lib/quantity";
 import { lastPriceForItem, type SaleLineValues } from "@/lib/sale";
@@ -12,8 +13,6 @@ import {
   filterProducts,
   lastPriceLabel,
   pageCount,
-  pageItems,
-  pageRangeText,
   pageSizeForHeight,
 } from "@/lib/sale-picker";
 import { strings } from "@/lib/strings";
@@ -173,8 +172,6 @@ export function ProductPicker({
     return lastPriceLabel(item, lastPriceForItem(lastPrices, item.id));
   }
 
-  const desktopItems = pageItems(desktopPage, desktopPages);
-
   return (
     <div className="flex min-w-0 flex-col gap-3 xl:h-full xl:min-h-0 xl:flex-1">
       <div className="hidden min-h-0 flex-1 flex-col overflow-hidden rounded-control border border-line bg-card xl:flex">
@@ -266,60 +263,13 @@ export function ProductPicker({
           </table>
         </div>
 
-        <nav
-          aria-label={strings.sale.picker.pagination}
-          className="flex h-pager shrink-0 items-center justify-between gap-3 border-t border-line px-3"
-        >
-          <p className="truncate text-small tabular-nums text-muted">
-            {pageRangeText(desktopPage, desktopPageSize, filtered.length)}
-          </p>
-          <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              aria-label={strings.sale.picker.previousPage}
-              disabled={desktopPage <= 1}
-              onClick={() => onPageChange(desktopPage - 1)}
-              className="h-page-button rounded-action px-1.5 text-small font-semibold text-muted hover:bg-page disabled:opacity-40"
-            >
-              <span aria-hidden="true">‹</span> {strings.sale.picker.prev}
-            </button>
-            {desktopItems.map((item, index) =>
-              item === "ellipsis" ? (
-                <span
-                  key={`ellipsis-${index}`}
-                  aria-hidden="true"
-                  className="text-small text-muted"
-                >
-                  …
-                </span>
-              ) : (
-                <button
-                  key={item}
-                  type="button"
-                  aria-label={strings.sale.picker.pageNumber(item)}
-                  aria-current={item === desktopPage ? "page" : undefined}
-                  onClick={() => onPageChange(item)}
-                  className={`h-page-button w-page-button rounded-action text-small font-semibold tabular-nums ${
-                    item === desktopPage
-                      ? "bg-primary text-white"
-                      : "text-muted hover:bg-page"
-                  }`}
-                >
-                  {item}
-                </button>
-              ),
-            )}
-            <button
-              type="button"
-              aria-label={strings.sale.picker.nextPage}
-              disabled={desktopPage >= desktopPages}
-              onClick={() => onPageChange(desktopPage + 1)}
-              className="h-page-button rounded-action px-1.5 text-small font-semibold text-muted hover:bg-page disabled:opacity-40"
-            >
-              {strings.sale.picker.next} <span aria-hidden="true">›</span>
-            </button>
-          </div>
-        </nav>
+        <Pagination
+          page={desktopPage}
+          pageSize={desktopPageSize}
+          total={filtered.length}
+          onPageChange={onPageChange}
+          className="shrink-0"
+        />
       </div>
 
       <div className="overflow-hidden rounded-control border border-line bg-card xl:hidden">
@@ -368,34 +318,13 @@ export function ProductPicker({
           </ul>
         )}
 
-        <nav
-          aria-label={strings.sale.picker.pagination}
-          className="flex min-h-touch items-center justify-between gap-3 border-t border-line px-3"
-        >
-          <p className="text-small tabular-nums text-muted">
-            {strings.sale.picker.pageOf(phonePage, phonePages)}
-          </p>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              aria-label={strings.sale.picker.previousPage}
-              disabled={phonePage <= 1}
-              onClick={() => onPageChange(phonePage - 1)}
-              className="min-h-touch rounded-control px-3 text-small font-semibold text-muted hover:bg-page disabled:opacity-40"
-            >
-              {strings.sale.picker.prev}
-            </button>
-            <button
-              type="button"
-              aria-label={strings.sale.picker.nextPage}
-              disabled={phonePage >= phonePages}
-              onClick={() => onPageChange(phonePage + 1)}
-              className="min-h-touch rounded-control px-3 text-small font-semibold text-muted hover:bg-page disabled:opacity-40"
-            >
-              {strings.sale.picker.next}
-            </button>
-          </div>
-        </nav>
+        <Pagination
+          page={phonePage}
+          pageSize={MOBILE_PAGE_SIZE}
+          total={filtered.length}
+          onPageChange={onPageChange}
+          className="min-h-touch"
+        />
       </div>
     </div>
   );

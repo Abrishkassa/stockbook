@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { StatusPill } from "@/components/status-pill";
+import { PageHeader } from "@/components/ui/page-header";
 import type {
   CustomerSummary,
   DailySummary,
@@ -44,17 +45,23 @@ export function TodayScreen({
     : null;
 
   return (
-    <div className="space-y-5">
-      <header>
-        <p className="text-small font-semibold text-muted">
-          {strings.today.header(businessName, formatAddisDate(date))}
-        </p>
-        <h1 className="mt-1 text-page-title font-bold text-ink">
-          {strings.today.title}
-        </h1>
-      </header>
+    <div className="space-y-3">
+      <PageHeader
+        title={strings.today.title}
+        hint={strings.today.header(businessName, formatAddisDate(date))}
+        actions={
+          canSell ? (
+            <Link
+              href="/sale"
+              className="inline-flex min-h-save items-center rounded-control bg-primary px-3 text-small font-bold text-white"
+            >
+              {strings.today.startSale}
+            </Link>
+          ) : null
+        }
+      />
 
-      <div className="grid grid-cols-2 gap-3 xl:flex">
+      <div className="grid grid-cols-2 gap-2 xl:flex">
         <div className="col-span-2 xl:flex-[1.7]">
           <MoneyTile
             label={strings.today.owed}
@@ -86,17 +93,144 @@ export function TodayScreen({
         </div>
       </div>
 
+      {summary && !hasActivity ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-dashed border-line bg-card px-3 py-2">
+          <p className="text-small font-semibold text-ink">
+            {strings.today.noActivity}
+          </p>
+          {canSell ? (
+            <Link
+              href="/sale"
+              className="inline-flex min-h-control items-center rounded-control bg-primary px-3 text-small font-bold text-white"
+            >
+              {strings.today.startSale}
+            </Link>
+          ) : (
+            <p className="text-small text-muted">{strings.today.checkBack}</p>
+          )}
+        </div>
+      ) : null}
+
+      <LastSevenDays days={days} lastSaleDate={lastSaleDate} />
+
+      <div className="grid gap-3 xl:grid-cols-2">
+        <section
+          aria-labelledby="debtors-heading"
+          className="rounded-card border border-line bg-card p-3"
+        >
+          <h2 id="debtors-heading" className="text-card-title font-bold text-ink">
+            {strings.today.whoOwesMost}
+          </h2>
+
+          {topDebtors.length === 0 ? (
+            <p className="mt-2 text-small text-muted">
+              {strings.today.noDebtors}
+            </p>
+          ) : (
+            <table className="mt-2 w-full table-fixed text-table">
+              <thead>
+                <tr className="h-table-head border-b border-row text-left text-small text-muted">
+                  <th scope="col" className="w-[62%] pr-3 font-semibold">
+                    {strings.today.customer}
+                  </th>
+                  <th
+                    scope="col"
+                    className="w-[38%] text-right font-semibold"
+                  >
+                    {strings.today.owedAmount}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-row">
+                {topDebtors.map((customer) => (
+                  <tr key={customer.id} className="h-table-row">
+                    <td className="pr-3 align-middle">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <p
+                          className="truncate font-semibold text-ink"
+                          title={customer.name}
+                        >
+                          {customer.name}
+                        </p>
+                        <StatusPill
+                          tone={customer.overdue > 0 ? "danger" : "success"}
+                        >
+                          {customer.overdue > 0
+                            ? strings.today.debtorOverdue(
+                                formatEtb(customer.overdue),
+                              )
+                            : strings.today.onTime}
+                        </StatusPill>
+                      </div>
+                    </td>
+                    <td className="text-right font-bold tabular-nums text-ink">
+                      {formatEtb(customer.balanceOwed)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+
+        <section
+          aria-labelledby="low-stock-heading"
+          className="rounded-card border border-line bg-card p-3"
+        >
+          <h2 id="low-stock-heading" className="text-card-title font-bold text-ink">
+            {strings.today.runningLow}
+          </h2>
+
+          {!summary ? (
+            <p className="mt-2 text-small text-muted">
+              {strings.today.stockUnavailable}
+            </p>
+          ) : lowStock.length === 0 ? (
+            <p className="mt-2 text-small text-muted">
+              {strings.today.noLowStock}
+            </p>
+          ) : (
+            <ul className="mt-2 divide-y divide-row">
+              {lowStock.map((item) => (
+                <li
+                  key={item.itemId}
+                  className="flex h-table-row items-center justify-between gap-3"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <p
+                      className="truncate font-semibold text-ink"
+                      title={item.name}
+                    >
+                      {item.name}
+                    </p>
+                    <span className="shrink-0 text-small text-muted">
+                      {strings.today.reorderAt(
+                        formatQuantity(item.reorderLevel),
+                        item.baseUnit,
+                      )}
+                    </span>
+                  </div>
+                  <StatusPill tone="warning">
+                    {strings.today.lowPill(
+                      formatQuantity(item.balance),
+                      item.baseUnit,
+                    )}
+                  </StatusPill>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
       {summary && summary.collectionsByMethod?.length > 0 ? (
-        <section className="rounded-card border border-line bg-card p-4 md:p-5">
-          <h2 className="text-small font-bold text-ink">
+        <section className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card border border-line bg-card px-3 py-2 text-small">
+          <h2 className="font-bold text-ink">
             {strings.today.collectedByMethod}
           </h2>
-          <ul className="mt-2 grid gap-2 text-small sm:grid-cols-2 xl:grid-cols-4">
+          <ul className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {summary.collectionsByMethod.map((row) => (
-              <li
-                key={row.method}
-                className="flex justify-between gap-2 rounded-control bg-page px-3 py-2"
-              >
+              <li key={row.method} className="flex items-center gap-1">
                 <span className="text-muted">
                   {paymentMethodLabel(row.method)}
                 </span>
@@ -113,155 +247,32 @@ export function TodayScreen({
         </p>
       ) : null}
 
-      {summary && (summary.voids > 0 || summary.paymentVoids > 0) ? (
-        <p className="text-small text-muted">
-          {strings.today.voids(
-            sumEtb(summary.voids, summary.paymentVoids),
-            formatEtb(summary.netSales),
-          )}
-        </p>
-      ) : null}
-
-      {summary && summary.customerCredit > 0 ? (
-        <p className="text-small text-muted">
-          {strings.today.customerCredit(formatEtb(summary.customerCredit))}
-        </p>
-      ) : null}
-
-      {summary && !hasActivity ? (
-        <div className="rounded-card border border-dashed border-line bg-card p-4 md:p-5">
-          <p className="text-body font-semibold text-ink">
-            {strings.today.noActivity}
-          </p>
-          {canSell ? (
-            <Link
-              href="/sale"
-              className="mt-3 inline-flex min-h-touch items-center rounded-control bg-primary px-4 text-body font-bold text-white"
-            >
-              {strings.today.startSale}
-            </Link>
-          ) : (
-            <p className="mt-1 text-small text-muted">
-              {strings.today.checkBack}
+      {summary && (summary.voids > 0 || summary.paymentVoids > 0 || summary.customerCredit > 0) ? (
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-small text-muted">
+          {summary.voids > 0 || summary.paymentVoids > 0 ? (
+            <p>
+              {strings.today.voids(
+                sumEtb(summary.voids, summary.paymentVoids),
+                formatEtb(summary.netSales),
+              )}
             </p>
-          )}
+          ) : null}
+          {summary.customerCredit > 0 ? (
+            <p>
+              {strings.today.customerCredit(formatEtb(summary.customerCredit))}
+            </p>
+          ) : null}
         </div>
       ) : null}
 
-      <LastSevenDays days={days} lastSaleDate={lastSaleDate} />
-
-      <div className="grid gap-4 xl:grid-cols-2">
-        <section
-          aria-labelledby="debtors-heading"
-          className="rounded-card border border-line bg-card p-4 md:p-5"
-        >
-          <h2 id="debtors-heading" className="text-body font-bold text-ink">
-            {strings.today.whoOwesMost}
-          </h2>
-
-          {topDebtors.length === 0 ? (
-            <p className="mt-3 text-small text-muted">
-              {strings.today.noDebtors}
-            </p>
-          ) : (
-            <table className="mt-3 w-full table-fixed text-table">
-              <thead>
-                <tr className="border-b border-row text-left text-small text-muted">
-                  <th scope="col" className="w-[62%] pb-2 pr-3 font-semibold">
-                    {strings.today.customer}
-                  </th>
-                  <th
-                    scope="col"
-                    className="w-[38%] pb-2 text-right font-semibold"
-                  >
-                    {strings.today.owedAmount}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-row">
-                {topDebtors.map((customer) => (
-                  <tr key={customer.id}>
-                    <td className="py-3 pr-3 align-top">
-                      <p className="break-words font-semibold text-ink">
-                        {customer.name}
-                      </p>
-                      <div className="mt-1">
-                        <StatusPill
-                          tone={customer.overdue > 0 ? "danger" : "success"}
-                        >
-                          {customer.overdue > 0
-                            ? strings.today.debtorOverdue(
-                                formatEtb(customer.overdue),
-                              )
-                            : strings.today.onTime}
-                        </StatusPill>
-                      </div>
-                    </td>
-                    <td className="py-3 text-right align-top font-bold tabular-nums text-ink">
-                      {formatEtb(customer.balanceOwed)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
-
-        <section
-          aria-labelledby="low-stock-heading"
-          className="rounded-card border border-line bg-card p-4 md:p-5"
-        >
-          <h2 id="low-stock-heading" className="text-body font-bold text-ink">
-            {strings.today.runningLow}
-          </h2>
-
-          {!summary ? (
-            <p className="mt-3 text-small text-muted">
-              {strings.today.stockUnavailable}
-            </p>
-          ) : lowStock.length === 0 ? (
-            <p className="mt-3 text-small text-muted">
-              {strings.today.noLowStock}
-            </p>
-          ) : (
-            <ul className="mt-3 divide-y divide-row">
-              {lowStock.map((item) => (
-                <li
-                  key={item.itemId}
-                  className="flex items-start justify-between gap-3 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="break-words font-semibold text-ink">
-                      {item.name}
-                    </p>
-                    <p className="mt-1 text-small text-muted">
-                      {strings.today.reorderAt(
-                        formatQuantity(item.reorderLevel),
-                        item.baseUnit,
-                      )}
-                    </p>
-                  </div>
-                  <StatusPill tone="warning">
-                    {strings.today.lowPill(
-                      formatQuantity(item.balance),
-                      item.baseUnit,
-                    )}
-                  </StatusPill>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
-
       <section
         aria-labelledby="recent-activity-heading"
-        className="rounded-card border border-line bg-card p-4 md:p-5"
+        className="rounded-card border border-line bg-card p-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2
             id="recent-activity-heading"
-            className="text-body font-bold text-ink"
+            className="text-card-title font-bold text-ink"
           >
             {strings.today.recentActivity}
           </h2>
@@ -269,27 +280,29 @@ export function TodayScreen({
         </div>
 
         {recentInvoices.length === 0 ? (
-          <p className="mt-3 text-small text-muted">
+          <p className="mt-2 text-small text-muted">
             {strings.today.noRecentInvoices}
           </p>
         ) : (
-          <table className="mt-3 w-full table-fixed text-table">
+          <table className="mt-2 w-full table-fixed text-table">
             <thead>
-              <tr className="border-b border-row text-left text-small text-muted">
-                <th scope="col" className="w-[65%] pb-2 pr-3 font-semibold">
+              <tr className="h-table-head border-b border-row text-left text-small text-muted">
+                <th scope="col" className="w-[65%] pr-3 font-semibold">
                   {strings.today.invoice}
                 </th>
-                <th scope="col" className="w-[35%] pb-2 text-right font-semibold">
+                <th scope="col" className="w-[35%] text-right font-semibold">
                   {strings.today.total}
                 </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-row">
               {recentInvoices.map((invoice) => (
-                <tr key={invoice.id}>
-                  <td className="py-3 pr-3 align-top">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-semibold text-ink">{invoice.number}</p>
+                <tr key={invoice.id} className="h-table-row">
+                  <td className="pr-3 align-middle">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <p className="shrink-0 font-semibold text-ink">
+                        {invoice.number}
+                      </p>
                       <StatusPill
                         tone={invoice.voided ? "neutral" : "success"}
                       >
@@ -297,15 +310,15 @@ export function TodayScreen({
                           ? strings.today.voided
                           : strings.today.recorded}
                       </StatusPill>
+                      <p className="truncate text-small text-muted">
+                        {invoice.customerName ?? strings.today.cashSale} ·{" "}
+                        {formatAddisDate(addisToday(new Date(invoice.issuedAt)))} ·{" "}
+                        {invoice.type}
+                      </p>
                     </div>
-                    <p className="mt-1 text-small text-muted">
-                      {invoice.customerName ?? strings.today.cashSale} ·{" "}
-                      {formatAddisDate(addisToday(new Date(invoice.issuedAt)))} ·{" "}
-                      {invoice.type}
-                    </p>
                   </td>
                   <td
-                    className={`py-3 text-right align-top font-bold tabular-nums ${
+                    className={`text-right font-bold tabular-nums ${
                       invoice.voided ? "text-muted" : "text-ink"
                     }`}
                   >

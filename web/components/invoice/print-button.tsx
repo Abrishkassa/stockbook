@@ -7,7 +7,7 @@ export function PrintButton() {
     <button
       type="button"
       onClick={() => window.print()}
-      className="min-h-touch rounded-control border border-line bg-card px-4 text-body font-semibold text-ink print:hidden"
+      className="min-h-control rounded-control border border-line bg-card px-3 text-small font-semibold text-ink print:hidden"
     >
       {strings.invoice.print}
     </button>

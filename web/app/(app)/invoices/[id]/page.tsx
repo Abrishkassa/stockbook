@@ -4,6 +4,7 @@ import { PrintButton } from "@/components/invoice/print-button";
 import { SavedSaleBanner } from "@/components/invoice/saved-sale-banner";
 import { VoidInvoicePanel } from "@/components/invoice/void-invoice-panel";
 import { StatusPill } from "@/components/status-pill";
+import { PageHeader } from "@/components/ui/page-header";
 import type { InvoiceDetail } from "@/lib/api/types";
 import { addisToday, formatAddisDate } from "@/lib/dates";
 import { formatEtb } from "@/lib/money";
@@ -43,178 +44,193 @@ export default async function InvoicePage({ params }: InvoicePageProps) {
   }
 
   const date = formatAddisDate(addisToday(new Date(invoice.issuedAt)));
+  const showVoid = invoice.voided || user.role === ROLES.owner;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 print:space-y-0">
       <SavedSaleBanner invoiceId={invoice.id} />
 
-      <div className="flex flex-wrap items-start justify-between gap-3 print:hidden">
-        <header>
-          <p className="text-small font-semibold text-primary">
-            {strings.invoice.eyebrow}
-          </p>
-          <h1 className="mt-1 text-page-title font-bold text-ink">
-            {invoice.number}
-          </h1>
-        </header>
-        <div className="flex flex-wrap gap-2">
-          <PrintButton />
-          <Link
-            href="/sale"
-            className="inline-flex min-h-touch items-center rounded-control bg-primary px-4 text-body font-bold text-white"
-          >
-            {strings.invoice.newSale}
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        className="print:hidden"
+        title={invoice.number}
+        hint={strings.invoice.eyebrow}
+        actions={
+          <>
+            <PrintButton />
+            <Link
+              href="/sale"
+              className="inline-flex min-h-save items-center rounded-control bg-primary px-3 text-small font-bold text-white"
+            >
+              {strings.invoice.newSale}
+            </Link>
+          </>
+        }
+      />
 
-      <article
-        aria-labelledby="invoice-number"
-        className="invoice-print rounded-card border border-line bg-card p-5 md:p-8"
+      <div
+        className={`grid gap-3 ${
+          showVoid
+            ? "xl:grid-cols-[minmax(0,1fr)_18rem] xl:items-start"
+            : ""
+        }`}
       >
-        <header className="border-b border-row pb-4">
-          <p className="hidden text-small font-semibold text-muted print:block">
-            {strings.appName}
-          </p>
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <p className="text-small font-semibold text-muted">
-                {strings.invoice.eyebrow}
-              </p>
-              <h2
-                id="invoice-number"
-                className="mt-1 text-page-title font-bold text-ink"
-              >
-                {invoice.number}
-              </h2>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <StatusPill
-                  tone={invoice.type === "Cash" ? "success" : "neutral"}
-                >
-                  {invoice.type}
-                </StatusPill>
-                {invoice.voided ? (
-                  <StatusPill tone="neutral">
-                    {strings.invoice.voided}
+        <article
+          aria-labelledby="invoice-number"
+          className="invoice-print rounded-card border border-line bg-card p-3"
+        >
+          <header className="border-b border-row pb-2">
+            <p className="hidden text-small font-semibold text-muted print:block">
+              {strings.appName}
+            </p>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-small font-semibold text-muted">
+                  {strings.invoice.eyebrow}
+                </p>
+                <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                  <h2
+                    id="invoice-number"
+                    className="text-report-title font-bold text-ink"
+                  >
+                    {invoice.number}
+                  </h2>
+                  <StatusPill
+                    tone={invoice.type === "Cash" ? "success" : "neutral"}
+                  >
+                    {invoice.type}
                   </StatusPill>
-                ) : null}
+                  {invoice.voided ? (
+                    <StatusPill tone="neutral">
+                      {strings.invoice.voided}
+                    </StatusPill>
+                  ) : null}
+                </div>
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="text-small font-semibold text-muted">
+                  {strings.invoice.date}
+                </p>
+                <p className="mt-0.5 text-small font-semibold text-ink">
+                  {date}
+                </p>
               </div>
             </div>
-            <div className="text-left sm:text-right">
-              <p className="text-small font-semibold text-muted">
-                {strings.invoice.date}
-              </p>
-              <p className="mt-1 font-semibold text-ink">{date}</p>
-            </div>
-          </div>
-        </header>
+          </header>
 
-        <dl className="mt-4 grid gap-4 sm:grid-cols-3">
-          <div>
-            <dt className="text-small font-semibold text-muted">
-              {strings.invoice.customer}
-            </dt>
-            <dd className="mt-1 break-words font-semibold text-ink">
-              {invoice.customerName ?? strings.invoice.walkIn}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-small font-semibold text-muted">
-              {strings.invoice.createdBy}
-            </dt>
-            <dd className="mt-1 break-words font-semibold text-ink">
-              {invoice.createdByName ?? "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-small font-semibold text-muted">
-              {strings.invoice.type}
-            </dt>
-            <dd className="mt-1 font-semibold text-ink">{invoice.type}</dd>
-          </div>
-        </dl>
+          <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 sm:grid-cols-3">
+            <div className="min-w-0">
+              <dt className="text-small font-bold text-muted">
+                {strings.invoice.customer}
+              </dt>
+              <dd className="truncate font-semibold text-ink print:overflow-visible print:whitespace-normal">
+                {invoice.customerName ?? strings.invoice.walkIn}
+              </dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-small font-bold text-muted">
+                {strings.invoice.createdBy}
+              </dt>
+              <dd className="truncate font-semibold text-ink print:overflow-visible print:whitespace-normal">
+                {invoice.createdByName ?? "—"}
+              </dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-small font-bold text-muted">
+                {strings.invoice.type}
+              </dt>
+              <dd className="truncate font-semibold text-ink">
+                {invoice.type}
+              </dd>
+            </div>
 
-        {invoice.type === "Cash" ? (
-          <dl className="mt-4 grid gap-4 border-t border-row pt-4 sm:grid-cols-3">
-            <div>
-              <dt className="text-small font-semibold text-muted">
-                {strings.invoice.paymentMethod}
-              </dt>
-              <dd className="mt-1 font-semibold text-ink">
-                {paymentMethodLabel(invoice.paymentMethod)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-small font-semibold text-muted">
-                {strings.invoice.receivingAccount}
-              </dt>
-              <dd className="mt-1 break-words font-semibold text-ink">
-                {invoice.receivingAccountName ?? "—"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-small font-semibold text-muted">
-                {strings.invoice.paymentReference}
-              </dt>
-              <dd className="mt-1 break-words font-semibold text-ink">
-                {invoice.paymentReference ?? "—"}
-              </dd>
-            </div>
+            {invoice.type === "Cash" ? (
+              <>
+                <div className="min-w-0">
+                  <dt className="text-small font-bold text-muted">
+                    {strings.invoice.paymentMethod}
+                  </dt>
+                  <dd className="truncate font-semibold text-ink">
+                    {paymentMethodLabel(invoice.paymentMethod)}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-small font-bold text-muted">
+                    {strings.invoice.receivingAccount}
+                  </dt>
+                  <dd className="truncate font-semibold text-ink">
+                    {invoice.receivingAccountName ?? "—"}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-small font-bold text-muted">
+                    {strings.invoice.paymentReference}
+                  </dt>
+                  <dd className="truncate font-semibold text-ink">
+                    {invoice.paymentReference ?? "—"}
+                  </dd>
+                </div>
+              </>
+            ) : null}
           </dl>
-        ) : null}
 
-        <table className="mt-6 w-full table-fixed text-table">
-          <thead>
-            <tr className="border-b border-row text-left text-small text-muted">
-              <th scope="col" className="w-[68%] pb-2 pr-3 font-semibold">
-                {strings.invoice.item}
-              </th>
-              <th
-                scope="col"
-                className="w-[32%] pb-2 text-right font-semibold"
-              >
-                {strings.invoice.total}
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-row">
-            {invoice.lines.map((line, index) => (
-              <tr key={`${line.itemId}-${index}`}>
-                <td className="py-3 pr-3 align-top">
-                  <p className="break-words font-semibold text-ink">
-                    {line.itemName ?? strings.invoice.unknownItem}
-                  </p>
-                  <p className="mt-1 text-small text-muted">
-                    {formatQuantity(line.quantity)} {line.unitName} ×{" "}
-                    {formatEtb(line.unitPrice)}
-                  </p>
-                </td>
-                <td className="py-3 text-right align-top font-bold tabular-nums text-ink">
-                  {formatEtb(line.lineTotal)}
-                </td>
+          <table className="mt-3 w-full table-fixed text-table">
+            <thead>
+              <tr className="h-table-head border-b border-row text-left text-small font-bold text-muted">
+                <th scope="col" className="w-[72%] pr-2">
+                  {strings.invoice.item}
+                </th>
+                <th scope="col" className="w-[28%] text-right">
+                  {strings.invoice.total}
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-row">
+              {invoice.lines.map((line, index) => (
+                <tr
+                  key={`${line.itemId}-${index}`}
+                  className="h-table-row"
+                >
+                  <td className="min-w-0 pr-2">
+                    <p
+                      className="truncate font-semibold text-ink print:overflow-visible print:whitespace-normal"
+                      title={line.itemName ?? strings.invoice.unknownItem}
+                    >
+                      {line.itemName ?? strings.invoice.unknownItem}
+                    </p>
+                    <p className="truncate text-small text-muted print:overflow-visible print:whitespace-normal">
+                      {formatQuantity(line.quantity)} {line.unitName} ×{" "}
+                      {formatEtb(line.unitPrice)}
+                    </p>
+                  </td>
+                  <td className="text-right font-bold tabular-nums text-ink">
+                    {formatEtb(line.lineTotal)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
 
-        <div className="mt-5 flex items-end justify-between gap-3 border-t border-row pt-4">
-          <span className="text-body font-semibold text-muted">
-            {strings.invoice.total}
-          </span>
-          <span className="text-stat font-bold tabular-nums text-ink">
-            {formatEtb(invoice.total)}
-          </span>
-        </div>
-      </article>
+          <div className="mt-2 flex items-end justify-between gap-2 border-t border-row pt-2">
+            <span className="text-small font-semibold text-muted">
+              {strings.invoice.total}
+            </span>
+            <span className="text-stat font-bold tabular-nums text-ink">
+              {formatEtb(invoice.total)}
+            </span>
+          </div>
+        </article>
 
-      <VoidInvoicePanel
-        invoiceId={invoice.id}
-        canVoid={user.role === ROLES.owner}
-        voided={invoice.voided}
-        voidedAt={invoice.voidedAt}
-        voidReason={invoice.voidReason}
-        voidedByName={invoice.voidedByName}
-      />
+        {showVoid ? (
+          <VoidInvoicePanel
+            invoiceId={invoice.id}
+            canVoid={user.role === ROLES.owner}
+            voided={invoice.voided}
+            voidedAt={invoice.voidedAt}
+            voidReason={invoice.voidReason}
+            voidedByName={invoice.voidedByName}
+          />
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -3,6 +3,19 @@ export const strings = {
   description: "Stock, credit sales and customer debts for small distributors.",
   currency: "ETB",
   businessNameFallback: "Dev Distributor",
+  pagination: {
+    label: "Pagination",
+    showingRange: (first: number, last: number, total: number) =>
+      `Showing ${first}-${last} of ${total}`,
+    prev: "‹ Prev",
+    next: "Next ›",
+    pageOf: (page: number, total: number) => `Page ${page} of ${total}`,
+    previousPage: "Previous page",
+    nextPage: "Next page",
+    pageNumber: (page: number) => `Page ${page}`,
+    loading: "Loading rows.",
+    empty: "No rows.",
+  },
   login: {
     heading: "Log in",
     subtitle: "Log in to your business",
@@ -206,6 +219,7 @@ export const strings = {
     lowCount: (count: number) => `${count} running low`,
     lowPill: (quantity: string, unit: string) =>
       `Low: ${quantity} ${unit}`,
+    inStockPill: "In stock",
     reorderAt: (quantity: string, unit: string) =>
       `Reorder at ${quantity} ${unit}`,
     sellingUnitsLabel: "Selling units",
@@ -597,7 +611,7 @@ export const strings = {
       "New sales and repayments you record will appear here until you submit them.",
     expectedCash: "Expected cash",
     expectedCashHint:
-      "Cash-method sales and repayments only. Bank, mobile, cheque and credit are listed separately.",
+      "Cash sales and repayments only. Bank, mobile, cheque and credit are listed separately.",
     totalsTitle: "By method",
     cash: "Cash",
     bank: "Bank",
@@ -625,8 +639,7 @@ export const strings = {
     noteLabel: "Note",
     notePlaceholder: "Anything the owner should know about this handover",
     differenceLabel: "Difference",
-    differenceHint:
-      "Positive means you counted more than expected; negative means less.",
+    differenceHint: "Positive means more; negative means less.",
     submit: "Submit collection",
     submitting: "Submitting...",
     submitError: "The collection was not submitted. Your entries are still here.",
@@ -703,6 +716,7 @@ export const strings = {
     deactivate: "Deactivate",
     deactivateConfirm: "Deactivate account",
     deactivateCancel: "Keep active",
+    deactivateFor: (name: string) => `Deactivate ${name}?`,
     deactivateHint:
       "Staff cannot choose this account for new payments. Old payments keep it.",
     deactivating: "Deactivating...",
@@ -737,9 +751,11 @@ export const strings = {
       owed: "Owed",
       overdue: "Overdue",
       credit: "Credit",
+      creditLimit: "Credit limit",
     },
     noPhone: "—",
     ledger: "Open ledger",
+    recordPayment: "Record payment",
     salesNoLedger:
       "Only the owner or accountant can open a customer ledger.",
     creditLimit: (amount: string) => `Credit limit ${amount}`,
@@ -826,13 +842,16 @@ export const strings = {
     deactivate: "Deactivate",
     deactivateConfirm: "Deactivate and sign out",
     deactivateCancel: "Keep access",
+    deactivateFor: (name: string) => `Deactivate ${name}?`,
     deactivateHint:
       "They will be signed out and cannot log in. Their history stays.",
     deactivating: "Deactivating...",
     deactivateError: "The user was not deactivated.",
     deactivated: (name: string) => `${name} no longer has access.`,
     reset: "Reset password",
+    resetAction: "Reset",
     resetTitle: "Set a new password",
+    resetFor: (name: string) => `Set a new password for ${name}`,
     newPassword: "New password",
     resetHint:
       "They will be signed out everywhere. Share the new password in person.",
@@ -840,6 +859,12 @@ export const strings = {
     resetting: "Resetting password...",
     resetError: "The password was not reset.",
     resetSaved: (name: string) => `${name}'s password was reset.`,
+    oneTimeTitle: (name: string) => `Password reset for ${name}`,
+    oneTimeHint:
+      "Copy this password now. It will not be shown again.",
+    copyPassword: "Copy password",
+    passwordCopied: "Copied",
+    done: "Done",
     cancel: "Cancel",
     selfRoleHint: "Another owner must change your role.",
     selfDeactivateHint: "You cannot deactivate your own account.",
@@ -923,6 +948,7 @@ export const strings = {
     print: "Print",
     searchLabel: "Search in report",
     searchPlaceholder: "Search rows",
+    sortBy: (label: string) => `Sort by ${label}`,
     noValue: "—",
     countItems: (count: number) =>
       `${count} ${count === 1 ? "product" : "products"}`,
@@ -996,6 +1022,14 @@ export const strings = {
     stockBody: "Stock and products are coming next.",
     backHome: "Back to Home",
   },
+  notFound: {
+    pill: "Page not found",
+    title: "This page is not here.",
+    body: "The address may be wrong, or the page has moved.",
+    helpLabel: "Go back",
+    helpText: "Your data is safe. Open a screen from the menu.",
+    backHome: "Back to Home",
+  },
   forbidden: {
     noAccess: "No access",
     title: "You don't have access to this.",
@@ -1004,9 +1038,15 @@ export const strings = {
     backHome: "Back to Home",
   },
   errors: {
+    pill: "Something went wrong",
     loadFailed: "Could not load this screen. Try again.",
+    title: "This screen could not load.",
     retryHint: "Nothing was changed. Try again.",
+    helpLabel: "What to do",
+    helpText:
+      "Try again. If it keeps failing, go back to Home and open the screen again.",
     retry: "Try again",
+    backHome: "Back to Home",
     requestFailed: "The server could not complete the request.",
     backendUnavailable: "Could not reach the server. Try again.",
     authenticationRequired: "Authentication is required.",

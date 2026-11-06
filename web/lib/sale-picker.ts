@@ -7,16 +7,25 @@ import {
   type SaleLineValues,
 } from "./sale";
 import { parseQuantity } from "./sale-math";
+import { TABLE_ROW_HEIGHT } from "./pagination";
 import { strings } from "./strings";
 
-/** Product rows are 38px high on the dense desktop table. */
-export const PRODUCT_ROW_HEIGHT = 38;
-export const DEFAULT_PAGE_SIZE = 8;
-export const MIN_PAGE_SIZE = 5;
-export const MAX_PAGE_SIZE = 15;
-export const MOBILE_PAGE_SIZE = 6;
+export {
+  DEFAULT_PAGE_SIZE,
+  MAX_PAGE_SIZE,
+  MIN_PAGE_SIZE,
+  MOBILE_PAGE_SIZE,
+  clampPage,
+  pageAfterSearch,
+  pageCount,
+  pageItems,
+  pageRangeText,
+  pageSizeForHeight,
+} from "./pagination";
+export type { PaginationItem } from "./pagination";
 
-export type PaginationItem = number | "ellipsis";
+/** Product rows are 38px high on the dense desktop table. */
+export const PRODUCT_ROW_HEIGHT = TABLE_ROW_HEIGHT;
 
 /** The largest selling unit wins; an item without selling units sells in its base unit. */
 export function defaultUnitForItem(item: ItemListItem): string {
@@ -61,87 +70,6 @@ export function filterProducts(
   );
 }
 
-export function pageCount(total: number, pageSize: number): number {
-  if (total <= 0) return 1;
-  return Math.max(1, Math.ceil(total / Math.max(1, pageSize)));
-}
-
-export function clampPage(page: number, totalPages: number): number {
-  const last = Math.max(1, totalPages);
-  if (!Number.isFinite(page)) return 1;
-  return Math.min(Math.max(1, Math.trunc(page)), last);
-}
-
-/** "Showing 1-10 of 31". An empty result reads "Showing 0-0 of 0". */
-export function pageRangeText(
-  page: number,
-  pageSize: number,
-  total: number,
-): string {
-  if (total <= 0) return strings.sale.picker.showingRange(0, 0, 0);
-
-  const current = clampPage(page, pageCount(total, pageSize));
-  const first = (current - 1) * pageSize + 1;
-  const last = Math.min(current * pageSize, total);
-
-  return strings.sale.picker.showingRange(first, last, total);
-}
-
-/**
- * Page buttons for more than seven pages:
- * 1 … 4 5 6 … 12. Seven or fewer pages are listed in full.
- */
-export function pageItems(
-  page: number,
-  totalPages: number,
-): PaginationItem[] {
-  const last = Math.max(1, totalPages);
-  const current = clampPage(page, last);
-
-  if (last <= 7) {
-    return Array.from({ length: last }, (_, index) => index + 1);
-  }
-
-  if (current <= 4) {
-    return [1, 2, 3, 4, 5, "ellipsis", last];
-  }
-
-  if (current >= last - 3) {
-    return [
-      1,
-      "ellipsis",
-      last - 4,
-      last - 3,
-      last - 2,
-      last - 1,
-      last,
-    ];
-  }
-
-  return [1, "ellipsis", current - 1, current, current + 1, "ellipsis", last];
-}
-
-export function pageSizeForHeight(
-  bodyHeight: number,
-  rowHeight: number = PRODUCT_ROW_HEIGHT,
-): number {
-  if (!Number.isFinite(bodyHeight) || bodyHeight <= 0) {
-    return DEFAULT_PAGE_SIZE;
-  }
-
-  const rows = Math.floor(bodyHeight / Math.max(1, rowHeight));
-  return Math.min(MAX_PAGE_SIZE, Math.max(MIN_PAGE_SIZE, rows));
-}
-
-export function pageAfterSearch(
-  currentPage: number,
-  previousQuery: string,
-  nextQuery: string,
-): number {
-  return previousQuery === nextQuery ? currentPage : 1;
-}
-
-/** Quantity inputs show plain decimals, never grouped thousands. */
 export function quantityInputValue(milli: bigint): string {
   const whole = milli / 1000n;
   const fraction = (milli % 1000n)

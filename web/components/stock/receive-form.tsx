@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useForm, useWatch, type FieldPath } from "react-hook-form";
 import { SearchPicker, type SearchOption } from "@/components/sale/search-picker";
+import { PageHeader } from "@/components/ui/page-header";
 import type { ItemListItem } from "@/lib/api/types";
 import {
   createIdempotencyKey,
@@ -176,34 +177,29 @@ export function ReceiveForm({
   });
 
   return (
-    <div className="space-y-5">
-      <header>
-        <Link
-          href="/stock"
-          className="text-small font-semibold text-primary underline-offset-2 hover:underline"
-        >
-          {strings.stock.backToStock}
-        </Link>
-        <p className="mt-3 text-small font-semibold text-primary">
-          {strings.stock.receive.eyebrow}
-        </p>
-        <h1 className="mt-1 text-page-title font-bold text-ink">
-          {strings.stock.receive.title}
-        </h1>
-        <p className="mt-2 max-w-prose text-muted">
-          {strings.stock.receive.subtitle}
-        </p>
-      </header>
+    <div className="space-y-3">
+      <PageHeader
+        title={strings.stock.receive.title}
+        hint={strings.stock.receive.subtitle}
+        actions={
+          <Link
+            href="/stock"
+            className="inline-flex min-h-control items-center rounded-control border border-line px-3 text-small font-semibold text-muted"
+          >
+            {strings.stock.backToStock}
+          </Link>
+        }
+      />
 
       {items.length === 0 ? (
         <div
-          className="rounded-card border border-warning-text/30 bg-warning-bg p-4 text-warning-text"
+          className="rounded-card border border-warning-text/30 bg-warning-bg p-3 text-warning-text"
           role="status"
         >
           <p className="font-semibold">{strings.stock.receive.noItems}</p>
           <Link
             href="/stock/new"
-            className="mt-3 inline-flex min-h-touch items-center rounded-control bg-primary px-4 text-body font-bold text-white"
+            className="mt-2 inline-flex min-h-save items-center rounded-control bg-primary px-3 text-small font-bold text-white"
           >
             {strings.stock.addItem}
           </Link>
@@ -212,7 +208,7 @@ export function ReceiveForm({
 
       {saved ? (
         <div
-          className="rounded-card border border-primary/30 bg-primary-tint p-4 text-primary"
+          className="rounded-card border border-primary/30 bg-primary-tint p-3 text-small text-primary"
           role="status"
         >
           {saved}
@@ -221,7 +217,7 @@ export function ReceiveForm({
 
       {formError ? (
         <div
-          className="rounded-card border border-danger/30 bg-danger-tint p-4 text-danger"
+          className="rounded-card border border-danger/30 bg-danger-tint p-3 text-small text-danger"
           role="alert"
         >
           {formError}
@@ -231,10 +227,10 @@ export function ReceiveForm({
       <form
         onSubmit={onSubmit}
         noValidate
-        className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
+        className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
       >
-        <div className="space-y-4">
-          <section className="rounded-card border border-line bg-card p-4 md:p-5">
+        <div className="space-y-3">
+          <section className="rounded-card border border-line bg-card p-3">
             <SearchPicker
               inputId="receive-item"
               label={strings.stock.receive.itemLabel}
@@ -247,20 +243,21 @@ export function ReceiveForm({
               emptyText={strings.stock.receive.itemEmpty}
               error={errors.itemId?.message}
               disabled={items.length === 0}
+              compact
             />
 
             {item ? (
-              <p className="mt-3 text-small text-muted">
+              <p className="mt-2 text-small text-muted">
                 {strings.stock.detail.balanceLabel}:{" "}
                 {formatQuantity(item.balance)} {item.baseUnit}
               </p>
             ) : null}
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <div>
                 <label
                   htmlFor="receive-quantity"
-                  className="block text-small font-semibold text-ink"
+                  className="block text-small font-bold text-muted"
                 >
                   {strings.stock.receive.quantityLabel}
                 </label>
@@ -270,7 +267,7 @@ export function ReceiveForm({
                   inputMode="decimal"
                   autoComplete="off"
                   placeholder={strings.stock.receive.quantityPlaceholder}
-                  className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body tabular-nums text-ink"
+                  className="mt-1.5 min-h-control w-full rounded-control border border-line bg-card px-2.5 text-body tabular-nums text-ink"
                   aria-invalid={errors.quantity ? "true" : "false"}
                   {...register("quantity")}
                 />
@@ -284,13 +281,13 @@ export function ReceiveForm({
               <div>
                 <label
                   htmlFor="receive-unit"
-                  className="block text-small font-semibold text-ink"
+                  className="block text-small font-bold text-muted"
                 >
                   {strings.stock.receive.unitLabel}
                 </label>
                 <select
                   id="receive-unit"
-                  className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
+                  className="mt-1.5 min-h-control w-full rounded-control border border-line bg-card px-2.5 text-body text-ink"
                   aria-invalid={errors.unit ? "true" : "false"}
                   {...register("unit")}
                 >
@@ -308,11 +305,11 @@ export function ReceiveForm({
               </div>
             </div>
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <div>
                 <label
                   htmlFor="receive-supplier"
-                  className="block text-small font-semibold text-ink"
+                  className="block text-small font-bold text-muted"
                 >
                   {strings.stock.receive.supplierLabel}
                 </label>
@@ -322,7 +319,7 @@ export function ReceiveForm({
                   autoComplete="off"
                   maxLength={200}
                   placeholder={strings.stock.receive.supplierPlaceholder}
-                  className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
+                  className="mt-1.5 min-h-control w-full rounded-control border border-line bg-card px-2.5 text-body text-ink"
                   aria-invalid={errors.supplierName ? "true" : "false"}
                   {...register("supplierName")}
                 />
@@ -336,7 +333,7 @@ export function ReceiveForm({
               <div>
                 <label
                   htmlFor="receive-document-ref"
-                  className="block text-small font-semibold text-ink"
+                  className="block text-small font-bold text-muted"
                 >
                   {strings.stock.receive.documentRefLabel}
                 </label>
@@ -346,7 +343,7 @@ export function ReceiveForm({
                   autoComplete="off"
                   maxLength={100}
                   placeholder={strings.stock.receive.documentRefPlaceholder}
-                  className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
+                  className="mt-1.5 min-h-control w-full rounded-control border border-line bg-card px-2.5 text-body text-ink"
                   aria-invalid={errors.documentRef ? "true" : "false"}
                   {...register("documentRef")}
                 />
@@ -359,10 +356,10 @@ export function ReceiveForm({
             </div>
 
             {canSetCost ? (
-              <div className="mt-4">
+              <div className="mt-3">
                 <label
                   htmlFor="receive-unit-cost"
-                  className="block text-small font-semibold text-ink"
+                  className="block text-small font-bold text-muted"
                 >
                   {strings.stock.receive.unitCostLabel}
                 </label>
@@ -372,7 +369,7 @@ export function ReceiveForm({
                   inputMode="decimal"
                   autoComplete="off"
                   placeholder={strings.stock.receive.unitCostPlaceholder}
-                  className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body tabular-nums text-ink"
+                  className="mt-1.5 min-h-control w-full rounded-control border border-line bg-card px-2.5 text-body tabular-nums text-ink"
                   aria-invalid={errors.unitCost ? "true" : "false"}
                   {...register("unitCost")}
                 />
@@ -388,26 +385,26 @@ export function ReceiveForm({
               </div>
             ) : null}
 
-            <div className="mt-4">
+            <div className="mt-3">
               <label
                 htmlFor="receive-note"
-                className="block text-small font-semibold text-ink"
+                className="block text-small font-bold text-muted"
               >
                 {strings.stock.receive.noteLabel}
               </label>
               <textarea
                 id="receive-note"
-                rows={3}
+                rows={2}
                 autoComplete="off"
                 placeholder={strings.stock.receive.notePlaceholder}
-                className="mt-1.5 w-full rounded-control border border-line bg-card px-3 py-2.5 text-body text-ink"
+                className="mt-1.5 min-h-control w-full rounded-control border border-line bg-card px-2.5 py-1.5 text-body text-ink"
                 {...register("note")}
               />
             </div>
           </section>
         </div>
 
-        <aside className="rounded-card border border-line bg-card p-4 md:p-5">
+        <aside className="rounded-card border border-line bg-card p-3">
           <p className="text-small font-semibold text-muted">
             {strings.stock.detail.balanceLabel}
           </p>
@@ -428,7 +425,7 @@ export function ReceiveForm({
           <button
             type="submit"
             disabled={isSubmitting || items.length === 0}
-            className="mt-4 flex min-h-touch w-full items-center justify-center rounded-control bg-primary px-4 text-body font-bold text-white disabled:opacity-60"
+            className="mt-3 flex min-h-save w-full items-center justify-center rounded-control bg-primary px-4 text-small font-bold text-white disabled:opacity-60"
           >
             {isSubmitting
               ? strings.stock.receive.saving

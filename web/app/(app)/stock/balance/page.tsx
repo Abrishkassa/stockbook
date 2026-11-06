@@ -78,11 +78,9 @@ export default async function StockBalancePage({
             type="date"
             defaultValue={today}
             disabled
+            title={strings.reports.asOfHint}
             className={filterInputClass}
           />
-          <p className="mt-1 text-report-meta text-muted">
-            {strings.reports.currentBalance}
-          </p>
         </div>
 
         <div>
@@ -99,8 +97,7 @@ export default async function StockBalancePage({
           />
         </div>
 
-        <div>
-          <span className={filterLabelClass}>{strings.reports.filters}</span>
+        <div className="flex min-w-0 items-end gap-3">
           <label className={filterCheckClass} htmlFor="balance-low">
             <input
               id="balance-low"
@@ -108,7 +105,7 @@ export default async function StockBalancePage({
               type="checkbox"
               value="1"
               defaultChecked={filters.lowOnly}
-              className="size-4 accent-primary"
+              className="size-4 shrink-0 accent-primary"
             />
             {strings.reports.lowOnly}
           </label>
@@ -119,7 +116,7 @@ export default async function StockBalancePage({
               type="checkbox"
               value="1"
               defaultChecked={filters.showZero}
-              className="size-4 accent-primary"
+              className="size-4 shrink-0 accent-primary"
             />
             {strings.reports.showZero}
           </label>
