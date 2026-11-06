@@ -717,6 +717,7 @@ export const strings = {
     deactivate: "Deactivate",
     deactivateConfirm: "Deactivate account",
     deactivateCancel: "Keep active",
+    deactivateFor: (name: string) => `Deactivate ${name}?`,
     deactivateHint:
       "Staff cannot choose this account for new payments. Old payments keep it.",
     deactivating: "Deactivating...",
@@ -842,13 +843,16 @@ export const strings = {
     deactivate: "Deactivate",
     deactivateConfirm: "Deactivate and sign out",
     deactivateCancel: "Keep access",
+    deactivateFor: (name: string) => `Deactivate ${name}?`,
     deactivateHint:
       "They will be signed out and cannot log in. Their history stays.",
     deactivating: "Deactivating...",
     deactivateError: "The user was not deactivated.",
     deactivated: (name: string) => `${name} no longer has access.`,
     reset: "Reset password",
+    resetAction: "Reset",
     resetTitle: "Set a new password",
+    resetFor: (name: string) => `Set a new password for ${name}`,
     newPassword: "New password",
     resetHint:
       "They will be signed out everywhere. Share the new password in person.",
@@ -856,6 +860,12 @@ export const strings = {
     resetting: "Resetting password...",
     resetError: "The password was not reset.",
     resetSaved: (name: string) => `${name}'s password was reset.`,
+    oneTimeTitle: (name: string) => `Password reset for ${name}`,
+    oneTimeHint:
+      "Copy this password now. It will not be shown again.",
+    copyPassword: "Copy password",
+    passwordCopied: "Copied",
+    done: "Done",
     cancel: "Cancel",
     selfRoleHint: "Another owner must change your role.",
     selfDeactivateHint: "You cannot deactivate your own account.",

@@ -2,10 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { StatusPill } from "@/components/status-pill";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { Field, fieldInputClass } from "@/components/ui/field";
+import { PageHeader } from "@/components/ui/page-header";
 import type { Role, UserSummary } from "@/lib/api/types";
 import { ROLES } from "@/lib/roles";
 import { strings } from "@/lib/strings";
-import { StatusPill } from "@/components/status-pill";
 
 type UserManagerProps = {
   users: UserSummary[];
@@ -26,6 +29,15 @@ type Feedback = {
   message: string;
 };
 
+type OneTimePassword = {
+  userId: string;
+  name: string;
+  password: string;
+};
+
+const rowActionClass =
+  "inline-flex min-h-touch items-center rounded-action border border-line px-2 text-small font-semibold disabled:opacity-50 xl:min-h-remove";
+
 export function UserManager({ users, currentUserId }: UserManagerProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -39,25 +51,20 @@ export function UserManager({ users, currentUserId }: UserManagerProps) {
     Object.fromEntries(users.map((user) => [user.id, user.role ?? ""])),
   );
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<Record<string, Feedback>>({});
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [resetId, setResetId] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState("");
+  const [oneTime, setOneTime] = useState<OneTimePassword | null>(null);
+  const [copied, setCopied] = useState(false);
 
-  function setUserFeedback(
-    id: string,
-    tone: Feedback["tone"],
-    message: string,
-  ) {
-    setFeedback((current) => ({ ...current, [id]: { tone, message } }));
-  }
+  const resetUser = users.find((user) => user.id === resetId) ?? null;
+  const confirmUser = users.find((user) => user.id === confirmingId) ?? null;
 
-  function clearUserFeedback(id: string) {
-    setFeedback((current) => {
-      const next = { ...current };
-      delete next[id];
-      return next;
-    });
+  function clearActions() {
+    setResetId(null);
+    setConfirmingId(null);
+    setNewPassword("");
   }
 
   async function addUser(event: FormEvent<HTMLFormElement>) {
@@ -129,7 +136,8 @@ export function UserManager({ users, currentUserId }: UserManagerProps) {
     if (!role || role === user.role) return;
 
     setBusyId(user.id);
-    clearUserFeedback(user.id);
+    setFeedback(null);
+    clearActions();
     try {
       const response = await fetch(
         `/api/users/${encodeURIComponent(user.id)}/role`,
@@ -149,24 +157,26 @@ export function UserManager({ users, currentUserId }: UserManagerProps) {
         const body = (await response
           .json()
           .catch(() => null)) as ErrorBody | null;
-        setUserFeedback(
-          user.id,
-          "error",
-          typeof body?.message === "string"
-            ? body.message
-            : strings.users.roleError,
-        );
+        setFeedback({
+          tone: "error",
+          message:
+            typeof body?.message === "string"
+              ? body.message
+              : strings.users.roleError,
+        });
         return;
       }
 
-      setUserFeedback(
-        user.id,
-        "success",
-        strings.users.roleSaved(user.displayName),
-      );
+      setFeedback({
+        tone: "success",
+        message: strings.users.roleSaved(user.displayName),
+      });
       router.refresh();
     } catch {
-      setUserFeedback(user.id, "error", strings.errors.backendUnavailable);
+      setFeedback({
+        tone: "error",
+        message: strings.errors.backendUnavailable,
+      });
     } finally {
       setBusyId(null);
     }
@@ -176,7 +186,7 @@ export function UserManager({ users, currentUserId }: UserManagerProps) {
     if (busyId) return;
 
     setBusyId(user.id);
-    clearUserFeedback(user.id);
+    setFeedback(null);
     try {
       const response = await fetch(
         `/api/users/${encodeURIComponent(user.id)}/deactivate`,
@@ -192,35 +202,48 @@ export function UserManager({ users, currentUserId }: UserManagerProps) {
         const body = (await response
           .json()
           .catch(() => null)) as ErrorBody | null;
-        setUserFeedback(
-          user.id,
-          "error",
-          typeof body?.message === "string"
-            ? body.message
-            : strings.users.deactivateError,
-        );
+        setFeedback({
+          tone: "error",
+          message:
+            typeof body?.message === "string"
+              ? body.message
+              : strings.users.deactivateError,
+        });
         return;
       }
 
       setConfirmingId(null);
-      setUserFeedback(
-        user.id,
-        "success",
-        strings.users.deactivated(user.displayName),
-      );
+      setFeedback({
+        tone: "success",
+        message: strings.users.deactivated(user.displayName),
+      });
       router.refresh();
     } catch {
-      setUserFeedback(user.id, "error", strings.errors.backendUnavailable);
+      setFeedback({
+        tone: "error",
+        message: strings.errors.backendUnavailable,
+      });
     } finally {
       setBusyId(null);
     }
   }
 
-  async function resetPassword(user: UserSummary) {
-    if (busyId || !newPassword) return;
+  async function resetPassword(
+    event: FormEvent<HTMLFormElement>,
+    user: UserSummary,
+  ) {
+    event.preventDefault();
+    if (busyId) return;
+    if (!newPassword) {
+      setFeedback({
+        tone: "error",
+        message: strings.users.validation.newPasswordRequired,
+      });
+      return;
+    }
 
     setBusyId(user.id);
-    clearUserFeedback(user.id);
+    setFeedback(null);
     try {
       const response = await fetch(
         `/api/users/${encodeURIComponent(user.id)}/reset-password`,
@@ -240,209 +263,377 @@ export function UserManager({ users, currentUserId }: UserManagerProps) {
         const body = (await response
           .json()
           .catch(() => null)) as ErrorBody | null;
-        setUserFeedback(
-          user.id,
-          "error",
-          typeof body?.message === "string"
-            ? body.message
-            : strings.users.resetError,
-        );
+        setFeedback({
+          tone: "error",
+          message:
+            typeof body?.message === "string"
+              ? body.message
+              : strings.users.resetError,
+        });
         return;
       }
 
+      setOneTime({
+        userId: user.id,
+        name: user.displayName,
+        password: newPassword,
+      });
+      setCopied(false);
       setResetId(null);
       setNewPassword("");
-      setUserFeedback(
-        user.id,
-        "success",
-        strings.users.resetSaved(user.displayName),
-      );
+      setFeedback(null);
       router.refresh();
     } catch {
-      setUserFeedback(user.id, "error", strings.errors.backendUnavailable);
+      setFeedback({
+        tone: "error",
+        message: strings.errors.backendUnavailable,
+      });
     } finally {
       setBusyId(null);
     }
   }
 
-  return (
-    <div className="space-y-5">
-      <header>
-        <p className="text-small font-semibold text-primary">
-          {strings.users.eyebrow}
-        </p>
-        <h1 className="mt-1 text-page-title font-bold text-ink">
-          {strings.users.title}
-        </h1>
-        <p className="mt-2 max-w-prose text-muted">
-          {strings.users.subtitle}
-        </p>
-      </header>
+  async function copyPassword() {
+    if (!oneTime) return;
+    try {
+      await navigator.clipboard.writeText(oneTime.password);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
 
-      <section className="rounded-card border border-line bg-card p-4 md:p-5">
-        <h2 className="text-body font-bold text-ink">
-          {strings.users.addTitle}
-        </h2>
-        <p className="mt-1 text-small text-muted">{strings.users.addHint}</p>
-
-        <form onSubmit={addUser} className="mt-4 space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="new-user-name"
-                className="block text-small font-semibold text-ink"
-              >
-                {strings.users.displayName}
-              </label>
-              <input
-                id="new-user-name"
-                value={displayName}
-                onChange={(event) => setDisplayName(event.target.value)}
-                placeholder={strings.users.displayNamePlaceholder}
-                autoComplete="name"
-                className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="new-user-email"
-                className="block text-small font-semibold text-ink"
-              >
-                {strings.users.email}
-              </label>
-              <input
-                id="new-user-email"
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder={strings.users.emailPlaceholder}
-                autoComplete="email"
-                className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="new-user-password"
-                className="block text-small font-semibold text-ink"
-              >
-                {strings.users.password}
-              </label>
-              <input
-                id="new-user-password"
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder={strings.users.passwordPlaceholder}
-                autoComplete="new-password"
-                className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
-              />
-              <p className="mt-1.5 text-small text-muted">
-                {strings.users.passwordHint}
-              </p>
-            </div>
-            <div>
-              <label
-                htmlFor="new-user-role"
-                className="block text-small font-semibold text-ink"
-              >
-                {strings.users.role}
-              </label>
-              <select
-                id="new-user-role"
-                value={newRole}
-                onChange={(event) =>
-                  setNewRole(event.target.value as Role)
-                }
-                className="mt-1.5 h-12 w-full rounded-control border border-line bg-card px-3 text-body text-ink"
-              >
-                {ROLE_OPTIONS.map((role) => (
-                  <option key={role} value={role}>
-                    {strings.users.roles[role]}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {addError ? (
-            <p className="text-small text-danger" role="alert">
-              {addError}
-            </p>
-          ) : null}
-          {addSaved ? (
-            <p className="text-small font-semibold text-primary" role="status">
-              {addSaved}
-            </p>
-          ) : null}
-
-          <button
-            type="submit"
-            disabled={adding}
-            className="min-h-touch rounded-control bg-primary px-4 text-body font-bold text-white disabled:opacity-60"
+  const columns: DataTableColumn<UserSummary>[] = [
+    {
+      key: "member",
+      header: strings.users.listTitle,
+      cell: (user) => (
+        <div className="min-w-0">
+          <p
+            title={user.displayName}
+            className="truncate font-bold text-ink"
           >
-            {adding ? strings.users.adding : strings.users.add}
-          </button>
-        </form>
-      </section>
-
-      <section className="rounded-card border border-line bg-card p-4 md:p-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-body font-bold text-ink">
-            {strings.users.listTitle}
-          </h2>
-          <p className="text-small font-semibold text-muted">
-            {strings.users.count(users.length)}
+            {user.displayName}
+            {user.id === currentUserId ? (
+              <span className="ml-1.5 text-small font-semibold text-muted">
+                ({strings.users.you})
+              </span>
+            ) : null}
+          </p>
+          <p title={user.email ?? undefined} className="truncate text-small text-muted">
+            {user.email ?? "—"}
           </p>
         </div>
+      ),
+      title: (user) => user.displayName,
+      width: "14rem",
+    },
+    {
+      key: "role",
+      header: strings.users.role,
+      cell: (user) => {
+        const isSelf = user.id === currentUserId;
+        const selectedRole = roleDrafts[user.id] ?? user.role ?? "";
 
-        {users.length === 0 ? (
-          <div className="mt-4">
-            <h3 className="font-bold text-ink">{strings.users.emptyTitle}</h3>
-            <p className="mt-1 text-muted">{strings.users.emptyBody}</p>
+        if (!user.isActive) {
+          return (
+            <span className="flex items-center gap-1.5">
+              <span className="truncate text-small text-muted">
+                {user.role ? strings.users.roles[user.role] : "—"}
+              </span>
+              <StatusPill tone="neutral">{strings.users.inactive}</StatusPill>
+            </span>
+          );
+        }
+
+        return (
+          <span className="flex items-center gap-1">
+            <select
+              value={selectedRole}
+              disabled={isSelf || busyId === user.id}
+              aria-label={`${strings.users.role}: ${user.displayName}`}
+              onChange={(event) =>
+                setRoleDrafts((current) => ({
+                  ...current,
+                  [user.id]: event.target.value,
+                }))
+              }
+              className="min-h-control min-w-0 flex-1 rounded-rail border border-line bg-card px-1.5 text-small text-ink disabled:opacity-60"
+            >
+              {ROLE_OPTIONS.map((role) => (
+                <option key={role} value={role}>
+                  {strings.users.roles[role]}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={
+                isSelf || busyId === user.id || selectedRole === user.role
+              }
+              onClick={() => void saveRole(user)}
+              aria-label={`${strings.users.saveRole}: ${user.displayName}`}
+              className={rowActionClass}
+            >
+              {busyId === user.id
+                ? strings.users.savingRole
+                : strings.users.saveRole}
+            </button>
+          </span>
+        );
+      },
+      width: "13rem",
+    },
+    {
+      key: "actions",
+      header: <span className="sr-only">{strings.users.reset}</span>,
+      cell: (user) => {
+        if (!user.isActive) {
+          return <span className="text-small text-muted">—</span>;
+        }
+
+        return (
+          <span className="flex items-center justify-end gap-1">
+            <button
+              type="button"
+              disabled={busyId === user.id}
+              onClick={() => {
+                setResetId(user.id);
+                setConfirmingId(null);
+                setOneTime(null);
+                setNewPassword("");
+                setFeedback(null);
+              }}
+              aria-label={`${strings.users.reset}: ${user.displayName}`}
+              className={`${rowActionClass} text-primary`}
+            >
+              {strings.users.resetAction}
+            </button>
+            {user.id === currentUserId ? (
+              <span className="text-small text-muted">
+                {strings.users.you}
+              </span>
+            ) : (
+              <button
+                type="button"
+                disabled={busyId === user.id}
+                onClick={() => {
+                  setConfirmingId(user.id);
+                  setResetId(null);
+                  setOneTime(null);
+                  setFeedback(null);
+                }}
+                aria-label={`${strings.users.deactivate}: ${user.displayName}`}
+                className={`${rowActionClass} border-danger/40 text-danger`}
+              >
+                {strings.users.deactivate}
+              </button>
+            )}
+          </span>
+        );
+      },
+      width: "11rem",
+    },
+  ];
+
+  return (
+    <div className="space-y-3">
+      <PageHeader
+        title={strings.users.title}
+        hint={`${strings.users.subtitle} · ${strings.users.count(users.length)}`}
+      />
+
+      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
+        <section
+          aria-labelledby="user-list-heading"
+          className="min-w-0 rounded-card border border-line bg-card p-3"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2
+              id="user-list-heading"
+              className="text-card-title font-bold text-ink"
+            >
+              {strings.users.listTitle}
+            </h2>
+            <p className="text-small font-semibold text-muted">
+              {strings.users.count(users.length)}
+            </p>
           </div>
-        ) : (
-          <ul className="mt-2 divide-y divide-row">
-            {users.map((user) => {
-              const isSelf = user.id === currentUserId;
-              const rowFeedback = feedback[user.id];
-              const selectedRole =
-                roleDrafts[user.id] ?? user.role ?? "";
 
-              return (
-                <li key={user.id} className="py-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="break-words font-bold text-ink">
+          {feedback ? (
+            <p
+              role={feedback.tone === "error" ? "alert" : "status"}
+              className={`mt-2 rounded-control border px-2 py-1 text-small ${
+                feedback.tone === "error"
+                  ? "border-danger/30 bg-danger-tint text-danger"
+                  : "border-primary/30 bg-primary-tint text-primary"
+              }`}
+            >
+              {feedback.message}
+            </p>
+          ) : null}
+
+          {oneTime ? (
+            <div
+              role="status"
+              className="mt-2 rounded-control border border-primary/30 bg-primary-tint p-2"
+            >
+              <p className="text-small font-bold text-primary">
+                {strings.users.oneTimeTitle(oneTime.name)}
+              </p>
+              <div className="mt-1 flex items-center gap-1.5">
+                <code
+                  title={oneTime.password}
+                  className="min-w-0 flex-1 truncate rounded-rail border border-line bg-card px-2 py-1 text-small font-bold text-ink"
+                >
+                  {oneTime.password}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => void copyPassword()}
+                  className="inline-flex min-h-touch items-center rounded-action border border-line bg-card px-2 text-small font-semibold text-primary xl:min-h-remove"
+                >
+                  {copied
+                    ? strings.users.passwordCopied
+                    : strings.users.copyPassword}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOneTime(null)}
+                  className="inline-flex min-h-touch items-center rounded-action border border-line bg-card px-2 text-small font-semibold text-muted xl:min-h-remove"
+                >
+                  {strings.users.done}
+                </button>
+              </div>
+              <p className="mt-1 text-small text-muted">
+                {strings.users.oneTimeHint}
+              </p>
+            </div>
+          ) : null}
+
+          {resetUser ? (
+            <form
+              onSubmit={(event) => void resetPassword(event, resetUser)}
+              className="mt-2 rounded-control border border-line bg-page/60 p-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="min-w-0 truncate text-small font-bold text-ink">
+                  {strings.users.resetFor(resetUser.displayName)}
+                </p>
+                <button
+                  type="button"
+                  onClick={clearActions}
+                  className="inline-flex min-h-touch shrink-0 items-center rounded-action border border-line bg-card px-2 text-small font-semibold text-muted xl:min-h-remove"
+                >
+                  {strings.users.cancel}
+                </button>
+              </div>
+              <div className="mt-1.5 flex items-end gap-1.5">
+                <Field
+                  label={strings.users.newPassword}
+                  htmlFor="reset-password"
+                  hint={strings.users.passwordHint}
+                  className="flex-1"
+                >
+                  <input
+                    id="reset-password"
+                    type="password"
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    autoComplete="new-password"
+                    className={fieldInputClass}
+                  />
+                </Field>
+                <button
+                  type="submit"
+                  disabled={busyId === resetUser.id || !newPassword}
+                  className="min-h-save shrink-0 rounded-control bg-primary px-3 text-small font-bold text-white disabled:opacity-60"
+                >
+                  {busyId === resetUser.id
+                    ? strings.users.resetting
+                    : strings.users.resetSubmit}
+                </button>
+              </div>
+              <p className="mt-1 text-small text-muted">
+                {strings.users.resetHint}
+              </p>
+            </form>
+          ) : null}
+
+          {confirmUser ? (
+            <div className="mt-2 flex flex-wrap items-center gap-2 rounded-control border border-danger/30 bg-danger-tint p-2">
+              <p className="min-w-0 flex-1 truncate text-small font-bold text-danger">
+                {strings.users.deactivateFor(confirmUser.displayName)}
+              </p>
+              <button
+                type="button"
+                disabled={busyId === confirmUser.id}
+                onClick={() => void deactivate(confirmUser)}
+                className="min-h-touch rounded-action bg-danger px-2 text-small font-bold text-white disabled:opacity-60 xl:min-h-remove"
+              >
+                {busyId === confirmUser.id
+                  ? strings.users.deactivating
+                  : strings.users.deactivateConfirm}
+              </button>
+              <button
+                type="button"
+                disabled={busyId === confirmUser.id}
+                onClick={() => setConfirmingId(null)}
+                className="min-h-touch rounded-action border border-line bg-card px-2 text-small font-semibold text-muted disabled:opacity-60 xl:min-h-remove"
+              >
+                {strings.users.deactivateCancel}
+              </button>
+            </div>
+          ) : null}
+
+          <div className="mt-2">
+            <DataTable
+              label={strings.users.listTitle}
+              columns={columns}
+              rows={users}
+              rowKey={(user) => user.id}
+              bare
+              desktopFixed
+              desktopMinWidthClass="min-w-[38rem]"
+              empty={
+                <div className="rounded-control border border-line bg-page/60 p-3">
+                  <p className="font-semibold text-ink">
+                    {strings.users.emptyTitle}
+                  </p>
+                  <p className="mt-1 text-small text-muted">
+                    {strings.users.emptyBody}
+                  </p>
+                </div>
+              }
+              mobileRow={(user) => {
+                const isSelf = user.id === currentUserId;
+                const selectedRole =
+                  roleDrafts[user.id] ?? user.role ?? "";
+                return (
+                  <div className="space-y-2 px-3 py-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-small font-bold text-ink">
                           {user.displayName}
+                          {isSelf ? ` (${strings.users.you})` : ""}
                         </p>
-                        {isSelf ? (
-                          <StatusPill tone="success">
-                            {strings.users.you}
-                          </StatusPill>
-                        ) : null}
-                        {!user.isActive ? (
-                          <StatusPill tone="neutral">
-                            {strings.users.inactive}
-                          </StatusPill>
-                        ) : null}
+                        <p className="truncate text-small text-muted">
+                          {user.email ?? "—"}
+                        </p>
                       </div>
-                      <p className="mt-1 break-all text-small text-muted">
-                        {user.email ?? "—"}
-                      </p>
+                      <StatusPill
+                        tone={user.isActive ? "success" : "neutral"}
+                      >
+                        {user.isActive
+                          ? strings.users.active
+                          : strings.users.inactive}
+                      </StatusPill>
                     </div>
-
                     {user.isActive ? (
-                      <div className="flex flex-wrap items-end gap-2">
-                        <div>
-                          <label
-                            htmlFor={`role-${user.id}`}
-                            className="block text-small font-semibold text-muted"
-                          >
-                            {strings.users.role}
-                          </label>
+                      <div className="flex items-end gap-2">
+                        <label className="min-w-0 flex-1 text-small font-bold text-muted">
+                          {strings.users.role}
                           <select
-                            id={`role-${user.id}`}
                             value={selectedRole}
                             disabled={isSelf || busyId === user.id}
                             onChange={(event) =>
@@ -451,7 +642,7 @@ export function UserManager({ users, currentUserId }: UserManagerProps) {
                                 [user.id]: event.target.value,
                               }))
                             }
-                            className="mt-1 h-12 min-w-40 rounded-control border border-line bg-card px-3 text-body text-ink disabled:opacity-60"
+                            className="mt-1 flex min-h-touch w-full rounded-rail border border-line bg-card px-2 text-body text-ink disabled:opacity-60"
                           >
                             {ROLE_OPTIONS.map((role) => (
                               <option key={role} value={role}>
@@ -459,7 +650,7 @@ export function UserManager({ users, currentUserId }: UserManagerProps) {
                               </option>
                             ))}
                           </select>
-                        </div>
+                        </label>
                         <button
                           type="button"
                           disabled={
@@ -470,160 +661,139 @@ export function UserManager({ users, currentUserId }: UserManagerProps) {
                           onClick={() => void saveRole(user)}
                           className="min-h-touch rounded-control border border-line px-3 text-small font-bold text-primary disabled:opacity-50"
                         >
-                          {busyId === user.id
-                            ? strings.users.savingRole
-                            : strings.users.saveRole}
+                          {strings.users.saveRole}
                         </button>
-                        {isSelf ? (
-                          <p className="w-full text-small text-muted">
-                            {strings.users.selfRoleHint}
-                          </p>
-                        ) : null}
                       </div>
-                    ) : (
-                      <p className="text-small font-semibold text-muted">
-                        {user.role
-                          ? strings.users.roles[user.role]
-                          : "—"}
-                      </p>
-                    )}
-                  </div>
-
-                  {user.isActive ? (
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setResetId(resetId === user.id ? null : user.id);
-                          setNewPassword("");
-                          clearUserFeedback(user.id);
-                        }}
-                        disabled={busyId === user.id}
-                        className="min-h-touch rounded-control border border-line px-3 text-small font-bold text-primary disabled:opacity-50"
-                      >
-                        {strings.users.reset}
-                      </button>
-
-                      {isSelf ? (
-                        <p className="text-small text-muted">
-                          {strings.users.selfDeactivateHint}
-                        </p>
-                      ) : confirmingId === user.id ? (
-                        <div className="flex flex-wrap items-center gap-2 rounded-control border border-danger/30 bg-danger-tint p-2">
-                          <p className="text-small text-danger">
-                            {strings.users.deactivateHint}
-                          </p>
-                          <button
-                            type="button"
-                            disabled={busyId === user.id}
-                            onClick={() => void deactivate(user)}
-                            className="min-h-touch rounded-control bg-danger px-3 text-small font-bold text-white disabled:opacity-60"
-                          >
-                            {busyId === user.id
-                              ? strings.users.deactivating
-                              : strings.users.deactivateConfirm}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busyId === user.id}
-                            onClick={() => setConfirmingId(null)}
-                            className="min-h-touch rounded-control border border-line bg-card px-3 text-small font-semibold text-muted disabled:opacity-60"
-                          >
-                            {strings.users.deactivateCancel}
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setConfirmingId(user.id);
-                            setResetId(null);
-                            clearUserFeedback(user.id);
-                          }}
-                          disabled={busyId === user.id}
-                          className="min-h-touch rounded-control border border-danger/40 px-3 text-small font-bold text-danger disabled:opacity-50"
-                        >
-                          {strings.users.deactivate}
-                        </button>
-                      )}
-                    </div>
-                  ) : null}
-
-                  {resetId === user.id ? (
-                    <div className="mt-3 rounded-control border border-line bg-page/60 p-3">
-                      <h3 className="font-bold text-ink">
-                        {strings.users.resetTitle}
-                      </h3>
-                      <p className="mt-1 text-small text-muted">
-                        {strings.users.resetHint}
-                      </p>
-                      <label
-                        htmlFor={`reset-${user.id}`}
-                        className="mt-3 block text-small font-semibold text-ink"
-                      >
-                        {strings.users.newPassword}
-                      </label>
-                      <div className="mt-1 flex flex-wrap items-center gap-2">
-                        <input
-                          id={`reset-${user.id}`}
-                          type="password"
-                          value={newPassword}
-                          onChange={(event) =>
-                            setNewPassword(event.target.value)
-                          }
-                          autoComplete="new-password"
-                          className="h-12 min-w-56 flex-1 rounded-control border border-line bg-card px-3 text-body text-ink"
-                        />
-                        <button
-                          type="button"
-                          disabled={
-                            busyId === user.id || !newPassword
-                          }
-                          onClick={() => void resetPassword(user)}
-                          className="min-h-touch rounded-control bg-primary px-3 text-small font-bold text-white disabled:opacity-60"
-                        >
-                          {busyId === user.id
-                            ? strings.users.resetting
-                            : strings.users.resetSubmit}
-                        </button>
+                    ) : null}
+                    {user.isActive ? (
+                      <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
                           disabled={busyId === user.id}
                           onClick={() => {
-                            setResetId(null);
+                            setResetId(user.id);
+                            setConfirmingId(null);
+                            setOneTime(null);
                             setNewPassword("");
+                            setFeedback(null);
                           }}
-                          className="min-h-touch rounded-control border border-line px-3 text-small font-semibold text-muted disabled:opacity-60"
+                          className="min-h-touch rounded-control border border-line px-3 text-small font-bold text-primary disabled:opacity-50"
                         >
-                          {strings.users.cancel}
+                          {strings.users.resetAction}
                         </button>
+                        {isSelf ? null : (
+                          <button
+                            type="button"
+                            disabled={busyId === user.id}
+                            onClick={() => {
+                              setConfirmingId(user.id);
+                              setResetId(null);
+                              setOneTime(null);
+                              setFeedback(null);
+                            }}
+                            className="min-h-touch rounded-control border border-danger/40 px-3 text-small font-bold text-danger disabled:opacity-50"
+                          >
+                            {strings.users.deactivate}
+                          </button>
+                        )}
                       </div>
-                      <p className="mt-1.5 text-small text-muted">
-                        {strings.users.passwordHint}
-                      </p>
-                    </div>
-                  ) : null}
+                    ) : null}
+                  </div>
+                );
+              }}
+            />
+          </div>
+        </section>
 
-                  {rowFeedback ? (
-                    <p
-                      className={`mt-2 text-small ${
-                        rowFeedback.tone === "error"
-                          ? "text-danger"
-                          : "font-semibold text-primary"
-                      }`}
-                      role={
-                        rowFeedback.tone === "error" ? "alert" : "status"
-                      }
-                    >
-                      {rowFeedback.message}
-                    </p>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+        <aside className="order-first rounded-card border border-line bg-card p-3 xl:order-last xl:sticky xl:top-4">
+          <h2 className="text-card-title font-bold text-ink">
+            {strings.users.addTitle}
+          </h2>
+          <p className="mt-1 text-small text-muted">
+            {strings.users.addHint}
+          </p>
+
+          <form onSubmit={addUser} className="mt-2 space-y-2">
+            <Field
+              label={strings.users.displayName}
+              htmlFor="new-user-name"
+            >
+              <input
+                id="new-user-name"
+                value={displayName}
+                onChange={(event) => setDisplayName(event.target.value)}
+                placeholder={strings.users.displayNamePlaceholder}
+                autoComplete="name"
+                className={fieldInputClass}
+              />
+            </Field>
+            <Field label={strings.users.email} htmlFor="new-user-email">
+              <input
+                id="new-user-email"
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder={strings.users.emailPlaceholder}
+                autoComplete="email"
+                className={fieldInputClass}
+              />
+            </Field>
+            <Field
+              label={strings.users.password}
+              htmlFor="new-user-password"
+              hint={strings.users.passwordHint}
+            >
+              <input
+                id="new-user-password"
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder={strings.users.passwordPlaceholder}
+                autoComplete="new-password"
+                className={fieldInputClass}
+              />
+            </Field>
+            <Field label={strings.users.role} htmlFor="new-user-role">
+              <select
+                id="new-user-role"
+                value={newRole}
+                onChange={(event) =>
+                  setNewRole(event.target.value as Role)
+                }
+                className={fieldInputClass}
+              >
+                {ROLE_OPTIONS.map((role) => (
+                  <option key={role} value={role}>
+                    {strings.users.roles[role]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            {addError ? (
+              <p className="text-small text-danger" role="alert">
+                {addError}
+              </p>
+            ) : null}
+            {addSaved ? (
+              <p
+                className="text-small font-semibold text-primary"
+                role="status"
+              >
+                {addSaved}
+              </p>
+            ) : null}
+
+            <button
+              type="submit"
+              disabled={adding}
+              className="min-h-save w-full rounded-control bg-primary px-3 text-small font-bold text-white disabled:opacity-60"
+            >
+              {adding ? strings.users.adding : strings.users.add}
+            </button>
+          </form>
+        </aside>
+      </div>
     </div>
   );
 }
