@@ -9,11 +9,12 @@ namespace Stockbook.Api.Errors;
 /// </summary>
 public sealed class ApiError
 {
-    public ApiError(string code, string message, string? field = null)
+    public ApiError(string code, string message, string? field = null, object? details = null)
     {
         Code = code;
         Message = message;
         Field = field;
+        Details = details;
     }
 
     public string Code { get; }
@@ -22,4 +23,11 @@ public sealed class ApiError
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Field { get; }
+
+    /// <summary>
+    /// Extra machine-readable context for selected errors, such as the short stock items
+    /// on an insufficient_stock conflict. Omitted for every error that does not use it.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public object? Details { get; }
 }

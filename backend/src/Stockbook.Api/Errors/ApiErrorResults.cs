@@ -18,12 +18,14 @@ public static class ApiErrorResults
     public static ObjectResult NotFound(string code, string message) =>
         Create(StatusCodes.Status404NotFound, code, message);
 
-    public static ObjectResult Conflict(string code, string message, string? field = null) =>
-        Create(StatusCodes.Status409Conflict, code, message, field);
+    public static ObjectResult Conflict(
+        string code, string message, string? field = null, object? details = null) =>
+        Create(StatusCodes.Status409Conflict, code, message, field, details);
 
     public static ObjectResult Create(
-        int statusCode, string code, string message, string? field = null) =>
-        new(new ApiError(code, message, field)) { StatusCode = statusCode };
+        int statusCode, string code, string message, string? field = null,
+        object? details = null) =>
+        new(new ApiError(code, message, field, details)) { StatusCode = statusCode };
 
     public static Task WriteAsync(
         HttpResponse response,

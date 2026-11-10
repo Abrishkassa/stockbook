@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Stockbook.Api.Auth;
 using Stockbook.Api.Errors;
 using Stockbook.Api.Idempotency;
+using Stockbook.Application.Abstractions;
 using Stockbook.Application.Reports;
 using Stockbook.Domain.Entities;
 using Stockbook.Domain.Services;
@@ -26,11 +28,14 @@ public record AdjustStockRequest(Guid ItemId, decimal Quantity, string Unit, str
 public class StockController : ControllerBase
 {
     private readonly AppDbContext _db;
+    private readonly ITenantProvider _tenant;
     private readonly IdempotencyService _idempotency;
 
-    public StockController(AppDbContext db, IdempotencyService idempotency)
+    public StockController(
+        AppDbContext db, ITenantProvider tenant, IdempotencyService idempotency)
     {
         _db = db;
+        _tenant = tenant;
         _idempotency = idempotency;
     }
 
@@ -128,13 +133,36 @@ public class StockController : ControllerBase
             }
         }
 
-        var item = await _db.Items.FirstOrDefaultAsync(i => i.Id == req.ItemId, ct);
-        if (item is null)
-            return ApiErrorResults.NotFound("item_not_found", "Item not found.");
-
         if (string.IsNullOrWhiteSpace(req.Reason))
             return ApiErrorResults.BadRequest(
                 "validation_error", "An adjustment needs a reason.", "reason");
+
+        // The row lock serialises adjustments and sales of this item. Balance is read
+        // only after the lock, so two removals cannot both spend the same stock.
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+
+        await _db.Database.ExecuteSqlInterpolatedAsync($"""
+            SELECT "Id" FROM "Items"
+            WHERE "BusinessId" = {_tenant.BusinessId} AND "Id" = {req.ItemId}
+            FOR UPDATE
+            """, ct);
+
+        // A concurrent retry with the same key can finish while this request waits.
+        if (idempotencyKey is not null)
+        {
+            var existing = await _idempotency.FindAsync(
+                IdempotencyOperations.StockAdjust, idempotencyKey, ct);
+            if (existing is not null)
+            {
+                if (existing.RequestHash != requestHash)
+                    return IdempotencyKeyReused();
+                return Replay(existing);
+            }
+        }
+
+        var item = await _db.Items.FirstOrDefaultAsync(i => i.Id == req.ItemId, ct);
+        if (item is null)
+            return ApiErrorResults.NotFound("item_not_found", "Item not found.");
 
         StockMovement movement;
         try
@@ -151,8 +179,23 @@ public class StockController : ControllerBase
             return ApiErrorResults.BadRequest("validation_error", ex.Message, "quantity");
         }
 
+        if (movement.Quantity < 0)
+        {
+            var available = await _db.StockMovements
+                .Where(m => m.ItemId == item.Id)
+                .SumAsync(m => m.Quantity, ct);
+
+            if (available + movement.Quantity < 0)
+            {
+                return InsufficientStock.Result(
+                    [new InsufficientStockDetail(
+                        item.Id, item.Name, -movement.Quantity, available, item.BaseUnit)],
+                    "That adjustment would put stock below zero.");
+            }
+        }
+
         return await SaveMovementAsync(
-            movement, IdempotencyOperations.StockAdjust, idempotencyKey, requestHash, ct);
+            movement, IdempotencyOperations.StockAdjust, idempotencyKey, requestHash, ct, tx);
     }
 
     /// <summary>
@@ -327,7 +370,8 @@ public class StockController : ControllerBase
         string operation,
         string? idempotencyKey,
         string? requestHash,
-        CancellationToken ct)
+        CancellationToken ct,
+        IDbContextTransaction? transaction = null)
     {
         _db.StockMovements.Add(movement);
 
@@ -344,11 +388,15 @@ public class StockController : ControllerBase
         try
         {
             await _db.SaveChangesAsync(ct);
+            if (transaction is not null)
+                await transaction.CommitAsync(ct);
         }
         catch (DbUpdateException ex)
             when (idempotencyKey is not null
                   && DbErrors.IsUniqueViolation(ex, IdempotencyRecord.UniqueIndexName))
         {
+            if (transaction is not null)
+                await transaction.RollbackAsync(ct);
             _db.ChangeTracker.Clear();
 
             var winner = await _idempotency.FindAsync(operation, idempotencyKey, ct);

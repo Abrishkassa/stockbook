@@ -21,6 +21,7 @@ public class LastPriceTests
         var sand = await TestData.CreateItemAsync(
             owner, baseUnit: "kg", sellingUnits: ("bag", 50));
         await TestData.ReceiveStockAsync(owner, cement.Id, 10, "bag");
+        await TestData.ReceiveStockAsync(owner, sand.Id, 10, "bag");
 
         var firstCustomer = await TestData.CreateCustomerAsync(owner);
         var secondCustomer = await TestData.CreateCustomerAsync(owner);
@@ -79,6 +80,7 @@ public class LastPriceTests
         using var ownerB = await _fixture.ClientForAsync("owner-b@test.local");
 
         var item = await TestData.CreateItemAsync(owner, baseUnit: "pcs");
+        await TestData.ReceiveStockAsync(owner, item.Id, 1, "pcs");
         var customer = await TestData.CreateCustomerAsync(owner);
         await TestData.CreateInvoiceAsync(
             owner, "Credit", customer.Id, item.Id, "pcs", 1, 25);
