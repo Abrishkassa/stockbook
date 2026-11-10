@@ -752,9 +752,36 @@ export const strings = {
     loading: "Loading customers.",
     loadError: "Customers could not be loaded. Try again.",
     emptyTitle: "No customers yet",
-    emptyBody: "Customers appear here after their first credit sale.",
+    emptyBody: "Add your first customer to record credit sales and payments.",
     count: (count: number) =>
       `${count} ${count === 1 ? "customer" : "customers"}`,
+    add: "New customer",
+    newCustomer: {
+      title: "New customer",
+      subtitle:
+        "Register a customer so credit sales and payments can name them.",
+      back: "Back to customers",
+      nameLabel: "Customer name",
+      namePlaceholder: "e.g. Abebe Trading",
+      phoneLabel: "Phone",
+      phonePlaceholder: "09...",
+      phoneHint: "Optional. Used to find the customer on sales and payments.",
+      creditLimitLabel: "Credit limit",
+      creditLimitPlaceholder: "0.00",
+      creditLimitHint: "Leave blank for no credit limit.",
+      creditLimitOwnerHint: "Only the owner can set a credit limit.",
+      save: "Add customer",
+      saving: "Adding customer...",
+      saveError: "The customer was not saved. Your entries are still here.",
+      validation: {
+        name: "Enter the customer's name.",
+        nameLength: "Customer name cannot be longer than 200 characters.",
+        phoneLength: "Phone cannot be longer than 50 characters.",
+        creditLimit:
+          "Enter a credit limit of 0 or more, with up to 2 decimals.",
+        creditLimitOwner: "Only an Owner can set a credit limit.",
+      },
+    },
     columns: {
       customer: "Customer",
       phone: "Phone",

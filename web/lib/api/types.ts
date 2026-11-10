@@ -92,6 +92,14 @@ export type CustomerSummary = {
   lastPaymentAt: string | null;
 };
 
+/** The basic customer fields returned after a create or update. */
+export type CustomerBasic = {
+  id: string;
+  name: string;
+  phone: string | null;
+  creditLimit: number | null;
+};
+
 export type InvoiceListItem = {
   id: string;
   number: string;
