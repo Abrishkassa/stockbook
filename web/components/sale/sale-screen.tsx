@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   useEffect,
@@ -16,10 +17,12 @@ import {
 } from "react-hook-form";
 import type {
   CustomerSummary,
+  InsufficientStockDetail,
   InvoiceCreateResponse,
   ItemListItem,
   LastPrice,
   ReceivingAccount,
+  Role,
 } from "@/lib/api/types";
 import {
   createIdempotencyKey,
@@ -34,8 +37,10 @@ import {
 import {
   SALE_TYPES,
   buildSalePreview,
+  insufficientStockDetails,
   lastPriceForItem,
   priceInputValue,
+  stockLimitMessage,
   unitForLastPrice,
   unitsForItem,
   validateSaleValues,
@@ -43,20 +48,21 @@ import {
 } from "@/lib/sale";
 import {
   addItemToCart,
+  canReceiveStock,
   cartEnterTarget,
   invalidQuantityLineCount,
   pageAfterSearch,
   quantityIsValid,
   quantityNeededMessage,
   saleSaveDisabled,
-  stockBelowZero,
   type CartFocusField,
 } from "@/lib/sale-picker";
 import {
   formatCentsEtb,
   formatQuantityMilli,
+  parseBalance,
 } from "@/lib/sale-math";
-import { writeLastSaleNotice } from "@/lib/saved-sale";
+import { formatQuantity } from "@/lib/quantity";
 import { strings } from "@/lib/strings";
 import { ProductPicker } from "./product-picker";
 import { SearchPicker, type SearchOption } from "./search-picker";
@@ -66,11 +72,14 @@ type SaleScreenProps = {
   customers: CustomerSummary[];
   initialLastPrices: LastPrice[];
   accounts: ReceivingAccount[];
+  role: Role | null;
 };
 
 type ApiErrorBody = {
+  code?: unknown;
   message?: unknown;
   field?: unknown;
+  details?: unknown;
 };
 
 type AutoPrice = {
@@ -88,8 +97,10 @@ export function SaleScreen({
   customers,
   initialLastPrices,
   accounts,
+  role,
 }: SaleScreenProps) {
   const router = useRouter();
+  const mayReceiveStock = canReceiveStock(role);
   const [idempotencyKey, setIdempotencyKey] = useState(createIdempotencyKey);
   const [customerQuery, setCustomerQuery] = useState("");
   const [productQuery, setProductQuery] = useState("");
@@ -97,6 +108,9 @@ export function SaleScreen({
   const [productPage, setProductPage] = useState(1);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [serverShortages, setServerShortages] = useState<
+    InsufficientStockDetail[]
+  >([]);
   const [saved, setSaved] = useState(false);
   const [customerPrices, setCustomerPrices] = useState<
     Record<string, LastPrice[]>
@@ -191,6 +205,15 @@ export function SaleScreen({
     invalidQuantityLines > 0
       ? quantityNeededMessage(invalidQuantityLines)
       : null;
+  const serverShortageLineIndexes = values.lines.flatMap((line, index) =>
+    serverShortages.some((detail) => detail.itemId === line.itemId)
+      ? [index]
+      : [],
+  );
+  const blockedLineCount = new Set([
+    ...preview.stockLimitLines,
+    ...serverShortageLineIndexes,
+  ]).size;
 
   const cachedCustomerPrices = customerId
     ? customerPrices[customerId]
@@ -452,6 +475,24 @@ export function SaleScreen({
         .json()
         .catch(() => null)) as (InvoiceCreateResponse & ApiErrorBody) | null;
 
+      if (
+        response.status === 409 &&
+        body?.code === "insufficient_stock"
+      ) {
+        const details = insufficientStockDetails(body.details);
+        setServerShortages(details ?? []);
+        setFormError(
+          details
+            ? null
+            : typeof body.message === "string"
+              ? body.message
+              : strings.sale.notEnoughStock,
+        );
+        // The form keeps every entry. Fresh balances disable Save on their own.
+        router.refresh();
+        return;
+      }
+
       if (!response.ok) {
         const message =
           typeof body?.message === "string"
@@ -482,22 +523,7 @@ export function SaleScreen({
         return;
       }
 
-      const baseUnits: Record<string, string> = {};
-      for (const warning of body.warnings) {
-        const item = items.find((candidate) => candidate.id === warning.itemId);
-        if (item) baseUnits[warning.itemId] = item.baseUnit;
-      }
-
-      try {
-        writeLastSaleNotice(window.sessionStorage, {
-          invoiceId: body.id,
-          warnings: body.warnings,
-          baseUnits,
-        });
-      } catch {
-        // The sale is saved even if the browser blocks sessionStorage.
-      }
-
+      setServerShortages([]);
       setSaved(true);
       setIdempotencyKey(createIdempotencyKey());
       router.push(`/invoices/${body.id}`);
@@ -505,6 +531,10 @@ export function SaleScreen({
       setFormError(strings.errors.backendUnavailable);
     }
   });
+
+  function clearServerShortages() {
+    setServerShortages((current) => (current.length === 0 ? current : []));
+  }
 
   function updateAutoPrice(fieldId: string, value: AutoPrice | null) {
     setAutoPrices((current) => {
@@ -517,6 +547,7 @@ export function SaleScreen({
   }
 
   function handleAddItem(item: ItemListItem) {
+    clearServerShortages();
     const currentLines = getValues("lines") ?? [];
     const nextLines = addItemToCart(currentLines, item, activeLastPrices);
 
@@ -566,6 +597,8 @@ export function SaleScreen({
     itemCount: items.length,
     lastPriceLoading,
     invalidQuantityLines,
+    stockLimitLines: preview.stockLimitLines.length,
+    serverShortageCount: serverShortages.length,
   });
   const saveLabel = saved
     ? strings.sale.saved
@@ -942,15 +975,31 @@ export function SaleScreen({
                           linePreview?.cents !== undefined
                             ? formatCentsEtb(linePreview.cents)
                             : "—";
+                        const stockLimit = item
+                          ? preview.stockLimits.find(
+                              (limit) => limit.item.id === item.id,
+                            )
+                          : undefined;
+                        const serverDetail = serverShortages.find(
+                          (detail) => detail.itemId === line.itemId,
+                        );
+                        const availableBaseMilli = serverDetail
+                          ? parseBalance(serverDetail.available)
+                          : (stockLimit?.availableBaseMilli ?? null);
+                        const limitMessage =
+                          item && availableBaseMilli !== null
+                            ? stockLimitMessage(
+                                item,
+                                availableBaseMilli,
+                                line.unit,
+                              )
+                            : null;
                         const stockLeft =
                           linePreview?.stockLeftMilli !== null &&
                           linePreview?.stockLeftMilli !== undefined &&
                           item
                             ? formatQuantityMilli(linePreview.stockLeftMilli)
                             : null;
-                        const stockWarning = stockBelowZero(
-                          linePreview?.stockLeftMilli,
-                        );
                         const stockLeftTitle =
                           stockLeft !== null && line.unit
                             ? strings.sale.leftInStock(stockLeft, line.unit)
@@ -958,6 +1007,10 @@ export function SaleScreen({
                         const quantityInvalid = !quantityIsValid(
                           line.quantity,
                         );
+                        const showReceiveLink =
+                          mayReceiveStock &&
+                          availableBaseMilli !== null &&
+                          availableBaseMilli <= 0n;
                         const lineErrors = errors.lines?.[index];
                         const lineMessages = [
                           lineErrors?.itemId?.message,
@@ -982,12 +1035,22 @@ export function SaleScreen({
                               {itemName}
                             </p>
 
-                            {stockWarning ? (
-                              <span
-                                className="hidden shrink-0 rounded-full bg-warning-bg px-1.5 py-0.5 text-small font-bold leading-none text-warning-text xl:order-2 xl:inline-flex"
-                                title={strings.sale.stockBelowZero}
-                              >
-                                {strings.sale.belowZero}
+                            {limitMessage ? (
+                              <span className="hidden min-w-0 max-w-36 shrink items-center gap-1 xl:order-2 xl:inline-flex">
+                                <span
+                                  className="truncate rounded-full bg-danger-tint px-1.5 py-0.5 text-small font-bold leading-none text-danger"
+                                  title={limitMessage}
+                                >
+                                  {limitMessage}
+                                </span>
+                                {showReceiveLink ? (
+                                  <Link
+                                    href={`/stock/receive?itemId=${line.itemId}`}
+                                    className="shrink-0 text-small font-semibold text-primary"
+                                  >
+                                    {strings.sale.receiveStock}
+                                  </Link>
+                                ) : null}
                               </span>
                             ) : null}
 
@@ -1005,14 +1068,17 @@ export function SaleScreen({
                                   inputMode="decimal"
                                   autoComplete="off"
                                   placeholder="0"
-                                  title={stockLeftTitle}
+                                  title={limitMessage ?? stockLeftTitle}
                                   className={`${compactField} px-1.5 text-center tabular-nums ${
-                                    quantityInvalid
-                                      ? "ring-2 ring-warning-text"
-                                      : ""
+                                    limitMessage
+                                      ? "ring-2 ring-danger"
+                                      : quantityInvalid
+                                        ? "ring-2 ring-warning-text"
+                                        : ""
                                   }`}
                                   aria-invalid={
                                     quantityInvalid ||
+                                    Boolean(limitMessage) ||
                                     Boolean(lineErrors?.quantity)
                                       ? "true"
                                       : "false"
@@ -1024,7 +1090,9 @@ export function SaleScreen({
                                       "quantity",
                                     )
                                   }
-                                  {...register(`lines.${index}.quantity`)}
+                                  {...register(`lines.${index}.quantity`, {
+                                    onChange: clearServerShortages,
+                                  })}
                                 />
                               </div>
 
@@ -1070,6 +1138,7 @@ export function SaleScreen({
                                   }
                                   {...register(`lines.${index}.unit`, {
                                     onChange: (event) => {
+                                      clearServerShortages();
                                       const auto = autoPrices[field.id];
                                       if (
                                         auto &&
@@ -1110,20 +1179,29 @@ export function SaleScreen({
                               </p>
                             </div>
 
-                            {stockLeft !== null && line.unit ? (
-                              <p
-                                className={`mt-1 truncate text-small xl:hidden ${
-                                  stockWarning
-                                    ? "font-semibold text-warning-text"
-                                    : "text-muted"
-                                }`}
-                              >
-                                {stockWarning
-                                  ? strings.sale.stockBelowZero
-                                  : strings.sale.stockLeft(
-                                      stockLeft,
-                                      line.unit,
-                                    )}
+                            {limitMessage ? (
+                              <p className="mt-1 flex items-center gap-2 text-small font-semibold text-danger xl:hidden">
+                                <span
+                                  className="min-w-0 truncate"
+                                  title={limitMessage}
+                                >
+                                  {limitMessage}
+                                </span>
+                                {showReceiveLink ? (
+                                  <Link
+                                    href={`/stock/receive?itemId=${line.itemId}`}
+                                    className="shrink-0 text-primary"
+                                  >
+                                    {strings.sale.receiveStock}
+                                  </Link>
+                                ) : null}
+                              </p>
+                            ) : stockLeft !== null && line.unit ? (
+                              <p className="mt-1 truncate text-small text-muted xl:hidden">
+                                {strings.sale.stockLeft(
+                                  stockLeft,
+                                  line.unit,
+                                )}
                               </p>
                             ) : null}
 
@@ -1137,6 +1215,7 @@ export function SaleScreen({
                               type="button"
                               aria-label={strings.sale.removeLine(itemName)}
                               onClick={() => {
+                                clearServerShortages();
                                 remove(index);
                                 updateAutoPrice(field.id, null);
                               }}
@@ -1158,21 +1237,6 @@ export function SaleScreen({
                     {quantityMessage}
                   </p>
                 ) : null}
-                {preview.stockWarnings.length > 0 ? (
-                  <div
-                    className="mt-1 rounded-control bg-warning-bg px-2 py-1 text-small text-warning-text"
-                    title={strings.sale.stockBelowZero}
-                  >
-                    <p className="font-semibold">
-                      {strings.sale.stockBelowZero}
-                    </p>
-                    <p className="truncate xl:hidden">
-                      {preview.stockWarnings
-                        .map((warning) => warning.item.name)
-                        .join(", ")}
-                    </p>
-                  </div>
-                ) : null}
               </div>
 
               {lineErrorMessages.length > 0 ? (
@@ -1191,7 +1255,47 @@ export function SaleScreen({
                 </p>
               ) : null}
 
+              {serverShortages.length > 0 ? (
+                <div
+                  className="rounded-control border border-danger/30 bg-danger-tint p-2 text-small text-danger"
+                  role="alert"
+                >
+                  <p className="font-semibold">{strings.sale.notEnoughStock}</p>
+                  <ul className="mt-1 space-y-0.5">
+                    {serverShortages.map((detail) => (
+                      <li
+                        key={detail.itemId}
+                        className="flex flex-wrap items-center gap-1.5"
+                      >
+                        <span className="min-w-0 flex-1">
+                          {strings.sale.insufficientDetail(
+                            detail.name,
+                            formatQuantity(detail.requested),
+                            formatQuantity(detail.available),
+                            detail.baseUnit,
+                          )}
+                        </span>
+                        {mayReceiveStock && detail.available <= 0 ? (
+                          <Link
+                            href={`/stock/receive?itemId=${detail.itemId}`}
+                            className="shrink-0 font-semibold text-primary"
+                          >
+                            {strings.sale.receiveStock}
+                          </Link>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
               <p className="text-small text-muted xl:hidden">{summary}</p>
+
+              {blockedLineCount > 0 ? (
+                <p className="text-small font-semibold text-danger" role="alert">
+                  {strings.sale.fixLines(blockedLineCount)}
+                </p>
+              ) : null}
 
               <div className="flex shrink-0 items-baseline justify-between gap-2">
                 <span className="text-small font-semibold text-muted">

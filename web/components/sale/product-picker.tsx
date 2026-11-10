@@ -9,6 +9,7 @@ import { lastPriceForItem, type SaleLineValues } from "@/lib/sale";
 import {
   DEFAULT_PAGE_SIZE,
   MOBILE_PAGE_SIZE,
+  atMaxQuantity,
   clampPage,
   filterProducts,
   lastPriceLabel,
@@ -39,17 +40,23 @@ function statusFor(item: ItemListItem): "out" | "low" | null {
 function AddButton({
   item,
   line,
+  atMax,
   onAdd,
 }: {
   item: ItemListItem;
   line: SaleLineValues | undefined;
+  atMax: boolean;
   onAdd: (item: ItemListItem) => void;
 }) {
+  const outOfStock = item.balance <= 0;
   const inCart = line !== undefined;
   const quantity = line?.quantity.trim() ?? "";
-  const label = inCart
-    ? strings.sale.picker.inCart(quantity || "0")
-    : strings.sale.picker.add;
+  const label = outOfStock
+    ? strings.sale.picker.out
+    : inCart
+      ? strings.sale.picker.inCart(quantity || "0")
+      : strings.sale.picker.add;
+  const disabled = outOfStock || (inCart && atMax);
 
   return (
     <button
@@ -59,11 +66,15 @@ function AddButton({
           ? strings.sale.picker.addAnother(item.name)
           : strings.sale.picker.addToCart(item.name)
       }
+      disabled={disabled}
+      title={disabled ? strings.sale.picker.noMoreInStock : undefined}
       onClick={() => onAdd(item)}
       className={`${addButtonClass} ${
-        inCart
-          ? "border-primary/30 bg-primary-tint text-primary hover:border-primary/60"
-          : "border-primary/40 bg-card text-primary hover:bg-primary-tint"
+        disabled
+          ? "cursor-not-allowed border-line bg-page text-muted"
+          : inCart
+            ? "border-primary/30 bg-primary-tint text-primary hover:border-primary/60"
+            : "border-primary/40 bg-card text-primary hover:bg-primary-tint"
       }`}
     >
       {label}
@@ -252,6 +263,7 @@ export function ProductPicker({
                         <AddButton
                           item={item}
                           line={cartLineFor(item.id)}
+                          atMax={atMaxQuantity(cartLines, item)}
                           onAdd={onAdd}
                         />
                       </td>
@@ -310,6 +322,7 @@ export function ProductPicker({
                   <AddButton
                     item={item}
                     line={cartLineFor(item.id)}
+                    atMax={atMaxQuantity(cartLines, item)}
                     onAdd={onAdd}
                   />
                 </li>

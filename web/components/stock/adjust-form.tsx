@@ -14,12 +14,14 @@ import {
 import { formatQuantity } from "@/lib/quantity";
 import { formatQuantityMilli } from "@/lib/sale-math";
 import {
+  adjustStockLimit,
   buildAdjustPreview,
   emptyAdjustForm,
   stockUnits,
   validateAdjustValues,
   type AdjustFormValues,
 } from "@/lib/stock";
+import { insufficientStockDetails } from "@/lib/sale";
 import { strings } from "@/lib/strings";
 
 type AdjustFormProps = {
@@ -28,8 +30,10 @@ type AdjustFormProps = {
 };
 
 type ApiErrorBody = {
+  code?: unknown;
   message?: unknown;
   field?: unknown;
+  details?: unknown;
 };
 
 export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
@@ -37,6 +41,7 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
   const initial = items.find((item) => item.id === initialItemId);
   const [idempotencyKey, setIdempotencyKey] = useState(createIdempotencyKey);
   const [formError, setFormError] = useState<string | null>(null);
+  const [serverLimit, setServerLimit] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
 
   const {
@@ -59,6 +64,13 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
   const item = items.find((candidate) => candidate.id === itemId);
   const units = stockUnits(item);
   const preview = buildAdjustPreview(item, quantity, unit, direction);
+  const stockLimit = adjustStockLimit(item, quantity, unit, direction);
+
+  function clearServerLimit() {
+    // New input makes an earlier server balance stale.
+    setServerLimit(null);
+    clearErrors("quantity");
+  }
 
   const itemOptions: SearchOption[] = useMemo(
     () =>
@@ -76,6 +88,7 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
   );
 
   function handleQueryChange(value: string) {
+    clearServerLimit();
     setValue("itemQuery", value, { shouldDirty: true });
     if (value !== item?.name) {
       setValue("itemId", "", { shouldDirty: true });
@@ -85,6 +98,7 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
   }
 
   function handleSelect(option: SearchOption) {
+    clearServerLimit();
     const selected = items.find((candidate) => candidate.id === option.id);
     if (!selected) return;
     setValue("itemId", selected.id, {
@@ -134,6 +148,26 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
         const body = (await response
           .json()
           .catch(() => null)) as ApiErrorBody | null;
+
+        if (
+          response.status === 409 &&
+          body?.code === "insufficient_stock"
+        ) {
+          const detail = insufficientStockDetails(body.details)?.[0];
+          if (detail) {
+            const limit = strings.stock.adjust.onlyAvailable(
+              formatQuantity(detail.available),
+              detail.baseUnit,
+            );
+            setServerLimit(limit);
+            setError("quantity", { type: "server", message: limit });
+          } else {
+            setFormError(strings.stock.adjust.saveError);
+          }
+          router.refresh();
+          return;
+        }
+
         const message =
           typeof body?.message === "string"
             ? body.message
@@ -262,7 +296,9 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
                       type="radio"
                       value={option.value}
                       className="peer sr-only"
-                      {...register("direction")}
+                      {...register("direction", {
+                        onChange: clearServerLimit,
+                      })}
                     />
                     <span className="flex min-h-touch cursor-pointer items-center justify-center rounded-control border border-transparent text-small font-bold text-muted peer-checked:border-line peer-checked:bg-card peer-checked:text-primary peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-primary peer-focus-visible:outline-offset-2 xl:min-h-segment">
                       {option.label}
@@ -288,11 +324,13 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
                   placeholder={strings.stock.adjust.quantityPlaceholder}
                   className="mt-1.5 min-h-control w-full rounded-control border border-line bg-card px-2.5 text-body tabular-nums text-ink"
                   aria-invalid={errors.quantity ? "true" : "false"}
-                  {...register("quantity")}
+                  {...register("quantity", {
+                    onChange: clearServerLimit,
+                  })}
                 />
-                {errors.quantity?.message ? (
-                  <p className="mt-1.5 text-small text-danger">
-                    {errors.quantity.message}
+                {errors.quantity?.message || stockLimit ? (
+                  <p className="mt-1.5 text-small text-danger" role="alert">
+                    {errors.quantity?.message ?? stockLimit?.message}
                   </p>
                 ) : null}
               </div>
@@ -308,7 +346,9 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
                   id="adjust-unit"
                   className="mt-1.5 min-h-control w-full rounded-control border border-line bg-card px-2.5 text-body text-ink"
                   aria-invalid={errors.unit ? "true" : "false"}
-                  {...register("unit")}
+                  {...register("unit", {
+                    onChange: clearServerLimit,
+                  })}
                 >
                   {units.map((unitName) => (
                     <option key={unitName} value={unitName}>
@@ -362,12 +402,19 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
                   item.baseUnit,
                 )}
               </p>
-              {preview.afterMilli < 0n ? (
+              {stockLimit ? (
                 <p
-                  className="mt-2 rounded-control bg-warning-bg p-3 text-small font-semibold text-warning-text"
-                  role="status"
+                  className="mt-2 rounded-control bg-danger-tint p-3 text-small font-semibold text-danger"
+                  role="alert"
                 >
-                  {strings.stock.adjust.negative}
+                  {stockLimit.message}
+                </p>
+              ) : serverLimit ? (
+                <p
+                  className="mt-2 rounded-control bg-danger-tint p-3 text-small font-semibold text-danger"
+                  role="alert"
+                >
+                  {serverLimit}
                 </p>
               ) : null}
             </>
@@ -379,7 +426,12 @@ export function AdjustForm({ items, initialItemId }: AdjustFormProps) {
 
           <button
             type="submit"
-            disabled={isSubmitting || items.length === 0}
+            disabled={
+              isSubmitting ||
+              items.length === 0 ||
+              Boolean(stockLimit) ||
+              Boolean(serverLimit)
+            }
             className="mt-3 flex min-h-save w-full items-center justify-center rounded-control bg-primary px-4 text-small font-bold text-white disabled:opacity-60"
           >
             {isSubmitting

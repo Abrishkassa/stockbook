@@ -1,9 +1,20 @@
 export type Role = "Owner" | "Sales" | "Warehouse" | "Accountant";
 
+/** One product that does not have enough stock for the requested operation. */
+export type InsufficientStockDetail = {
+  itemId: string;
+  name: string;
+  requested: number;
+  available: number;
+  baseUnit: string;
+};
+
 export type ApiError = {
   code: string;
   message: string;
   field?: string | null;
+  /** Present on 409 insufficient_stock responses only. */
+  details?: InsufficientStockDetail[] | null;
 };
 
 export type LoginResponse = {
@@ -129,15 +140,6 @@ export type BinCardEntry = {
   documentRef?: string | null;
 };
 
-export type InvoiceWarning = {
-  code: "insufficient_stock";
-  itemId: string;
-  name: string;
-  requested: number;
-  available: number;
-  resultingBalance: number;
-};
-
 export type InvoiceCreateLine = {
   itemId: string;
   unit: string;
@@ -165,7 +167,6 @@ export type InvoiceCreateResponse = {
   receivingAccountId: string | null;
   receivingAccountName: string | null;
   paymentReference: string | null;
-  warnings: InvoiceWarning[];
   createdByUserId: string | null;
   createdByName: string | null;
   voided: boolean;

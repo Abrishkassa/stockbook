@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { InsufficientStockDetail } from "@/lib/api/types";
 import { strings } from "@/lib/strings";
 import { ApiRequestError } from "./backend";
 import { ForbiddenError, UnauthorizedError } from "./errors";
@@ -10,9 +11,15 @@ export function jsonError(
   code: string,
   message: string,
   field?: string | null,
+  details?: InsufficientStockDetail[] | null,
 ): NextResponse {
   return NextResponse.json(
-    { code, message, field: field ?? null },
+    {
+      code,
+      message,
+      field: field ?? null,
+      ...(details ? { details } : {}),
+    },
     { status, headers: NO_STORE },
   );
 }
@@ -32,7 +39,13 @@ export function routeErrorResponse(error: unknown): NextResponse {
   }
 
   if (error instanceof ApiRequestError) {
-    return jsonError(error.status, error.code, error.message, error.field);
+    return jsonError(
+      error.status,
+      error.code,
+      error.message,
+      error.field,
+      error.details,
+    );
   }
 
   return jsonError(

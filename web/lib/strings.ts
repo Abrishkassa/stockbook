@@ -75,7 +75,8 @@ export const strings = {
       add: "Add",
       inCart: (count: string) => `In cart: ${count} +`,
       low: "Low",
-      out: "Out",
+      out: "Out of stock",
+      noMoreInStock: "No more in stock",
       empty: "No products match.",
       emptyHint: "Try another name, code or unit.",
       noItems: "No products to sell yet.",
@@ -96,7 +97,26 @@ export const strings = {
     cartHint: "Tab moves quantity → price → next line",
     quantityNeeded: (count: number) =>
       `Enter a quantity on ${count} ${count === 1 ? "line" : "lines"} to save.`,
-    belowZero: "below zero",
+    fixLines: (count: number) =>
+      `Fix ${count} ${count === 1 ? "line" : "lines"} to save.`,
+    outOfStock: "Out of stock",
+    receiveStock: "Receive stock",
+    onlyAvailable: (quantity: string, unit: string) =>
+      `Only ${quantity} ${unit} available`,
+    onlyAvailableInUnit: (
+      quantity: string,
+      unit: string,
+      otherQuantity: string,
+      otherUnit: string,
+    ) => `Only ${quantity} ${unit} available (${otherQuantity} ${otherUnit})`,
+    insufficientDetail: (
+      name: string,
+      requested: string,
+      available: string,
+      unit: string,
+    ) =>
+      `${name}: ${requested} ${unit} requested, ${available} ${unit} available.`,
+    notEnoughStock: "Not enough stock to save this sale.",
     leftInStock: (quantity: string, unit: string) =>
       `left: ${quantity} ${unit}`,
     cartEmpty: "No products yet. Pick from the list.",
@@ -150,7 +170,6 @@ export const strings = {
     lineTotal: "Line total",
     stockLeft: (quantity: string, unit: string) =>
       `Stock left after sale: ${quantity} ${unit}`,
-    stockBelowZero: "Stock would go below zero. The sale will still be saved.",
     summary: "Summary",
     saleType: "Sale type",
     total: "Total",
@@ -162,16 +181,6 @@ export const strings = {
     noItemsTitle: "No products to sell",
     noItemsBody: "Add a product first, then come back to record a sale.",
     saved: "Sale saved",
-    savedWithWarning: "The sale was saved with a stock warning.",
-    baseUnits: "base units",
-    savedWarning: (
-      name: string,
-      requested: string,
-      available: string,
-      resulting: string,
-      unit: string,
-    ) =>
-      `${name}: requested ${requested} ${unit}, ${available} ${unit} available; stock is now ${resulting} ${unit}.`,
     summaryCash: (total: string, lines: string) =>
       `Cash sale: ${total}, ${lines}.`,
     summaryCredit: (customer: string, total: string, lines: string) =>
@@ -413,7 +422,8 @@ export const strings = {
         `Stock now ${now} ${unit}, after ${after} ${unit}.`,
       previewPending:
         "Choose a product and enter a quantity to see the new balance.",
-      negative: "This will make stock negative. Check the count and unit.",
+      onlyAvailable: (quantity: string, unit: string) =>
+        `Only ${quantity} ${unit} available`,
       save: "Save adjustment",
       saving: "Saving adjustment...",
       saved: (item: string) => `Stock adjusted for ${item}.`,

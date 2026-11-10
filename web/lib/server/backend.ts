@@ -1,4 +1,4 @@
-import type { ApiError } from "@/lib/api/types";
+import type { ApiError, InsufficientStockDetail } from "@/lib/api/types";
 import { strings } from "@/lib/strings";
 import { UnauthorizedError } from "./errors";
 
@@ -12,6 +12,7 @@ export class ApiRequestError extends Error {
     public readonly code: string,
     message: string,
     public readonly field?: string | null,
+    public readonly details?: InsufficientStockDetail[] | null,
   ) {
     super(message);
     this.name = "ApiRequestError";
@@ -26,6 +27,7 @@ async function readApiError(response: Response): Promise<ApiError> {
         code: body.code,
         message: body.message,
         field: body.field ?? null,
+        details: Array.isArray(body.details) ? body.details : null,
       };
     }
   } catch {
@@ -75,6 +77,7 @@ export async function backendFetch<T>(
       error.code,
       error.message,
       error.field,
+      error.details,
     );
   }
 

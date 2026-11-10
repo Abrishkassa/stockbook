@@ -34,7 +34,6 @@ const created = {
   number: "INV-0001",
   type: "Credit",
   total: 1300,
-  warnings: [],
   createdByUserId: "44444444-4444-4444-8444-444444444444",
   createdByName: "Dev Owner",
   voided: false,
@@ -184,6 +183,37 @@ describe("POST /api/invoices", () => {
       field: "receivingAccountId",
     });
     expect(mocks.authedFetch).not.toHaveBeenCalled();
+  });
+
+  it("passes insufficient-stock details through for the sale form", async () => {
+    const details = [
+      {
+        itemId: ITEM_ID,
+        name: "Cement 50kg",
+        requested: 3,
+        available: 2,
+        baseUnit: "bag",
+      },
+    ];
+    mocks.authedFetch.mockRejectedValueOnce(
+      new ApiRequestError(
+        409,
+        "insufficient_stock",
+        "Not enough stock to save this sale.",
+        null,
+        details,
+      ),
+    );
+
+    const response = await POST(request(creditBody));
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toEqual({
+      code: "insufficient_stock",
+      message: "Not enough stock to save this sale.",
+      field: null,
+      details,
+    });
   });
 
   it("passes a backend idempotency conflict through unchanged", async () => {
