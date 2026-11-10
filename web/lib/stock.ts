@@ -3,6 +3,7 @@ import { formatQuantity } from "./quantity";
 import { factorForUnit, unitsForItem } from "./sale";
 import {
   baseQuantityMilli,
+  formatQuantityMilli,
   parseBalance,
   parseFactor,
   parseQuantity,
@@ -374,6 +375,37 @@ export function emptyAdjustForm(initial?: ItemListItem): AdjustFormValues {
   };
 }
 
+export type AdjustStockLimit = {
+  availableMilli: bigint;
+  message: string;
+};
+
+/** A removal larger than the current balance, with the inline "Only X available" copy. */
+export function adjustStockLimit(
+  item: ItemListItem | undefined,
+  quantity: string,
+  unit: string,
+  direction: AdjustDirection,
+): AdjustStockLimit | null {
+  if (!item || direction !== "remove") return null;
+
+  const balance = parseBalance(item.balance);
+  const factor = factorForUnit(item, unit);
+  const requested =
+    factor === null ? null : baseQuantityMilli(quantity, factor);
+  if (balance === null || requested === null || requested <= balance) {
+    return null;
+  }
+
+  return {
+    availableMilli: balance,
+    message: strings.stock.adjust.onlyAvailable(
+      formatQuantityMilli(balance),
+      item.baseUnit,
+    ),
+  };
+}
+
 export function validateAdjustValues(
   values: AdjustFormValues,
   items: ItemListItem[],
@@ -405,6 +437,11 @@ export function validateAdjustValues(
       path: "quantity",
       message: strings.stock.adjust.validation.quantityPositive,
     });
+  } else {
+    const limit = adjustStockLimit(item, values.quantity, values.unit, values.direction);
+    if (limit) {
+      issues.push({ path: "quantity", message: limit.message });
+    }
   }
 
   const reason = values.reason.trim();
@@ -446,12 +483,14 @@ export function buildAdjustPreview(
     return null;
   }
 
+  const afterMilli =
+    direction === "remove"
+      ? nowMilli - changedMilli
+      : nowMilli + changedMilli;
+
   return {
     nowMilli,
-    afterMilli:
-      direction === "remove"
-        ? nowMilli - changedMilli
-        : nowMilli + changedMilli,
+    afterMilli: afterMilli < 0n ? 0n : afterMilli,
   };
 }
 

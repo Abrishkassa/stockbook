@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PrintButton } from "@/components/invoice/print-button";
-import { SavedSaleBanner } from "@/components/invoice/saved-sale-banner";
 import { VoidInvoicePanel } from "@/components/invoice/void-invoice-panel";
 import { StatusPill } from "@/components/status-pill";
 import { PageHeader } from "@/components/ui/page-header";
@@ -48,8 +47,6 @@ export default async function InvoicePage({ params }: InvoicePageProps) {
 
   return (
     <div className="space-y-3 print:space-y-0">
-      <SavedSaleBanner invoiceId={invoice.id} />
-
       <PageHeader
         className="print:hidden"
         title={invoice.number}

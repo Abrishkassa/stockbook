@@ -1,5 +1,6 @@
 import type {
   CustomerSummary,
+  InsufficientStockDetail,
   InvoicePaymentMethod,
   ItemListItem,
   LastPrice,
@@ -14,8 +15,11 @@ import {
 import { strings } from "./strings";
 import {
   baseQuantityMilli,
+  divideRoundAwayFromZero,
+  formatQuantityMilli,
   lineTotalCents,
   parseBalance,
+  parseFactor,
   parseQuantity,
   parseUnitPrice,
   stockLeftMilli,
@@ -311,18 +315,78 @@ export type SaleLinePreview = {
   stockLeftMilli: bigint | null;
 };
 
-export type SaleStockWarning = {
+export type SaleStockLimit = {
   item: ItemListItem;
   requestedBaseMilli: bigint;
+  availableBaseMilli: bigint;
+  lineIndexes: number[];
 };
 
 export type SalePreview = {
   lines: SaleLinePreview[];
   totalCents: bigint;
   requestedByItem: Map<string, bigint>;
-  stockWarnings: SaleStockWarning[];
+  stockLimits: SaleStockLimit[];
+  /** Cart line indexes that ask for more than the product's balance. */
+  stockLimitLines: number[];
   completeLines: number;
 };
+
+/** A 409 insufficient_stock body wrapped in a typed array, or null if malformed. */
+export function insufficientStockDetails(
+  value: unknown,
+): InsufficientStockDetail[] | null {
+  if (!Array.isArray(value)) return null;
+
+  const details = value.filter((entry): entry is InsufficientStockDetail => {
+    if (!entry || typeof entry !== "object") return false;
+    const detail = entry as Partial<InsufficientStockDetail>;
+    return (
+      typeof detail.itemId === "string" &&
+      typeof detail.name === "string" &&
+      typeof detail.requested === "number" &&
+      Number.isFinite(detail.requested) &&
+      typeof detail.available === "number" &&
+      Number.isFinite(detail.available) &&
+      typeof detail.baseUnit === "string"
+    );
+  });
+
+  return details.length > 0 ? details : null;
+}
+
+/**
+ * The one-line blocking message for a cart line. The example copy is
+ * "Only 138 kg available (2.76 bag)".
+ */
+export function stockLimitMessage(
+  item: ItemListItem,
+  availableBaseMilli: bigint,
+  unit: string,
+): string {
+  if (availableBaseMilli <= 0n) return strings.sale.outOfStock;
+
+  const baseQuantity = formatQuantityMilli(availableBaseMilli);
+  const sameUnit =
+    unit.trim().toLocaleLowerCase() === item.baseUnit.trim().toLocaleLowerCase();
+  const factor = factorForUnit(item, unit);
+  const factorScaled = factor === null ? null : parseFactor(factor);
+
+  if (sameUnit || factorScaled === null) {
+    return strings.sale.onlyAvailable(baseQuantity, item.baseUnit);
+  }
+
+  const inUnit = divideRoundAwayFromZero(
+    availableBaseMilli * 1_000_000n,
+    factorScaled,
+  );
+  return strings.sale.onlyAvailableInUnit(
+    baseQuantity,
+    item.baseUnit,
+    formatQuantityMilli(inUnit),
+    unit,
+  );
+}
 
 /**
  * Build every client-side number from the form. None of this is sent to the server;
@@ -378,21 +442,33 @@ export function buildSalePreview(
     preview.stockLeftMilli = stockLeftMilli(item.balance, requested, factor);
   });
 
-  const stockWarnings: SaleStockWarning[] = [];
+  const stockLimits: SaleStockLimit[] = [];
   requestedByItem.forEach((requested, itemId) => {
     const item = itemById.get(itemId);
     if (!item) return;
     const balance = parseBalance(item.balance);
-    if (balance !== null && balance - requested < 0n) {
-      stockWarnings.push({ item, requestedBaseMilli: requested });
-    }
+    if (balance === null || requested <= balance) return;
+
+    stockLimits.push({
+      item,
+      requestedBaseMilli: requested,
+      availableBaseMilli: balance,
+      lineIndexes: values.lines.flatMap((line, index) =>
+        line.itemId === itemId ? [index] : [],
+      ),
+    });
   });
+
+  const stockLimitLines = stockLimits
+    .flatMap((limit) => limit.lineIndexes)
+    .sort((left, right) => left - right);
 
   return {
     lines: previews,
     totalCents,
     requestedByItem,
-    stockWarnings,
+    stockLimits,
+    stockLimitLines,
     completeLines,
   };
 }

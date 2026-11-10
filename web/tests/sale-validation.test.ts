@@ -3,6 +3,8 @@ import type { CustomerSummary, ItemListItem } from "../lib/api/types";
 import {
   buildSalePreview,
   factorForUnit,
+  insufficientStockDetails,
+  stockLimitMessage,
   unitsForItem,
   validateSaleValues,
   type SaleFormValues,
@@ -252,10 +254,11 @@ describe("buildSalePreview", () => {
       35_500n,
       35_500n,
     ]);
-    expect(preview.stockWarnings).toEqual([]);
+    expect(preview.stockLimits).toEqual([]);
+    expect(preview.stockLimitLines).toEqual([]);
   });
 
-  it("converts selling units and warns when stock goes below zero", () => {
+  it("blocks a sale that asks for more than the base-unit balance", () => {
     const preview = buildSalePreview(
       values({ lines: [cementLine({ quantity: "40" })] }),
       [cement],
@@ -263,9 +266,56 @@ describe("buildSalePreview", () => {
 
     expect(preview.requestedByItem.get(cement.id)).toBe(2_000_000n);
     expect(preview.lines[0]?.stockLeftMilli).toBe(-3000n);
-    expect(preview.stockWarnings).toEqual([
-      { item: cement, requestedBaseMilli: 2_000_000n },
+    expect(preview.stockLimits).toEqual([
+      {
+        item: cement,
+        requestedBaseMilli: 2_000_000n,
+        availableBaseMilli: 1_850_000n,
+        lineIndexes: [0],
+      },
     ]);
+    expect(preview.stockLimitLines).toEqual([0]);
+    expect(stockLimitMessage(cement, 1_850_000n, "bag")).toBe(
+      "Only 1,850 kg available (37 bag)",
+    );
+  });
+
+  it("sums the same product across lines in base units", () => {
+    const preview = buildSalePreview(
+      values({
+        lines: [
+          cementLine({ quantity: "20" }),
+          cementLine({ quantity: "20", unitPrice: "600" }),
+        ],
+      }),
+      [cement],
+    );
+
+    expect(preview.requestedByItem.get(cement.id)).toBe(2_000_000n);
+    expect(preview.stockLimits).toHaveLength(1);
+    expect(preview.stockLimits[0]?.requestedBaseMilli).toBe(2_000_000n);
+    expect(preview.stockLimitLines).toEqual([0, 1]);
+  });
+
+  it("allows exactly the available balance", () => {
+    const preview = buildSalePreview(
+      values({ lines: [cementLine({ quantity: "37" })] }),
+      [cement],
+    );
+
+    expect(preview.requestedByItem.get(cement.id)).toBe(1_850_000n);
+    expect(preview.stockLimits).toEqual([]);
+    expect(preview.stockLimitLines).toEqual([]);
+  });
+
+  it("formats the available base and selling-unit quantities", () => {
+    expect(stockLimitMessage(cement, 138_000n, "bag")).toBe(
+      "Only 138 kg available (2.76 bag)",
+    );
+    expect(stockLimitMessage(cement, 138_000n, "kg")).toBe(
+      "Only 138 kg available",
+    );
+    expect(stockLimitMessage(cement, 0n, "bag")).toBe("Out of stock");
   });
 
   it("handles a fractional selling-unit factor", () => {
@@ -279,7 +329,23 @@ describe("buildSalePreview", () => {
     expect(preview.requestedByItem.get(tiles.id)).toBe(4320n);
     expect(preview.lines[0]?.stockLeftMilli).toBe(56_444n);
     expect(preview.totalCents).toBe(360_000n);
-    expect(preview.stockWarnings).toEqual([]);
+    expect(preview.stockLimits).toEqual([]);
+  });
+
+  it("keeps only complete 409 details", () => {
+    const detail = {
+      itemId: cement.id,
+      name: cement.name,
+      requested: 40,
+      available: 37,
+      baseUnit: "bag",
+    };
+
+    expect(insufficientStockDetails([detail, { itemId: "bad" }])).toEqual([
+      detail,
+    ]);
+    expect(insufficientStockDetails([{ itemId: "bad" }])).toBeNull();
+    expect(insufficientStockDetails(null)).toBeNull();
   });
 
   it("does not mark incomplete lines as complete", () => {

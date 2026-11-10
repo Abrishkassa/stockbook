@@ -5,6 +5,8 @@ import {
   MAX_PAGE_SIZE,
   MIN_PAGE_SIZE,
   addItemToCart,
+  atMaxQuantity,
+  canReceiveStock,
   cartEnterTarget,
   defaultUnitForItem,
   filterProducts,
@@ -17,8 +19,8 @@ import {
   quantityInputValue,
   quantityIsValid,
   quantityNeededMessage,
+  requestedBaseMilliForItem,
   saleSaveDisabled,
-  stockBelowZero,
 } from "../lib/sale-picker";
 import type { SaleLineValues } from "../lib/sale";
 
@@ -186,10 +188,67 @@ describe("add to cart", () => {
     expect(lines[0]?.quantity).toBe("2.5");
   });
 
-  it("allows an out-of-stock product to be added", () => {
+  it("does not add an out-of-stock product", () => {
     const lines = addItemToCart([], item({ balance: 0 }), []);
+    expect(lines).toEqual([]);
+  });
+
+  it("adds a low-balance product so another unit or unit can be chosen", () => {
+    const lines = addItemToCart([], item({ balance: 30 }), []);
     expect(lines).toHaveLength(1);
-    expect(lines[0]?.unitPrice).toBe("");
+    expect(lines[0]?.quantity).toBe("");
+    expect(lines[0]?.unit).toBe("bag");
+  });
+
+  it("sums every line for one product in base units", () => {
+    const lines: SaleLineValues[] = [
+      {
+        itemId: "item-cement",
+        itemQuery: "Cement 50kg",
+        unit: "bag",
+        quantity: "2",
+        unitPrice: "700",
+      },
+      {
+        itemId: "item-cement",
+        itemQuery: "Cement 50kg",
+        unit: "kg",
+        quantity: "30",
+        unitPrice: "15",
+      },
+    ];
+
+    expect(requestedBaseMilliForItem(lines, item())).toBe(130_000n);
+  });
+
+  it("stops In cart + before the next full unit would exceed stock", () => {
+    const line = (quantity: string): SaleLineValues[] => [
+      {
+        itemId: "item-cement",
+        itemQuery: "Cement 50kg",
+        unit: "bag",
+        quantity,
+        unitPrice: "700",
+      },
+    ];
+
+    expect(atMaxQuantity(line("36"), item())).toBe(false);
+    expect(atMaxQuantity(line("37"), item())).toBe(true);
+    expect(atMaxQuantity([], item())).toBe(false);
+    expect(atMaxQuantity([], item({ balance: 30 }))).toBe(true);
+    expect(atMaxQuantity([], item({ balance: 0 }))).toBe(true);
+
+    const blankLine = line("");
+    expect(atMaxQuantity(blankLine, item())).toBe(false);
+    expect(atMaxQuantity(blankLine, item({ balance: 30 }))).toBe(true);
+  });
+
+  it("shows the receive link only to Owner and Warehouse", () => {
+    expect(canReceiveStock("Owner")).toBe(true);
+    expect(canReceiveStock("Warehouse")).toBe(true);
+    expect(canReceiveStock("Sales")).toBe(false);
+    expect(canReceiveStock("Accountant")).toBe(false);
+    expect(canReceiveStock(null)).toBe(false);
   });
 
   it("does not paste a last price from a different unit", () => {
@@ -237,6 +296,8 @@ describe("cart quantity rules", () => {
       itemCount: 1,
       lastPriceLoading: false,
       invalidQuantityLines: 0,
+      stockLimitLines: 0,
+      serverShortageCount: 0,
     };
 
     expect(saleSaveDisabled(ready)).toBe(false);
@@ -247,6 +308,8 @@ describe("cart quantity rules", () => {
     expect(saleSaveDisabled({ ...ready, isSubmitting: true })).toBe(true);
     expect(saleSaveDisabled({ ...ready, saved: true })).toBe(true);
     expect(saleSaveDisabled({ ...ready, itemCount: 0 })).toBe(true);
+    expect(saleSaveDisabled({ ...ready, stockLimitLines: 1 })).toBe(true);
+    expect(saleSaveDisabled({ ...ready, serverShortageCount: 1 })).toBe(true);
   });
 
   it("moves Enter from quantity to price and on to the next quantity", () => {
@@ -262,10 +325,18 @@ describe("cart quantity rules", () => {
     expect(cartEnterTarget("quantity", 4, 2)).toBeNull();
   });
 
-  it("flags stock below zero only for a negative preview", () => {
-    expect(stockBelowZero(-1n)).toBe(true);
-    expect(stockBelowZero(0n)).toBe(false);
-    expect(stockBelowZero(1000n)).toBe(false);
-    expect(stockBelowZero(null)).toBe(false);
+  it("blocks the add button at max and when out of stock", () => {
+    const atMaxLine = [
+      {
+        itemId: "item-cement",
+        itemQuery: "Cement 50kg",
+        unit: "bag",
+        quantity: "37",
+        unitPrice: "700",
+      },
+    ];
+
+    expect(atMaxQuantity(atMaxLine, item())).toBe(true);
+    expect(addItemToCart(atMaxLine, item(), [])).toEqual(atMaxLine);
   });
 });

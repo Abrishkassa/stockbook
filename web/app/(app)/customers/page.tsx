@@ -31,6 +31,7 @@ export default async function CustomersPage() {
       canOpenLedger={
         user.role === ROLES.owner || user.role === ROLES.accountant
       }
+      canCreate={user.role === ROLES.owner || user.role === ROLES.sales}
     />
   );
 }

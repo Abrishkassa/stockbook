@@ -1,12 +1,18 @@
-import type { ItemListItem, LastPrice } from "@/lib/api/types";
+import type { ItemListItem, LastPrice, Role } from "@/lib/api/types";
 import { formatEtbAmount } from "./money";
+import { ROLES } from "./roles";
 import {
+  factorForUnit,
   lastPriceForItem,
   priceInputValue,
   unitForLastPrice,
   type SaleLineValues,
 } from "./sale";
-import { parseQuantity } from "./sale-math";
+import {
+  baseQuantityMilli,
+  parseBalance,
+  parseQuantity,
+} from "./sale-math";
 import { TABLE_ROW_HEIGHT } from "./pagination";
 import { strings } from "./strings";
 
@@ -91,6 +97,57 @@ export function quantityIsValid(value: string): boolean {
   return parsed !== null && parsed > 0n;
 }
 
+/** Total requested base quantity for one product across all of its cart lines. */
+export function requestedBaseMilliForItem(
+  lines: readonly SaleLineValues[],
+  item: ItemListItem,
+): bigint | null {
+  let total = 0n;
+
+  for (const line of lines) {
+    if (line.itemId !== item.id) continue;
+    // A freshly added line starts empty; it counts as zero so "In cart +"
+    // can still tell whether the next full unit fits.
+    if (line.quantity.trim() === "") continue;
+    const factor = factorForUnit(item, line.unit);
+    if (factor === null) return null;
+    const base = baseQuantityMilli(line.quantity, factor);
+    if (base === null) return null;
+    total += base;
+  }
+
+  return total;
+}
+
+/**
+ * True when one more press of "In cart +" would exceed the product balance.
+ * The press adds one of the line's current unit, so a 30 kg balance with a
+ * 50 kg bag is already at the maximum.
+ */
+export function atMaxQuantity(
+  lines: readonly SaleLineValues[],
+  item: ItemListItem,
+): boolean {
+  const balance = parseBalance(item.balance);
+  if (balance === null || balance <= 0n) return true;
+
+  const requested = requestedBaseMilliForItem(lines, item);
+  if (requested === null) return false;
+
+  const existing = lines.find((line) => line.itemId === item.id);
+  const unit = existing?.unit || defaultUnitForItem(item);
+  const factor = factorForUnit(item, unit);
+  if (factor === null) return false;
+
+  const step = baseQuantityMilli("1", factor);
+  return step === null || requested + step > balance;
+}
+
+/** Owner and Warehouse may top up stock; Sales must never see the link. */
+export function canReceiveStock(role: Role | null | undefined): boolean {
+  return role === ROLES.owner || role === ROLES.warehouse;
+}
+
 export function invalidQuantityLineCount(
   lines: readonly Pick<SaleLineValues, "quantity">[],
 ): number {
@@ -107,6 +164,8 @@ export type SaleSaveState = {
   itemCount: number;
   lastPriceLoading: boolean;
   invalidQuantityLines: number;
+  stockLimitLines: number;
+  serverShortageCount: number;
 };
 
 export function saleSaveDisabled({
@@ -115,13 +174,17 @@ export function saleSaveDisabled({
   itemCount,
   lastPriceLoading,
   invalidQuantityLines,
+  stockLimitLines,
+  serverShortageCount,
 }: SaleSaveState): boolean {
   return (
     isSubmitting ||
     saved ||
     itemCount === 0 ||
     lastPriceLoading ||
-    invalidQuantityLines > 0
+    invalidQuantityLines > 0 ||
+    stockLimitLines > 0 ||
+    serverShortageCount > 0
   );
 }
 
@@ -145,16 +208,6 @@ export function cartEnterTarget(
     : null;
 }
 
-export function stockBelowZero(
-  stockLeftMilli: bigint | null | undefined,
-): boolean {
-  return (
-    stockLeftMilli !== null &&
-    stockLeftMilli !== undefined &&
-    stockLeftMilli < 0n
-  );
-}
-
 /**
  * Add a product to the cart. One line per product: a second press increments the
  * quantity. New lines start empty so the quantity is always a deliberate entry.
@@ -167,6 +220,9 @@ export function addItemToCart(
   lastPrices: readonly LastPrice[],
 ): SaleLineValues[] {
   const existingIndex = lines.findIndex((line) => line.itemId === item.id);
+
+  if (item.balance <= 0) return [...lines];
+  if (existingIndex >= 0 && atMaxQuantity(lines, item)) return [...lines];
 
   if (existingIndex >= 0) {
     return lines.map((line, index) =>

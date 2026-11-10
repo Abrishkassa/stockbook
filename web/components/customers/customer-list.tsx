@@ -10,6 +10,7 @@ import { strings } from "@/lib/strings";
 type CustomerListProps = {
   customers: CustomerSummary[];
   canOpenLedger: boolean;
+  canCreate: boolean;
 };
 
 const rowActionClass =
@@ -141,6 +142,7 @@ function customerColumns(
 export function CustomerList({
   customers,
   canOpenLedger,
+  canCreate,
 }: CustomerListProps) {
   const columns = customerColumns(canOpenLedger);
 
@@ -151,6 +153,16 @@ export function CustomerList({
         hint={`${strings.customers.subtitle} · ${strings.customers.count(
           customers.length,
         )}`}
+        actions={
+          canCreate ? (
+            <Link
+              href="/customers/new"
+              className="inline-flex min-h-save items-center rounded-control bg-primary px-3 text-small font-bold text-white"
+            >
+              {strings.customers.add}
+            </Link>
+          ) : undefined
+        }
       />
 
       {customers.length === 0 ? (
@@ -161,6 +173,14 @@ export function CustomerList({
           <p className="mt-1 max-w-prose text-small text-muted">
             {strings.customers.emptyBody}
           </p>
+          {canCreate ? (
+            <Link
+              href="/customers/new"
+              className="mt-3 inline-flex min-h-control items-center rounded-control bg-primary px-3 text-small font-bold text-white"
+            >
+              {strings.customers.add}
+            </Link>
+          ) : null}
         </section>
       ) : (
         <DataTable

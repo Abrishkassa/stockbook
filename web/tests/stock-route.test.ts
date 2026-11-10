@@ -288,6 +288,46 @@ describe("stock movement routes", () => {
     });
   });
 
+  it("passes an over-removal conflict and its details through", async () => {
+    const details = [
+      {
+        itemId: ITEM_ID,
+        name: "Cement 50kg",
+        requested: 11,
+        available: 10,
+        baseUnit: "kg",
+      },
+    ];
+    mocks.authedFetch.mockRejectedValueOnce(
+      new ApiRequestError(
+        409,
+        "insufficient_stock",
+        "That adjustment would put stock below zero.",
+        null,
+        details,
+      ),
+    );
+
+    const response = await adjustStock(
+      request(
+        "/api/stock/adjust",
+        {
+          itemId: ITEM_ID,
+          quantity: -11,
+          unit: "kg",
+          reason: "damage",
+        },
+        "key-short",
+      ),
+    );
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({
+      code: "insufficient_stock",
+      details,
+    });
+  });
+
   it("passes an idempotency conflict through with the same key", async () => {
     mocks.authedFetch.mockRejectedValueOnce(
       new ApiRequestError(

@@ -26,9 +26,6 @@ public record CreateInvoiceRequest(
 
 public record VoidRequest(string Reason);
 
-public record InvoiceWarning(
-    string Code, Guid ItemId, string Name, decimal Requested, decimal Available, decimal ResultingBalance);
-
 [Authorize(Roles = Roles.OwnerSalesAccountant)]
 [ApiController]
 [Route("api/invoices")]
@@ -48,7 +45,7 @@ public class InvoicesController : ControllerBase
 
     /// <summary>
     /// Creates a cash or credit invoice and one stock movement per line, atomically.
-    /// Insufficient stock does NOT block the sale; it comes back as a warning.
+    /// Insufficient stock blocks the sale with a 409 and leaves nothing written.
     /// An Idempotency-Key header makes a retry return the original invoice instead of
     /// creating a second one.
     /// </summary>
@@ -148,6 +145,7 @@ public class InvoicesController : ControllerBase
         // Every statement below runs inside this transaction. Anything that throws or
         // returns without CommitAsync leaves no invoice, no movements and no number use.
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        var businessId = _tenant.BusinessId;
 
         if (req.CustomerId is not null)
         {
@@ -160,7 +158,32 @@ public class InvoicesController : ControllerBase
                     "customerId");
         }
 
-        var itemIds = req.Lines.Select(l => l.ItemId).Distinct().ToList();
+        // Lock every affected item before reading its balance. Sorting the ids gives
+        // simultaneous invoices a consistent lock order, so two products sold on
+        // crossing lines cannot deadlock.
+        var itemIds = req.Lines.Select(l => l.ItemId).Distinct().OrderBy(id => id).ToList();
+        await _db.Database.ExecuteSqlInterpolatedAsync($"""
+            SELECT "Id" FROM "Items"
+            WHERE "BusinessId" = {businessId} AND "Id" = ANY({itemIds.ToArray()})
+            ORDER BY "Id"
+            FOR UPDATE
+            """, ct);
+
+        // A concurrent retry can finish while this request waits for the row locks.
+        // Re-check the key after the wait so a completed sale is replayed, not rejected
+        // as a second oversell.
+        if (idempotencyKey is not null)
+        {
+            var existing = await _idempotency.FindAsync(
+                IdempotencyOperations.InvoiceCreate, idempotencyKey, ct);
+            if (existing is not null)
+            {
+                if (existing.RequestHash != requestHash)
+                    return IdempotencyKeyReused();
+                return Replay(existing);
+            }
+        }
+
         var items = await _db.Items.Where(i => itemIds.Contains(i.Id))
             .ToDictionaryAsync(i => i.Id, ct);
 
@@ -183,30 +206,30 @@ public class InvoicesController : ControllerBase
             return ApiErrorResults.BadRequest("validation_error", ex.Message, "lines");
         }
 
-        // ---- insufficient stock is a warning, not a blocker ----
+        // ---- insufficient stock blocks the whole invoice, per item across all lines ----
         var onHand = await _db.StockMovements
             .Where(m => itemIds.Contains(m.ItemId))
             .GroupBy(m => m.ItemId)
             .Select(g => new { ItemId = g.Key, Balance = g.Sum(m => m.Quantity) })
             .ToDictionaryAsync(x => x.ItemId, x => x.Balance, ct);
 
-        var warnings = new List<InvoiceWarning>();
-        foreach (var group in lines.GroupBy(l => l.ItemId))
+        var shortages = new List<InsufficientStockDetail>();
+        foreach (var group in lines.GroupBy(l => l.ItemId).OrderBy(g => g.Key))
         {
             onHand.TryGetValue(group.Key, out var available);
             var requested = group.Sum(l => l.BaseQuantity);
-            var resulting = available - requested;
-            if (resulting < 0)
-            {
-                warnings.Add(new InvoiceWarning(
-                    "insufficient_stock", group.Key, items[group.Key].Name,
-                    requested, available, resulting));
-            }
+            if (requested <= available) continue;
+
+            var item = items[group.Key];
+            shortages.Add(new InsufficientStockDetail(
+                item.Id, item.Name, requested, available, item.BaseUnit));
         }
 
-        // ---- claim the invoice number (row lock serialises simultaneous requests) ----
-        var businessId = _tenant.BusinessId;
+        if (shortages.Count > 0)
+            return InsufficientStock.Result(
+                shortages, "Not enough stock to save this sale.");
 
+        // ---- claim the invoice number (row lock serialises simultaneous requests) ----
         await _db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO "InvoiceSequences" ("BusinessId", "LastNumber")
             VALUES ({businessId}, 0)
@@ -265,7 +288,6 @@ public class InvoicesController : ControllerBase
             receivingAccountId = receivingAccount?.Id,
             receivingAccountName = receivingAccount?.Name,
             paymentReference,
-            warnings,
             createdByUserId = currentUserId,
             createdByName,
             voided = false

@@ -9,7 +9,7 @@ import { requireSession } from "@/lib/server/session";
 // API calls: /api/auth/me, GET /api/items, GET /api/customers, GET /api/accounts,
 // GET /api/items/last-prices.
 export default async function SalePage() {
-  const { token } = await requireSession(OWNER_SALES);
+  const { token, user } = await requireSession(OWNER_SALES);
   const [items, customers, lastPrices, accounts] = await Promise.all([
     getItems(token),
     getCustomers(token),
@@ -24,6 +24,7 @@ export default async function SalePage() {
       customers={customers}
       initialLastPrices={lastPrices}
       accounts={accounts}
+      role={user.role}
     />
   );
 }

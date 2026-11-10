@@ -1,6 +1,17 @@
 namespace Stockbook.IntegrationTests;
 
-public record ErrorResponse(string Code, string Message, string? Field = null);
+public record InsufficientStockDetailDto(
+    Guid ItemId,
+    string Name,
+    decimal Requested,
+    decimal Available,
+    string BaseUnit);
+
+public record ErrorResponse(
+    string Code,
+    string Message,
+    string? Field = null,
+    List<InsufficientStockDetailDto>? Details = null);
 
 public record LoginResponse(
     string Token,
@@ -65,20 +76,11 @@ public record ReceivingAccountDto(
     string Type,
     bool IsActive);
 
-public record InvoiceWarningDto(
-    string Code,
-    Guid ItemId,
-    string Name,
-    decimal Requested,
-    decimal Available,
-    decimal ResultingBalance);
-
 public record InvoiceCreateDto(
     Guid Id,
     string Number,
     string Type,
     decimal Total,
-    List<InvoiceWarningDto> Warnings,
     Guid CreatedByUserId,
     string? CreatedByName,
     bool Voided,

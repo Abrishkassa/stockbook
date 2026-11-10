@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ItemListItem } from "../lib/api/types";
 import {
+  adjustStockLimit,
   binCardTypeLabel,
   buildAdjustPreview,
   buildReceivePreview,
@@ -235,7 +236,7 @@ describe("receive and adjust validation", () => {
     expect(preview?.afterMilli).toBe(1_700_000n);
   });
 
-  it("requires a reason and warns when the adjustment goes below zero", () => {
+  it("requires a reason and blocks removing more than the balance", () => {
     const missingReason = validateAdjustValues(
       {
         ...emptyAdjustForm(cement),
@@ -252,8 +253,32 @@ describe("receive and adjust validation", () => {
       });
     }
 
+    const tooMany = validateAdjustValues(
+      {
+        ...emptyAdjustForm(cement),
+        direction: "remove",
+        quantity: "40",
+        unit: "bag",
+        reason: "damaged",
+      },
+      [cement],
+    );
+    expect(tooMany.ok).toBe(false);
+    if (!tooMany.ok) {
+      expect(tooMany.issues).toContainEqual({
+        path: "quantity",
+        message: "Only 1,850 kg available",
+      });
+    }
+
+    const limit = adjustStockLimit(cement, "40", "bag", "remove");
+    expect(limit?.availableMilli).toBe(1_850_000n);
+    expect(limit?.message).toBe("Only 1,850 kg available");
+    expect(adjustStockLimit(cement, "37", "bag", "remove")).toBeNull();
+    expect(adjustStockLimit(cement, "40", "bag", "add")).toBeNull();
+
     const preview = buildAdjustPreview(cement, "40", "bag", "remove");
-    expect(preview?.afterMilli).toBe(-150_000n);
+    expect(preview?.afterMilli).toBe(0n);
   });
 
   it("handles a fractional selling-unit factor exactly", () => {
