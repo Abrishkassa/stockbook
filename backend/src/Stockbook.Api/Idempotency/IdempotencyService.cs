@@ -11,6 +11,7 @@ public static class IdempotencyOperations
     public const string InvoiceCreate = "invoice.create";
     public const string PaymentCreate = "payment.create";
     public const string StockReceive = "stock.receive";
+    public const string StockReceipt = "stock.receipt";
     public const string StockAdjust = "stock.adjust";
     public const string CollectionSubmit = "collection.submit";
 

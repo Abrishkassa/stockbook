@@ -1,3 +1,5 @@
+using System.Security.Claims;
+
 namespace Stockbook.Api.Auth;
 
 /// <summary>
@@ -22,7 +24,20 @@ public static class Roles
     public const string OwnerSalesWarehouse = "Owner,Sales,Warehouse";
     public const string OwnerWarehouseAccountant = "Owner,Warehouse,Accountant";
 
+    // One named constant per money-visibility decision. Change a role here, once, and
+    // every endpoint and field follows it.
+    public const string CostReadRoles = Owner;
+    public const string PriceReadRoles = OwnerSalesAccountant;
+    public const string PriceWriteRoles = Owner;
+    public const string CostWriteRoles = OwnerAccountant;
+    public const string ProfitRoles = Owner;
+
     public static readonly string[] All = { Owner, Sales, Warehouse, Accountant };
+
+    /// <summary>True when the signed-in user has any role in a comma-separated list.</summary>
+    public static bool IsIn(ClaimsPrincipal user, string rolesCsv) =>
+        rolesCsv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Any(user.IsInRole);
 
     public static string? Normalize(string? role)
     {
