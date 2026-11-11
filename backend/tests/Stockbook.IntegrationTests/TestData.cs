@@ -50,6 +50,63 @@ public static class TestData
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
     }
 
+    public static async Task<ReceiptResponseDto> CreateReceiptAsync(
+        HttpClient client, object body, string? idempotencyKey = null)
+    {
+        var response = await TestApi.PostAsync(
+            client, "/api/stock/receipts", body, idempotencyKey);
+        return await TestApi.SuccessAsync<ReceiptResponseDto>(response);
+    }
+
+    public static async Task<PendingCostDto[]> PendingCostsAsync(
+        HttpClient client, int? limit = null)
+    {
+        var suffix = limit is null ? "" : $"?limit={limit}";
+        return await TestApi.SuccessAsync<PendingCostDto[]>(
+            await TestApi.GetAsync(client, "/api/stock/pending-costs" + suffix));
+    }
+
+    public static async Task<MovementCostResponseDto> SetMovementCostAsync(
+        HttpClient client, Guid movementId, decimal unitCost, string unit = "kg")
+    {
+        var response = await TestApi.PatchAsync(
+            client, $"/api/stock/movements/{movementId}/cost",
+            new { unitCost, unit });
+        return await TestApi.SuccessAsync<MovementCostResponseDto>(response);
+    }
+
+    public static async Task<PriceItemDto[]> PricesAsync(HttpClient client) =>
+        await TestApi.SuccessAsync<PriceItemDto[]>(
+            await TestApi.GetAsync(client, "/api/prices"));
+
+    public static async Task<PriceSetResponseDto> SetPricesAsync(
+        HttpClient client, Guid itemId, object body)
+    {
+        var response = await TestApi.PutAsync(client, $"/api/prices/{itemId}", body);
+        return await TestApi.SuccessAsync<PriceSetResponseDto>(response);
+    }
+
+    public static async Task<BulkPriceResponseDto> BulkPricesAsync(
+        HttpClient client, object body) =>
+        await TestApi.SuccessAsync<BulkPriceResponseDto>(
+            await TestApi.PostAsync(client, "/api/prices/bulk", body));
+
+    public static async Task<Stockbook.Application.Reports.ProfitReport> ProfitAsync(
+        HttpClient client,
+        DateOnly from,
+        DateOnly to,
+        string groupBy = "day",
+        IEnumerable<Guid>? itemIds = null)
+    {
+        var url = $"/api/reports/profit?from={from:yyyy-MM-dd}" +
+                  $"&to={to:yyyy-MM-dd}&groupBy={groupBy}";
+        if (itemIds is not null)
+            url += "&itemIds=" + string.Join(',', itemIds);
+
+        return await TestApi.SuccessAsync<Stockbook.Application.Reports.ProfitReport>(
+            await TestApi.GetAsync(client, url));
+    }
+
     public static async Task<ReceivingAccountDto> CreateAccountAsync(
         HttpClient client,
         string? name = null,
