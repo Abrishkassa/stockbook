@@ -13,6 +13,15 @@ public class Item : TenantEntity
     public decimal ReorderLevel { get; set; }
     public List<UnitConversion> Conversions { get; set; } = new();
 
+    /// <summary>
+    /// Weighted average purchase cost per base unit. Null means "no cost known yet".
+    /// Owner-only: staff who can see selling prices still never see cost.
+    /// </summary>
+    public decimal? AverageCostPerBase { get; set; }
+
+    /// <summary>The most recently entered purchase cost per base unit. Null until a cost exists.</summary>
+    public decimal? LastCostPerBase { get; set; }
+
     /// <summary>Convert a quantity entered in <paramref name="unitName"/> to the base unit.</summary>
     public decimal ToBase(decimal quantity, string unitName) => quantity * FactorFor(unitName);
 

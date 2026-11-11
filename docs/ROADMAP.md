@@ -42,6 +42,7 @@ Realistic pace alongside a full-time job. Each phase ends with something you can
 - [ ] Simple web dashboard: low stock, overdue credit
 
 ## Known follow-ups
+- Costs recorded before profit-backend are per entered unit and unreliable; reset or re-enter.
 - If Today takes longer than ~1s to load, add a daily-summary range endpoint.
 
 ## Week 6: pilot

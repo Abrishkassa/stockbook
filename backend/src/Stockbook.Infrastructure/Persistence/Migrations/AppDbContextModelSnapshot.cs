@@ -339,6 +339,10 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<decimal?>("AverageCostPerBase")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
                     b.Property<string>("BaseUnit")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -346,6 +350,10 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("BusinessId")
                         .HasColumnType("uuid");
+
+                    b.Property<decimal?>("LastCostPerBase")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -364,6 +372,85 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
                     b.HasIndex("BusinessId", "Name");
 
                     b.ToTable("Items");
+                });
+
+            modelBuilder.Entity("Stockbook.Domain.Entities.ItemPrice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("UnitName")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("BusinessId", "ItemId");
+
+                    b.HasIndex("BusinessId", "ItemId", "UnitName")
+                        .IsUnique();
+
+                    b.ToTable("ItemPrices");
+                });
+
+            modelBuilder.Entity("Stockbook.Domain.Entities.ItemPriceHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ChangedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("NewPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal?>("OldPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("UnitName")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("BusinessId", "ItemId", "ChangedAt");
+
+                    b.ToTable("ItemPriceHistories");
                 });
 
             modelBuilder.Entity("Stockbook.Domain.Entities.Payment", b =>
@@ -505,8 +592,8 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer");
 
                     b.Property<decimal?>("UnitCost")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("numeric(18,4)");
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
 
                     b.HasKey("Id");
 
@@ -759,12 +846,20 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
                                 .HasPrecision(18, 3)
                                 .HasColumnType("numeric(18,3)");
 
+                            b1.Property<decimal?>("CostPerBaseUnit")
+                                .HasPrecision(18, 6)
+                                .HasColumnType("numeric(18,6)");
+
                             b1.Property<decimal>("FactorToBase")
                                 .HasPrecision(18, 6)
                                 .HasColumnType("numeric(18,6)");
 
                             b1.Property<Guid>("ItemId")
                                 .HasColumnType("uuid");
+
+                            b1.Property<decimal?>("LineCost")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("numeric(18,2)");
 
                             b1.Property<decimal>("LineTotal")
                                 .HasPrecision(18, 2)
@@ -848,6 +943,36 @@ namespace Stockbook.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Conversions");
+                });
+
+            modelBuilder.Entity("Stockbook.Domain.Entities.ItemPrice", b =>
+                {
+                    b.HasOne("Stockbook.Domain.Entities.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Stockbook.Domain.Entities.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Stockbook.Domain.Entities.ItemPriceHistory", b =>
+                {
+                    b.HasOne("Stockbook.Domain.Entities.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Stockbook.Domain.Entities.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Stockbook.Domain.Entities.Payment", b =>

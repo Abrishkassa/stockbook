@@ -37,6 +37,8 @@ public record UserDto(
 
 public record UnitDto(string UnitName, decimal FactorToBase);
 
+public record ItemPriceDto(string UnitName, decimal Price, DateTime UpdatedAt);
+
 public record ItemDto(
     Guid Id,
     string Name,
@@ -45,7 +47,62 @@ public record ItemDto(
     decimal ReorderLevel,
     decimal Balance,
     bool IsLow,
-    List<UnitDto> SellingUnits);
+    List<UnitDto> SellingUnits,
+    decimal? AverageCostPerBase = null,
+    decimal? LastCostPerBase = null,
+    decimal? StockValue = null,
+    List<ItemPriceDto>? Prices = null);
+
+public record PriceItemDto(
+    Guid Id,
+    string Name,
+    string BaseUnit,
+    List<ItemPriceDto> Prices);
+
+public record PriceValueDto(string UnitName, decimal Price);
+
+public record PriceSetResponseDto(Guid ItemId, List<PriceValueDto> Prices);
+
+public record BulkPriceChangeDto(
+    Guid ItemId, string UnitName, decimal OldPrice, decimal NewPrice);
+
+public record BulkPriceResponseDto(int Updated, List<BulkPriceChangeDto> Prices);
+
+public record ReceiptLineResponseDto(
+    Guid Id,
+    Guid ItemId,
+    string? ItemName,
+    decimal Quantity,
+    string UnitName,
+    decimal BaseQuantity,
+    string BaseUnit,
+    decimal? UnitCostPerBase,
+    decimal? UnitCost,
+    decimal? SellingPrice);
+
+public record ReceiptResponseDto(
+    string? SupplierName,
+    string? DocumentRef,
+    List<ReceiptLineResponseDto> Lines);
+
+public record PendingCostDto(
+    Guid Id,
+    Guid ItemId,
+    string? ItemName,
+    decimal Quantity,
+    decimal QuantityBase,
+    string? Unit,
+    string? BaseUnit,
+    string? SupplierName,
+    string? DocumentRef,
+    DateTime OccurredAt,
+    decimal? UnitCost);
+
+public record MovementCostResponseDto(
+    Guid Id,
+    Guid ItemId,
+    decimal UnitCostPerBase,
+    decimal? AverageCostPerBase);
 
 public record CustomerDto(
     Guid Id,

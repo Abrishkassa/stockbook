@@ -34,6 +34,16 @@ public static class TestApi
         return await client.SendAsync(request);
     }
 
+    public static async Task<HttpResponseMessage> PutAsync(
+        HttpClient client, string url, object body)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, url)
+        {
+            Content = JsonContent.Create(body, options: TestJson.Options)
+        };
+        return await client.SendAsync(request);
+    }
+
     public static async Task<T> SuccessAsync<T>(HttpResponseMessage response)
     {
         var text = await response.Content.ReadAsStringAsync();

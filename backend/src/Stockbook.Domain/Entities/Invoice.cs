@@ -58,6 +58,19 @@ public class InvoiceLine
     public decimal BaseQuantity { get; set; }
 
     /// <summary>
+    /// The item's weighted average cost per base unit at the moment of sale. Null means the
+    /// item had no cost then. Frozen at sale time: later receipts or cost completion must
+    /// never rewrite it. Owner-only.
+    /// </summary>
+    public decimal? CostPerBaseUnit { get; set; }
+
+    /// <summary>
+    /// BaseQuantity * CostPerBaseUnit, rounded to cents at sale time. Null when the cost was
+    /// unknown. Frozen forever, so profit reports never drift.
+    /// </summary>
+    public decimal? LineCost { get; set; }
+
+    /// <summary>
     /// Money charged for this line, rounded to cents and stored. Storing it is what keeps
     /// totals exact: converting the price to the base unit first would lose cents
     /// (3 pcs for 1000 ETB is 333.333... per piece).

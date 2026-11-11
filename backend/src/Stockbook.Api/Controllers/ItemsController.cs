@@ -59,10 +59,18 @@ public class ItemsController : ControllerBase
             .Select(g => new { ItemId = g.Key, Balance = g.Sum(m => m.Quantity) })
             .ToDictionaryAsync(x => x.ItemId, x => x.Balance, ct);
 
+        var prices = CanReadPrices
+            ? await _db.ItemPrices.AsNoTracking().ToListAsync(ct)
+            : new List<ItemPrice>();
+        var pricesByItem = prices
+            .GroupBy(p => p.ItemId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<ItemPrice>)g.ToList());
+
         var result = items.Select(i =>
         {
             balances.TryGetValue(i.Id, out var balance);
-            return Shape(i, balance);
+            pricesByItem.TryGetValue(i.Id, out var itemPrices);
+            return Shape(i, balance, itemPrices);
         });
         return Ok(result);
     }
@@ -76,7 +84,12 @@ public class ItemsController : ControllerBase
             return ApiErrorResults.NotFound("item_not_found", "Item not found.");
 
         var balance = await Balance(id, ct);
-        return Ok(Shape(item, balance));
+        var prices = CanReadPrices
+            ? await _db.ItemPrices.AsNoTracking()
+                .Where(p => p.ItemId == id)
+                .ToListAsync(ct)
+            : null;
+        return Ok(Shape(item, balance, prices));
     }
 
     /// <summary>
@@ -182,7 +195,7 @@ public class ItemsController : ControllerBase
         };
         _db.Items.Add(item);
         await _db.SaveChangesAsync(ct);
-        return CreatedAtAction(nameof(GetById), new { id = item.Id }, Shape(item, 0));
+        return CreatedAtAction(nameof(GetById), new { id = item.Id }, Shape(item, 0, null));
     }
 
     /// <summary>
@@ -241,8 +254,16 @@ public class ItemsController : ControllerBase
         }
 
         await _db.SaveChangesAsync(ct);
-        return Ok(Shape(item, await Balance(id, ct)));
+        var prices = CanReadPrices
+            ? await _db.ItemPrices.AsNoTracking()
+                .Where(p => p.ItemId == id)
+                .ToListAsync(ct)
+            : null;
+        return Ok(Shape(item, await Balance(id, ct), prices));
     }
+
+    private bool CanReadCosts => Roles.IsIn(User, Roles.CostReadRoles);
+    private bool CanReadPrices => Roles.IsIn(User, Roles.PriceReadRoles);
 
     private async Task<decimal> Balance(Guid itemId, CancellationToken ct) =>
         // (decimal?) keeps SUM() from failing on an item with no movements yet.
@@ -250,19 +271,44 @@ public class ItemsController : ControllerBase
             .Where(m => m.ItemId == itemId)
             .SumAsync(m => (decimal?)m.Quantity, ct) ?? 0;
 
-    private static object Shape(Item item, decimal balance) => new
+    private object Shape(Item item, decimal balance, IReadOnlyList<ItemPrice>? prices)
     {
-        item.Id,
-        item.Name,
-        item.Sku,
-        item.BaseUnit,
-        item.ReorderLevel,
-        balance,
-        isLow = StockCalculator.IsLowStock(balance, item.ReorderLevel),
-        sellingUnits = item.Conversions
-            .OrderBy(c => c.UnitName)
-            .Select(c => new { c.UnitName, c.FactorToBase })
-    };
+        var row = new Dictionary<string, object?>
+        {
+            ["id"] = item.Id,
+            ["name"] = item.Name,
+            ["sku"] = item.Sku,
+            ["baseUnit"] = item.BaseUnit,
+            ["reorderLevel"] = item.ReorderLevel,
+            ["balance"] = balance,
+            ["isLow"] = StockCalculator.IsLowStock(balance, item.ReorderLevel),
+            ["sellingUnits"] = item.Conversions
+                .OrderBy(c => c.UnitName)
+                .Select(c => new { c.UnitName, c.FactorToBase })
+                .ToList()
+        };
+
+        // Cost and every cost-derived number are owner-only fields. Omitting the keys
+        // (rather than sending null) is what makes the role boundary testable.
+        if (CanReadCosts)
+        {
+            row["averageCostPerBase"] = item.AverageCostPerBase;
+            row["lastCostPerBase"] = item.LastCostPerBase;
+            row["stockValue"] = item.AverageCostPerBase is { } average
+                ? AverageCost.RoundMoney(balance * average)
+                : null;
+        }
+
+        if (CanReadPrices)
+        {
+            row["prices"] = (prices ?? Array.Empty<ItemPrice>())
+                .OrderBy(p => p.UnitName)
+                .Select(p => new { p.UnitName, p.Price, p.UpdatedAt })
+                .ToList();
+        }
+
+        return row;
+    }
 
     private static UnitConversion ToConversion(UnitConversionDto dto) => new()
     {

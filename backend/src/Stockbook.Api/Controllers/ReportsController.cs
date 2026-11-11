@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Stockbook.Api.Auth;
+using Stockbook.Api.Errors;
 using Stockbook.Application.Reports;
 using Stockbook.Domain.Entities;
 using Stockbook.Domain.Services;
@@ -9,7 +10,6 @@ using Stockbook.Infrastructure.Persistence;
 
 namespace Stockbook.Api.Controllers;
 
-[Authorize(Roles = Roles.OwnerAccountant)]
 [ApiController]
 [Route("api/reports")]
 public class ReportsController : ControllerBase
@@ -24,6 +24,7 @@ public class ReportsController : ControllerBase
     /// stock adjustments with their reasons.
     /// </summary>
     [HttpGet("daily-summary")]
+    [Authorize(Roles = Roles.OwnerAccountant)]
     public async Task<IActionResult> DailySummary([FromQuery] DateOnly? date, CancellationToken ct)
     {
         var reportDate = date ?? BusinessTime.Today(DateTime.UtcNow);
@@ -155,5 +156,145 @@ public class ReportsController : ControllerBase
                 };
             })
         });
+    }
+
+    /// <summary>
+    /// Gross profit for a range of Addis business days. Issued sales belong to their issue
+    /// day even if voided later; a void is a negative event on the day it was voided.
+    /// Period rows and product rows both reconcile to the summary's net gross profit.
+    /// </summary>
+    [HttpGet("profit")]
+    [Authorize(Roles = Roles.ProfitRoles)]
+    public async Task<IActionResult> Profit(
+        [FromQuery] DateOnly? from,
+        [FromQuery] DateOnly? to,
+        [FromQuery] string? groupBy,
+        [FromQuery] string? itemIds,
+        CancellationToken ct)
+    {
+        if (from is null)
+            return ApiErrorResults.BadRequest(
+                "validation_error", "'from' is required.", "from");
+        if (to is null)
+            return ApiErrorResults.BadRequest(
+                "validation_error", "'to' is required.", "to");
+        if (from > to)
+            return ApiErrorResults.BadRequest(
+                "validation_error", "'from' cannot be after 'to'.", "from");
+        if (to.Value.DayNumber - from.Value.DayNumber + 1 > 366)
+            return ApiErrorResults.BadRequest(
+                "validation_error", "The profit range cannot exceed 366 days.", "to");
+
+        var grouping = string.IsNullOrWhiteSpace(groupBy)
+            ? "day"
+            : groupBy.Trim().ToLowerInvariant();
+        if (grouping is not ("day" or "week" or "month"))
+            return ApiErrorResults.BadRequest(
+                "unknown_group_by",
+                $"Unknown groupBy '{groupBy}'. Use day, week or month.",
+                "groupBy");
+
+        HashSet<Guid>? filterIds;
+        try
+        {
+            filterIds = ParseItemIds(itemIds);
+        }
+        catch (FormatException)
+        {
+            return ApiErrorResults.BadRequest(
+                "validation_error",
+                "itemIds must be a comma-separated list of item ids.",
+                "itemIds");
+        }
+
+        var startUtc = BusinessTime.DayRangeUtc(from.Value).StartUtc;
+        var endUtc = BusinessTime.DayRangeUtc(to.Value).EndUtc;
+
+        // Load an invoice when it was ISSUED in the range (its sale belongs here even if
+        // voided later) or when it was VOIDED in the range (the negative belongs here).
+        var invoices = await _db.Invoices.AsNoTracking()
+            .Include(i => i.Lines)
+            .Where(i =>
+                (i.IssuedAt >= startUtc && i.IssuedAt < endUtc)
+                || (i.VoidedAt >= startUtc && i.VoidedAt < endUtc))
+            .ToListAsync(ct);
+
+        var lineItemIds = invoices
+            .SelectMany(i => i.Lines)
+            .Select(l => l.ItemId)
+            .Distinct()
+            .ToList();
+        var items = await _db.Items.AsNoTracking()
+            .Where(i => lineItemIds.Contains(i.Id))
+            .ToDictionaryAsync(i => i.Id, ct);
+
+        var events = new List<ProfitLineEvent>();
+        foreach (var invoice in invoices)
+        {
+            var issuedInRange = invoice.IssuedAt >= startUtc && invoice.IssuedAt < endUtc;
+            var voidedInRange = invoice.VoidedAt is { } voidedAt
+                                && voidedAt >= startUtc && voidedAt < endUtc;
+
+            foreach (var line in invoice.Lines)
+            {
+                if (filterIds is not null && !filterIds.Contains(line.ItemId))
+                    continue;
+
+                items.TryGetValue(line.ItemId, out var item);
+                var name = item?.Name ?? "";
+                var baseUnit = item?.BaseUnit ?? "";
+
+                if (issuedInRange)
+                {
+                    events.Add(new ProfitLineEvent(
+                        BusinessTime.LocalDate(invoice.IssuedAt),
+                        ProfitEventKind.Sale,
+                        line.ItemId, name, baseUnit,
+                        line.BaseQuantity, line.LineTotal, line.LineCost));
+                }
+
+                if (voidedInRange)
+                {
+                    events.Add(new ProfitLineEvent(
+                        BusinessTime.LocalDate(invoice.VoidedAt!.Value),
+                        ProfitEventKind.Void,
+                        line.ItemId, name, baseUnit,
+                        line.BaseQuantity, line.LineTotal, line.LineCost));
+                }
+            }
+        }
+
+        // Money received in the same Addis range. Voided payments are not money in hand.
+        var collections = await _db.Payments.AsNoTracking()
+            .Where(p => p.ReceivedAt >= startUtc && p.ReceivedAt < endUtc
+                        && p.VoidedAt == null)
+            .GroupBy(p => p.Method)
+            .Select(g => new { Method = g.Key, Amount = g.Sum(p => p.Amount) })
+            .ToListAsync(ct);
+
+        var report = ProfitReportBuilder.Build(
+            from.Value,
+            to.Value,
+            grouping,
+            events,
+            collections.Select(c => new ProfitCollection(c.Method.ToString(), c.Amount)));
+
+        return Ok(report);
+    }
+
+    private static HashSet<Guid>? ParseItemIds(string? itemIds)
+    {
+        if (string.IsNullOrWhiteSpace(itemIds)) return null;
+
+        var result = new HashSet<Guid>();
+        foreach (var part in itemIds.Split(
+                     ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!Guid.TryParse(part, out var id))
+                throw new FormatException();
+            result.Add(id);
+        }
+
+        return result.Count == 0 ? null : result;
     }
 }
