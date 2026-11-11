@@ -206,6 +206,19 @@ public class InvoicesController : ControllerBase
             return ApiErrorResults.BadRequest("validation_error", ex.Message, "lines");
         }
 
+        // Freeze the cost that applies at this moment on every line. Items were locked
+        // above, so a simultaneous receipt cannot change the average between the read and
+        // the save. A missing average stays null = "cost unknown".
+        foreach (var line in lines)
+        {
+            var item = items[line.ItemId];
+            if (item.AverageCostPerBase is { } costPerBase)
+            {
+                line.CostPerBaseUnit = costPerBase;
+                line.LineCost = AverageCost.LineCost(line.BaseQuantity, costPerBase);
+            }
+        }
+
         // ---- insufficient stock blocks the whole invoice, per item across all lines ----
         var onHand = await _db.StockMovements
             .Where(m => itemIds.Contains(m.ItemId))
