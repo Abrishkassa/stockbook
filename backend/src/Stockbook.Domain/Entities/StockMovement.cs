@@ -27,7 +27,12 @@ public class StockMovement : TenantEntity
     public string? SupplierName { get; set; }
     public string? DocumentRef { get; set; }
 
-    /// <summary>Purchase cost per base unit. Visible to Owner and Accountant only.</summary>
+    /// <summary>
+    /// Purchase cost per BASE unit, stored with 6 decimals. Callers enter a cost per
+    /// selling unit (e.g. per bag), so the API converts it before saving. Null on a
+    /// received movement means "cost pending"; other movement types never carry a cost.
+    /// Visible to Owner and Accountant only.
+    /// </summary>
     public decimal? UnitCost { get; set; }
 
     public static StockMovement Receive(
@@ -49,7 +54,7 @@ public class StockMovement : TenantEntity
             DocumentRef = string.IsNullOrWhiteSpace(documentRef) ? null : documentRef.Trim(),
             UnitCost = unitCost is null
                 ? null
-                : Math.Round(unitCost.Value, 4, MidpointRounding.AwayFromZero)
+                : Math.Round(unitCost.Value, 6, MidpointRounding.AwayFromZero)
         };
     }
 

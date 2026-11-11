@@ -17,6 +17,8 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
 
     public DbSet<Business> Businesses => Set<Business>();
     public DbSet<Item> Items => Set<Item>();
+    public DbSet<ItemPrice> ItemPrices => Set<ItemPrice>();
+    public DbSet<ItemPriceHistory> ItemPriceHistories => Set<ItemPriceHistory>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
@@ -43,6 +45,8 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
 
         // Multi-tenancy: every query on these tables is automatically scoped to the current business.
         b.Entity<Item>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
+        b.Entity<ItemPrice>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
+        b.Entity<ItemPriceHistory>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
         b.Entity<StockMovement>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
         b.Entity<Customer>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
         b.Entity<Invoice>().HasQueryFilter(e => e.BusinessId == _tenant.BusinessId);
@@ -57,6 +61,10 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
         // unrecoverable. BusinessId is a real FK too, so rows cannot point at a tenant
         // that does not exist.
         b.Entity<Item>().HasOne<Business>().WithMany()
+            .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<ItemPrice>().HasOne<Business>().WithMany()
+            .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<ItemPriceHistory>().HasOne<Business>().WithMany()
             .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<StockMovement>().HasOne<Business>().WithMany()
             .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Restrict);
@@ -74,6 +82,10 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
             .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Restrict);
 
         b.Entity<StockMovement>().HasOne<Item>().WithMany()
+            .HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<ItemPrice>().HasOne<Item>().WithMany()
+            .HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<ItemPriceHistory>().HasOne<Item>().WithMany()
             .HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<StockMovement>().HasOne<Invoice>().WithMany()
             .HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
@@ -95,6 +107,8 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
             e.Property(x => x.Name).HasMaxLength(200).IsRequired();
             e.Property(x => x.BaseUnit).HasMaxLength(20).IsRequired();
             e.Property(x => x.ReorderLevel).HasPrecision(18, 3);
+            e.Property(x => x.AverageCostPerBase).HasPrecision(18, 6);
+            e.Property(x => x.LastCostPerBase).HasPrecision(18, 6);
             e.OwnsMany(x => x.Conversions, c =>
             {
                 c.Property(x => x.UnitName).HasMaxLength(20).IsRequired();
@@ -109,9 +123,25 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
             e.Property(x => x.Reason).HasMaxLength(500);
             e.Property(x => x.SupplierName).HasMaxLength(200);
             e.Property(x => x.DocumentRef).HasMaxLength(100);
-            e.Property(x => x.UnitCost).HasPrecision(18, 4);
+            e.Property(x => x.UnitCost).HasPrecision(18, 6);
             e.HasIndex(x => new { x.BusinessId, x.ItemId, x.OccurredAt });
             e.HasIndex(x => new { x.BusinessId, x.OccurredAt });
+        });
+
+        b.Entity<ItemPrice>(e =>
+        {
+            e.Property(x => x.UnitName).HasMaxLength(20).IsRequired();
+            e.Property(x => x.Price).HasPrecision(18, 4);
+            e.HasIndex(x => new { x.BusinessId, x.ItemId, x.UnitName }).IsUnique();
+            e.HasIndex(x => new { x.BusinessId, x.ItemId });
+        });
+
+        b.Entity<ItemPriceHistory>(e =>
+        {
+            e.Property(x => x.UnitName).HasMaxLength(20).IsRequired();
+            e.Property(x => x.OldPrice).HasPrecision(18, 4);
+            e.Property(x => x.NewPrice).HasPrecision(18, 4);
+            e.HasIndex(x => new { x.BusinessId, x.ItemId, x.ChangedAt });
         });
 
         b.Entity<Customer>(e =>
@@ -136,6 +166,8 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
                 l.Property(x => x.FactorToBase).HasPrecision(18, 6);
                 l.Property(x => x.BaseQuantity).HasPrecision(18, 3);
                 l.Property(x => x.LineTotal).HasPrecision(18, 2);
+                l.Property(x => x.CostPerBaseUnit).HasPrecision(18, 6);
+                l.Property(x => x.LineCost).HasPrecision(18, 2);
                 // Without this, an invoice line could reference an item id that never existed.
                 l.HasOne<Item>().WithMany()
                     .HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
