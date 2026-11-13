@@ -204,7 +204,11 @@ function LineRow({
             }`}
             title={strings.stock.delivery.margin}
           >
-            {preview.margin?.text ?? "—"}
+            {preview.margin
+              ? strings.stock.delivery.marginValue(
+                  preview.margin.text.replace("%", ""),
+                )
+              : "—"}
           </p>
 
           <label
