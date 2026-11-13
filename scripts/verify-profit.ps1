@@ -8,17 +8,37 @@
   It creates uniquely named product/users and checks weighted-average cost, line-cost
   snapshots, profit totals, role visibility, and all-or-nothing receipts.
   Safe to re-run: every run creates fresh rows. Exits 1 when any check fails.
+  Refuses to run unless the API base is localhost.
 
 .EXAMPLE
   .\scripts\verify-profit.ps1
 #>
 param(
+    [string]$ApiBaseUrl = $env:API_BASE_URL,
     [int]$ApiPort = 5199,
     [double]$Tolerance = 0.01
 )
 
 $ErrorActionPreference = "Stop"
-$base = "http://localhost:$ApiPort"
+$base = if ([string]::IsNullOrWhiteSpace($ApiBaseUrl)) {
+    "http://localhost:$ApiPort"
+} else {
+    $ApiBaseUrl.Trim().TrimEnd("/")
+}
+
+$baseUri = $null
+$validBase = [Uri]::TryCreate($base, [UriKind]::Absolute, [ref]$baseUri)
+$hostName = if ($validBase) { $baseUri.Host.Trim("[", "]").ToLowerInvariant() } else { "" }
+$localHosts = @("localhost", "127.0.0.1", "::1")
+
+if (-not $validBase -or
+    $baseUri.Scheme -notin @("http", "https") -or
+    $localHosts -notcontains $hostName) {
+    Write-Host "Refusing to run: API base '$base' is not localhost." -ForegroundColor Red
+    Write-Host "Use -ApiBaseUrl http://localhost:<port> or unset API_BASE_URL." -ForegroundColor Red
+    exit 1
+}
+
 $runId = [Guid]::NewGuid().ToString("N").Substring(0, 8)
 $ownerPassword = "Dev-Password-123!"
 $userPassword = "Verify-Password-123!"
