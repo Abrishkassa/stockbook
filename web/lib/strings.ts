@@ -1078,6 +1078,7 @@ export const strings = {
       balance: "Stock balance",
       movements: "Movements",
       binCard: "Bin card",
+      profit: "Profit",
     },
     balanceTitle: "Stock balance report",
     movementsTitle: "Stock movements report",

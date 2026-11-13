@@ -345,6 +345,12 @@ describe("report tabs", () => {
       "Bin card",
     ]);
     expect(reportTabsForRole(ROLES.warehouse)).toHaveLength(3);
-    expect(reportTabsForRole(ROLES.owner)).toHaveLength(3);
+    expect(reportTabsForRole(ROLES.owner)).toHaveLength(4);
+    expect(reportTabsForRole(ROLES.owner).map((tab) => tab.label)).toContain(
+      "Profit",
+    );
+    expect(reportTabsForRole(ROLES.accountant).map((tab) => tab.label)).not.toContain(
+      "Profit",
+    );
   });
 });
