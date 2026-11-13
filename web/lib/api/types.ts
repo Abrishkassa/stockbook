@@ -177,6 +177,11 @@ export type BulkPriceResult = {
   }[];
 };
 
+export type PriceWriteResponse = {
+  id: string;
+  prices: { unitName: string; price: number }[];
+};
+
 export type ReceiptLineRequest = {
   itemId: string;
   quantity: number;

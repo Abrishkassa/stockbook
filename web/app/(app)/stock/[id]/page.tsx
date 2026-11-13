@@ -44,6 +44,7 @@ export default async function StockDetailPage({
       item={item}
       entries={entries}
       canWrite={user.role === ROLES.owner || user.role === ROLES.warehouse}
+      role={user.role}
     />
   );
 }

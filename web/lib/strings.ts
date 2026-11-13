@@ -1297,6 +1297,7 @@ export const strings = {
     retry: "Try again",
     backHome: "Back to Home",
     requestFailed: "The server could not complete the request.",
+    itemNotFound: "Product not found.",
     backendUnavailable: "Could not reach the server. Try again.",
     authenticationRequired: "Authentication is required.",
     invalidRequest: "The request could not be read. Try again.",
