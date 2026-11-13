@@ -94,7 +94,13 @@ function LineRow({
     preview.totalCents === null ? "—" : formatCentsEtb(preview.totalCents);
 
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_3.5rem_4rem_2rem] items-center gap-1 border-b border-row py-1 last:border-0 xl:grid-cols-[minmax(0,1fr)_3.5rem_4rem_4.25rem_4.5rem_4.75rem_4rem_3.5rem_2rem]">
+    <li
+      className={`grid items-center gap-1 border-b border-row py-1 last:border-0 ${
+        canSetFinancials
+          ? "grid-cols-[minmax(0,1fr)_3.5rem_4rem_2rem] xl:grid-cols-[minmax(0,1fr)_3.5rem_4rem_4.25rem_4.5rem_4.75rem_4rem_3.5rem_2rem]"
+          : "grid-cols-[minmax(0,1fr)_3.5rem_4rem_2rem]"
+      }`}
+    >
       <p
         className="min-w-0 truncate text-small font-bold text-ink"
         title={lineName(item)}
@@ -408,9 +414,9 @@ export function DeliveryForm({ items, initialItemId, role }: DeliveryFormProps) 
         return;
       }
 
-      const pending = body.lines.filter(
-        (line) => line.unitCostPerBase === null,
-      ).length;
+      const pending = canSetFinancials
+        ? body.lines.filter((line) => line.unitCostPerBase === null).length
+        : 0;
       setSaved({ lines: body.lines.length, pending });
       setIdempotencyKey(createIdempotencyKey());
       replace([]);
@@ -603,19 +609,29 @@ export function DeliveryForm({ items, initialItemId, role }: DeliveryFormProps) 
             </div>
 
             {fields.length > 0 ? (
-              <div className="mt-1 hidden shrink-0 grid-cols-[minmax(0,1fr)_3.5rem_4rem_4.25rem_4.5rem_4.75rem_4rem_3.5rem_2rem] gap-1 border-b border-line pb-1 text-small font-bold text-muted xl:grid">
+              <div
+                className={`mt-1 hidden shrink-0 gap-1 border-b border-line pb-1 text-small font-bold text-muted xl:grid ${
+                  canSetFinancials
+                    ? "grid-cols-[minmax(0,1fr)_3.5rem_4rem_4.25rem_4.5rem_4.75rem_4rem_3.5rem_2rem]"
+                    : "grid-cols-[minmax(0,1fr)_3.5rem_4rem_2rem]"
+                }`}
+              >
                 <span>{strings.stock.delivery.product}</span>
                 <span className="text-center">
                   {strings.stock.delivery.quantity}
                 </span>
                 <span>{strings.stock.delivery.unit}</span>
-                <span>{strings.stock.delivery.unitCost}</span>
-                <span className="text-right">
-                  {strings.stock.delivery.lineTotal}
-                </span>
-                <span>{strings.stock.delivery.sellingPrice}</span>
-                <span>{strings.stock.delivery.margin}</span>
-                <span>{strings.stock.delivery.updatePriceList}</span>
+                {canSetFinancials ? (
+                  <>
+                    <span>{strings.stock.delivery.unitCost}</span>
+                    <span className="text-right">
+                      {strings.stock.delivery.lineTotal}
+                    </span>
+                    <span>{strings.stock.delivery.sellingPrice}</span>
+                    <span>{strings.stock.delivery.margin}</span>
+                    <span>{strings.stock.delivery.updatePriceList}</span>
+                  </>
+                ) : null}
                 <span />
               </div>
             ) : null}

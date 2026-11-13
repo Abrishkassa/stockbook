@@ -152,6 +152,26 @@ describe("role-aware navigation", () => {
       links: [],
     });
   });
+
+  it("maps price list, pending costs and profit to the allowed roles", () => {
+    expect(allLabels(ROLES.owner)).toEqual(
+      expect.arrayContaining(["Price list", "Pending costs", "Profit"]),
+    );
+    expect(allLabels(ROLES.accountant)).toEqual(
+      expect.arrayContaining(["Price list", "Pending costs"]),
+    );
+    expect(allLabels(ROLES.accountant)).not.toContain("Profit");
+    expect(allLabels(ROLES.sales)).toContain("Price list");
+    expect(allLabels(ROLES.sales)).not.toContain("Pending costs");
+    expect(allLabels(ROLES.sales)).not.toContain("Profit");
+
+    for (const role of [ROLES.sales, ROLES.warehouse]) {
+      expect(allLabels(role).join(" ")).not.toMatch(/cost|profit|margin/i);
+    }
+    expect(allLabels(ROLES.warehouse)).not.toContain("Price list");
+    expect(allLabels(ROLES.warehouse)).not.toContain("Pending costs");
+    expect(allLabels(ROLES.warehouse)).not.toContain("Profit");
+  });
 });
 
 describe("accordion", () => {
