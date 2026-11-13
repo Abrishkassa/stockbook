@@ -39,7 +39,10 @@ import {
   buildSalePreview,
   insufficientStockDetails,
   lastPriceForItem,
+  lastPriceNote,
   priceInputValue,
+  priceListPriceForUnit,
+  priceSuggestionForUnit,
   stockLimitMessage,
   unitForLastPrice,
   unitsForItem,
@@ -298,22 +301,61 @@ export function SaleScreen({
       const item = items.find((candidate) => candidate.id === line.itemId);
       if (!item) return;
 
-      const price = lastPriceForItem(activeLastPrices, item.id);
-      const unit = price ? unitForLastPrice(item, price) : null;
+      const lineUnit = line.unit || item.baseUnit;
       const currentPrice = line.unitPrice.trim();
       const auto = currentAuto[field.id];
-      const suggestion = price ? priceInputValue(price) : "";
       const priceIsAuto =
         auto !== undefined &&
         currentPrice === auto.price &&
         line.unit === auto.unit;
-      const matchesSuggestion =
-        Boolean(price && unit) &&
-        currentPrice !== "" &&
-        currentPrice === suggestion &&
-        line.unit === unit;
+      const listPrice = priceListPriceForUnit(item, lineUnit);
 
-      if (!price || !unit) {
+      if (listPrice !== null) {
+        const inputValue = String(listPrice);
+        const matchesSuggestion =
+          currentPrice !== "" &&
+          currentPrice === inputValue &&
+          line.unit === lineUnit;
+
+        if (currentPrice !== "" && !priceIsAuto && !matchesSuggestion) {
+          if (auto) {
+            delete nextAuto[field.id];
+            changed = true;
+          }
+          return;
+        }
+
+        if (line.unit !== lineUnit) {
+          setValue(`lines.${index}.unit`, lineUnit, {
+            shouldDirty: true,
+            shouldValidate: true,
+          });
+        }
+        if (currentPrice !== inputValue) {
+          setValue(`lines.${index}.unitPrice`, inputValue, {
+            shouldDirty: true,
+          });
+        }
+        if (!auto || auto.unit !== lineUnit || auto.price !== inputValue) {
+          nextAuto[field.id] = { unit: lineUnit, price: inputValue };
+          changed = true;
+        }
+        return;
+      }
+
+      const lastSuggestion = priceSuggestionForUnit(
+        item,
+        lineUnit,
+        activeLastPrices,
+      );
+      const lastPrice = lastPriceForItem(activeLastPrices, item.id);
+      const lastUnit = lastPrice ? unitForLastPrice(item, lastPrice) : null;
+      const fallback =
+        lastPrice && lastUnit
+          ? { unit: lastUnit, unitPrice: priceInputValue(lastPrice) }
+          : lastSuggestion;
+
+      if (!fallback) {
         if (auto && priceIsAuto) {
           setValue(`lines.${index}.unitPrice`, "", {
             shouldDirty: true,
@@ -323,6 +365,11 @@ export function SaleScreen({
         }
         return;
       }
+
+      const matchesSuggestion =
+        currentPrice !== "" &&
+        currentPrice === fallback.unitPrice &&
+        line.unit === fallback.unit;
 
       if (currentPrice !== "" && !priceIsAuto && !matchesSuggestion) {
         if (auto) {
@@ -337,7 +384,7 @@ export function SaleScreen({
         !priceIsAuto &&
         !matchesSuggestion &&
         line.unit &&
-        line.unit !== unit &&
+        line.unit !== fallback.unit &&
         !defaultUnit
       ) {
         if (auto) {
@@ -347,21 +394,27 @@ export function SaleScreen({
         return;
       }
 
-      const inputValue = suggestion;
-      if (line.unit !== unit) {
-        setValue(`lines.${index}.unit`, unit, {
+      if (line.unit !== fallback.unit) {
+        setValue(`lines.${index}.unit`, fallback.unit, {
           shouldDirty: true,
           shouldValidate: true,
         });
       }
-      if (currentPrice !== inputValue) {
-        setValue(`lines.${index}.unitPrice`, inputValue, {
+      if (currentPrice !== fallback.unitPrice) {
+        setValue(`lines.${index}.unitPrice`, fallback.unitPrice, {
           shouldDirty: true,
         });
       }
 
-      if (!auto || auto.unit !== unit || auto.price !== inputValue) {
-        nextAuto[field.id] = { unit, price: inputValue };
+      if (
+        !auto ||
+        auto.unit !== fallback.unit ||
+        auto.price !== fallback.unitPrice
+      ) {
+        nextAuto[field.id] = {
+          unit: fallback.unit,
+          price: fallback.unitPrice,
+        };
         changed = true;
       }
     });
@@ -1022,18 +1075,48 @@ export function SaleScreen({
                         );
                         const itemName =
                           item?.name ?? strings.sale.picker.product;
+                        const lastPrice = item
+                          ? lastPriceForItem(activeLastPrices, item.id)
+                          : null;
+                        const listPrice = item
+                          ? priceListPriceForUnit(item, line.unit)
+                          : null;
+                        const lastPriceUnit =
+                          item && lastPrice
+                            ? unitForLastPrice(item, lastPrice)
+                            : null;
+                        const lastPriceHint =
+                          item &&
+                          lastPrice &&
+                          lastPriceUnit &&
+                          listPrice !== null &&
+                          lastPriceUnit.toLocaleLowerCase() ===
+                            line.unit.toLocaleLowerCase() &&
+                          lastPrice.unitPrice !== listPrice
+                            ? lastPriceNote(item, lastPrice)
+                            : null;
 
                         return (
                           <li
                             key={field.id}
                             className="relative rounded-control border border-line bg-page/40 p-2 xl:flex xl:h-cart-line xl:items-center xl:gap-1.5 xl:rounded-none xl:border-0 xl:border-b xl:border-row xl:bg-card xl:p-0 xl:last:border-0"
                           >
-                            <p
-                              className="min-h-touch min-w-0 flex-1 truncate pr-12 text-small font-bold text-ink xl:order-1 xl:min-h-0 xl:pr-0"
-                              title={itemName}
-                            >
-                              {itemName}
-                            </p>
+                            <div className="min-h-touch min-w-0 flex-1 pr-12 text-small xl:order-1 xl:min-h-0 xl:pr-0">
+                              <p
+                                className="truncate font-bold text-ink"
+                                title={itemName}
+                              >
+                                {itemName}
+                              </p>
+                              {lastPriceHint ? (
+                                <p
+                                  className="truncate font-normal text-muted"
+                                  title={lastPriceHint}
+                                >
+                                  {lastPriceHint}
+                                </p>
+                              ) : null}
+                            </div>
 
                             {limitMessage ? (
                               <span className="hidden min-w-0 max-w-36 shrink items-center gap-1 xl:order-2 xl:inline-flex">
