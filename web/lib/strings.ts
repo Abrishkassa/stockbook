@@ -192,8 +192,10 @@ export const strings = {
       `Credit sale to ${customer}: ${total}, ${lines}.`,
     summaryCreditPending: "Credit sale: choose a customer.",
     lineCount: (count: number) => `${count} ${count === 1 ? "line" : "lines"}`,
-    lineLabel: (line: number) => `Line ${line}`,    validation: {
-      type: "Choose cash or credit.",      customerRequired: "Choose a customer for a credit sale.",
+    lineLabel: (line: number) => `Line ${line}`,
+    validation: {
+      type: "Choose cash or credit.",
+      customerRequired: "Choose a customer for a credit sale.",
       itemRequired: "Choose a product.",
       unitRequired: "Choose a unit.",
       quantity: "Enter a quantity with up to 3 decimals.",
@@ -493,6 +495,10 @@ export const strings = {
         sellingPriceRequired:
           "Enter a selling price before updating the price list.",
       },
+    },
+    validation: {
+      idempotency: "The request is missing a valid Idempotency-Key.",
+      invalidRequest: "The stock request is not valid JSON.",
     },
   },
   prices: {
