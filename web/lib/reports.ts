@@ -6,7 +6,7 @@ import type {
 } from "@/lib/api/types";
 import { addisDateRange, addisToday, formatAddisDateTime } from "@/lib/dates";
 import { isAddisDay, type RawSearchParams } from "@/lib/history";
-import { formatEtbAmount } from "@/lib/money";
+import { formatEtb, formatEtbAmount, sumEtb } from "@/lib/money";
 import { formatQuantity } from "@/lib/quantity";
 import { OWNER_WAREHOUSE_ACCOUNTANT, ALL_ROLES, ROLES } from "@/lib/roles";
 import { binCardTypeLabel, formatStockChange } from "@/lib/stock";
@@ -429,7 +429,7 @@ export function filterBalanceItems(
   });
 }
 
-export function balanceColumns(): ReportColumn[] {
+export function balanceColumns(includeCost = false): ReportColumn[] {
   return [
     { key: "number", label: strings.reports.columns.number, numeric: true },
     { key: "code", label: strings.reports.columns.code },
@@ -437,26 +437,86 @@ export function balanceColumns(): ReportColumn[] {
     { key: "unit", label: strings.reports.columns.unit },
     { key: "balance", label: strings.reports.columns.balance, numeric: true, bold: true },
     { key: "selling-unit", label: strings.reports.columns.sellingUnit },
+    ...(includeCost
+      ? [
+          {
+            key: "value-at-cost",
+            label: strings.reports.columns.valueAtCost,
+            numeric: true,
+          },
+        ]
+      : []),
     { key: "status", label: strings.reports.columns.status, pill: true },
   ];
 }
 
-export function balanceRows(items: readonly ItemListItem[]): ReportRow[] {
-  return items.map((item, index) => {
+function stockValueText(item: ItemListItem): string {
+  return item.stockValue === null ||
+    item.stockValue === undefined ||
+    !Number.isFinite(item.stockValue)
+    ? strings.reports.noValue
+    : formatEtb(item.stockValue);
+}
+
+export function balanceRows(
+  items: readonly ItemListItem[],
+  includeCost = false,
+): ReportRow[] {
+  const rows: ReportRow[] = items.map((item, index) => {
     const status = balanceStatus(item);
-    return {
-      cells: [
-        String(index + 1),
-        item.sku ?? strings.reports.noValue,
-        item.name,
-        item.baseUnit,
-        formatQuantity(item.balance),
-        sellingUnitConversion(item),
-        status.label,
-      ],
-      tones: [null, null, null, null, null, null, status.tone],
-    };
+    const cells = [
+      String(index + 1),
+      item.sku ?? strings.reports.noValue,
+      item.name,
+      item.baseUnit,
+      formatQuantity(item.balance),
+      sellingUnitConversion(item),
+      status.label,
+    ];
+    const tones: ("success" | "warning" | "danger" | null)[] = [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      status.tone,
+    ];
+
+    if (includeCost) {
+      cells.splice(6, 0, stockValueText(item));
+      tones.splice(6, 0, null);
+    }
+
+    return { cells, tones };
   });
+
+  if (includeCost && items.length > 0) {
+    const knownValues = items
+      .map((item) => item.stockValue)
+      .filter(
+        (value): value is number =>
+          typeof value === "number" && Number.isFinite(value),
+      );
+
+    rows.push({
+      cells: [
+        "",
+        "",
+        strings.reports.total,
+        "",
+        "",
+        "",
+        knownValues.length > 0
+          ? sumEtb(...knownValues)
+          : strings.reports.noValue,
+        "",
+      ],
+      emphasis: true,
+    });
+  }
+
+  return rows;
 }
 
 /* ------------------------------------------------------------- bin card */

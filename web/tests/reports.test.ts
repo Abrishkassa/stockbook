@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BinCardEntry, ItemListItem } from "../lib/api/types";
 import type { RawSearchParams } from "../lib/history";
 import {
+  balanceColumns,
   balanceRows,
   balanceStatus,
   binCardReport,
@@ -165,6 +166,29 @@ describe("balance rows", () => {
     ]);
     expect(rows[1].cells[6]).toBe("Low: reorder 10 kg");
     expect(rows[1].tones?.[6]).toBe("warning");
+  });
+
+  it("shows the owner-only value at cost column and total row", () => {
+    const withCosts = [
+      item({ id: "a", name: "Cement", balance: 10, stockValue: 1234.5 }),
+      item({ id: "b", name: "Sand", balance: 2, stockValue: null }),
+      item({ id: "c", name: "Steel", balance: 1, stockValue: 0.25 }),
+    ];
+
+    expect(balanceColumns().map((column) => column.key)).not.toContain(
+      "value-at-cost",
+    );
+    expect(balanceColumns(true).map((column) => column.key)).toContain(
+      "value-at-cost",
+    );
+
+    const rows = balanceRows(withCosts, true);
+    expect(rows[0].cells[6]).toBe("1,234.50 ETB");
+    expect(rows[1].cells[6]).toBe("—");
+    expect(rows[rows.length - 1].cells[2]).toBe("Total");
+    expect(rows[rows.length - 1].cells[6]).toBe("1,234.75 ETB");
+    expect(rows[rows.length - 1].emphasis).toBe(true);
+    expect(balanceRows(withCosts)[0].cells).toHaveLength(7);
   });
 });
 

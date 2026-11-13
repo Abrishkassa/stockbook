@@ -55,8 +55,15 @@ describe("role-aware navigation", () => {
         { label: "Money", children: ["Collections", "Payments"], reports: [] },
         {
           label: "Stock",
-          children: ["Products", "Add product", "Receive stock", "Adjust stock"],
-          reports: ["Stock balance", "Movements", "Bin card"],
+          children: [
+            "Products",
+            "Add product",
+            "Receive stock",
+            "Adjust stock",
+            "Price list",
+            "Pending costs",
+          ],
+          reports: ["Stock balance", "Movements", "Bin card", "Profit"],
         },
         {
           label: "Settings",
@@ -75,7 +82,7 @@ describe("role-aware navigation", () => {
         { label: "Money", children: ["Collections"], reports: [] },
         {
           label: "Stock",
-          children: ["Products"],
+          children: ["Products", "Price list"],
           reports: ["Stock balance", "Bin card"],
         },
       ],
@@ -90,7 +97,7 @@ describe("role-aware navigation", () => {
         { label: "Money", children: ["Collections", "Payments"], reports: [] },
         {
           label: "Stock",
-          children: ["Products"],
+          children: ["Products", "Price list", "Pending costs"],
           reports: ["Stock balance", "Movements", "Bin card"],
         },
       ],
@@ -208,8 +215,14 @@ describe("phone more-sheet grouping", () => {
       { label: "Money", children: ["Collections", "Payments"], reports: [] },
       {
         label: "Stock",
-        children: ["Add product", "Receive stock", "Adjust stock"],
-        reports: ["Stock balance", "Movements", "Bin card"],
+        children: [
+          "Add product",
+          "Receive stock",
+          "Adjust stock",
+          "Price list",
+          "Pending costs",
+        ],
+        reports: ["Stock balance", "Movements", "Bin card", "Profit"],
       },
       {
         label: "Settings",
