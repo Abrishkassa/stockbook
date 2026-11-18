@@ -1074,6 +1074,17 @@ export const strings = {
     helpLabel: "Need access?",
     backHome: "Back to Home",
   },
+  charts: {
+    noData: "No data for this period",
+    chartData: "Chart data",
+    label: "Label",
+    item: "Item",
+    value: "Value",
+    segment: "Segment",
+    share: "Share",
+    detail: "Detail",
+    total: "Total",
+  },
   errors: {
     pill: "Something went wrong",
     loadFailed: "Could not load this screen. Try again.",
