@@ -1255,6 +1255,16 @@ export const strings = {
     total: "Total",
     loading: "Loading today's numbers.",
   },
+  home: {
+    insightCoverage: (percent: number) =>
+      `${percent}% of sales have no cost yet; see Pending costs`,
+    insightMarginDrop: (product: string, points: number) =>
+      `${product} margin fell ${points} points vs the previous period.`,
+    insightGrossProfitUp: (percent: number) =>
+      `Gross profit is up ${percent}% vs the previous period.`,
+    insightGrossProfitDown: (percent: number) =>
+      `Gross profit is down ${percent}% vs the previous period.`,
+  },
   roleHome: {
     nextStep: "Next step",
     salesTitle: "Make a sale",
