@@ -1,8 +1,14 @@
-import type { BinCardEntry, ItemListItem, Role } from "@/lib/api/types";
+import type {
+  BinCardEntry,
+  ItemListItem,
+  ProfitReport,
+  Role,
+} from "@/lib/api/types";
 import { addisDateRange, addisToday, formatAddisDateTime } from "@/lib/dates";
 import { isAddisDay, type RawSearchParams } from "@/lib/history";
+import { formatEtb, formatEtbAmount, sumEtb } from "@/lib/money";
 import { formatQuantity } from "@/lib/quantity";
-import { OWNER_WAREHOUSE_ACCOUNTANT, ALL_ROLES } from "@/lib/roles";
+import { OWNER_WAREHOUSE_ACCOUNTANT, ALL_ROLES, ROLES } from "@/lib/roles";
 import { binCardTypeLabel, formatStockChange } from "@/lib/stock";
 import { strings } from "@/lib/strings";
 
@@ -138,12 +144,216 @@ const REPORT_TABS: readonly (ReportTab & { roles: readonly Role[] })[] = [
     label: strings.reports.tabs.binCard,
     roles: ALL_ROLES,
   },
+  {
+    href: "/reports/profit",
+    label: strings.reports.tabs.profit,
+    roles: [ROLES.owner],
+  },
 ];
 
 export function reportTabsForRole(role: Role | null): ReportTab[] {
   return REPORT_TABS.filter(
     (tab) => role !== null && tab.roles.includes(role),
   ).map(({ href, label }) => ({ href, label }));
+}
+
+/* ----------------------------------------------------------- profit filters */
+
+export type ProfitPreset = "today" | "week" | "month" | "custom";
+export type ProfitGrouping = "day" | "week" | "month";
+export type ProfitTab = "period" | "product";
+
+export type ProfitFilters = {
+  preset: ProfitPreset;
+  from: string;
+  to: string;
+  groupBy: ProfitGrouping;
+  itemIds: string[];
+  tab: ProfitTab;
+  preview: boolean;
+  error: string | null;
+};
+
+const PROFIT_PRESETS: readonly ProfitPreset[] = [
+  "today",
+  "week",
+  "month",
+  "custom",
+];
+const PROFIT_GROUPINGS: readonly ProfitGrouping[] = ["day", "week", "month"];
+
+function shiftAddisDay(date: string, days: number): string {
+  const [year, month, day] = date.split("-").map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1, day) + days * 86_400_000);
+  return `${shifted.getUTCFullYear()}-${String(
+    shifted.getUTCMonth() + 1,
+  ).padStart(2, "0")}-${String(shifted.getUTCDate()).padStart(2, "0")}`;
+}
+
+/** Monday-start week, matching the backend's profit period grouping. */
+export function addisWeekStart(date: string): string {
+  const [year, month, day] = date.split("-").map(Number);
+  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  return shiftAddisDay(date, -((weekday + 6) % 7));
+}
+
+export function addisMonthStart(date: string): string {
+  return `${date.slice(0, 7)}-01`;
+}
+
+export function profitPresetRange(
+  preset: ProfitPreset,
+  today: string = addisToday(),
+): ReportRange {
+  if (preset === "week") return { from: addisWeekStart(today), to: today };
+  if (preset === "month") return { from: addisMonthStart(today), to: today };
+  return { from: today, to: today };
+}
+
+function itemIdList(value: string | string[] | undefined): string[] {
+  const parts = Array.isArray(value) ? value : value ? [value] : [];
+  const ids = parts
+    .flatMap((part) => part.split(","))
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return Array.from(new Set(ids));
+}
+
+export function readProfitFilters(
+  params: RawSearchParams,
+  today: string = addisToday(),
+): ProfitFilters {
+  const presetValue = first(params.preset);
+  const explicitFrom = first(params.from);
+  const explicitTo = first(params.to);
+  const preset: ProfitPreset =
+    PROFIT_PRESETS.includes(presetValue as ProfitPreset)
+      ? (presetValue as ProfitPreset)
+      : explicitFrom || explicitTo
+        ? "custom"
+        : "today";
+  const range = profitPresetRange(preset, today);
+  const from = explicitFrom || range.from;
+  const to = explicitTo || range.to;
+  const groupByValue = first(params.groupBy);
+  const groupBy: ProfitGrouping = PROFIT_GROUPINGS.includes(
+    groupByValue as ProfitGrouping,
+  )
+    ? (groupByValue as ProfitGrouping)
+    : "day";
+
+  return {
+    preset,
+    from,
+    to,
+    groupBy,
+    itemIds: itemIdList(params.itemIds),
+    tab: first(params.tab) === "product" ? "product" : "period",
+    preview: first(params.preview) === "1",
+    error: validateReportRange(from, to),
+  };
+}
+
+export function profitQueryString(filters: ProfitFilters): string {
+  const query = new URLSearchParams({
+    from: filters.from,
+    to: filters.to,
+    groupBy: filters.groupBy,
+  });
+  if (filters.itemIds.length > 0) {
+    query.set("itemIds", filters.itemIds.join(","));
+  }
+  return query.toString();
+}
+
+export function buildProfitPath(filters: ProfitFilters): string {
+  const query = new URLSearchParams(profitQueryString(filters));
+  query.set("preset", filters.preset);
+  query.set("tab", filters.tab);
+  if (filters.preview) query.set("preview", "1");
+  return `/reports/profit?${query.toString()}`;
+}
+
+/* ------------------------------------------------------------ profit rows */
+
+export function profitMarginText(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) {
+    return strings.reports.noValue;
+  }
+  return `${Math.round(value * 100)}%`;
+}
+
+/** Coverage and margin arrive as fractions from the backend, e.g. 0.94. */
+export function profitPercentText(value: number | null): string | null {
+  if (value === null || !Number.isFinite(value)) return null;
+  return String(Math.round(value * 100));
+}
+
+function profitMoney(value: number): string {
+  return Number.isFinite(value) ? formatEtbAmount(String(value)) : strings.reports.noValue;
+}
+
+export function profitPeriodColumns(): ReportColumn[] {
+  return [
+    { key: "period", label: strings.reports.profit.columns.period, bold: true },
+    { key: "sales", label: strings.reports.profit.columns.sales, numeric: true },
+    { key: "cost", label: strings.reports.profit.columns.cost, numeric: true },
+    {
+      key: "grossProfit",
+      label: strings.reports.profit.columns.grossProfit,
+      numeric: true,
+      bold: true,
+    },
+    { key: "margin", label: strings.reports.profit.columns.margin, numeric: true },
+  ];
+}
+
+export function profitProductColumns(): ReportColumn[] {
+  return [
+    { key: "product", label: strings.reports.profit.columns.product, bold: true },
+    { key: "quantity", label: strings.reports.profit.columns.quantity, numeric: true },
+    { key: "sales", label: strings.reports.profit.columns.sales, numeric: true },
+    { key: "cost", label: strings.reports.profit.columns.cost, numeric: true },
+    {
+      key: "grossProfit",
+      label: strings.reports.profit.columns.grossProfit,
+      numeric: true,
+      bold: true,
+    },
+    { key: "margin", label: strings.reports.profit.columns.margin, numeric: true },
+  ];
+}
+
+export function profitPeriodRows(report: ProfitReport): ReportRow[] {
+  return report.rows.map((row) => ({
+    cells: [
+      row.periodLabel,
+      profitMoney(row.revenue),
+      profitMoney(row.costOfGoods),
+      profitMoney(row.grossProfit),
+      profitMarginText(row.marginPercent),
+    ],
+  }));
+}
+
+export function profitProductRows(report: ProfitReport): ReportRow[] {
+  return report.products.map((row) => ({
+    cells: [
+      row.name,
+      `${formatQuantity(row.quantityBase)} ${row.baseUnit}`,
+      profitMoney(row.revenue),
+      profitMoney(row.costOfGoods),
+      profitMoney(row.grossProfit),
+      profitMarginText(row.marginPercent),
+    ],
+  }));
+}
+
+export function profitHasUnknownMargin(report: ProfitReport): boolean {
+  return (
+    report.rows.some((row) => row.marginPercent === null) ||
+    report.products.some((row) => row.marginPercent === null)
+  );
 }
 
 /* ----------------------------------------------------------- balance rows */
@@ -219,7 +429,7 @@ export function filterBalanceItems(
   });
 }
 
-export function balanceColumns(): ReportColumn[] {
+export function balanceColumns(includeCost = false): ReportColumn[] {
   return [
     { key: "number", label: strings.reports.columns.number, numeric: true },
     { key: "code", label: strings.reports.columns.code },
@@ -227,26 +437,86 @@ export function balanceColumns(): ReportColumn[] {
     { key: "unit", label: strings.reports.columns.unit },
     { key: "balance", label: strings.reports.columns.balance, numeric: true, bold: true },
     { key: "selling-unit", label: strings.reports.columns.sellingUnit },
+    ...(includeCost
+      ? [
+          {
+            key: "value-at-cost",
+            label: strings.reports.columns.valueAtCost,
+            numeric: true,
+          },
+        ]
+      : []),
     { key: "status", label: strings.reports.columns.status, pill: true },
   ];
 }
 
-export function balanceRows(items: readonly ItemListItem[]): ReportRow[] {
-  return items.map((item, index) => {
+function stockValueText(item: ItemListItem): string {
+  return item.stockValue === null ||
+    item.stockValue === undefined ||
+    !Number.isFinite(item.stockValue)
+    ? strings.reports.noValue
+    : formatEtb(item.stockValue);
+}
+
+export function balanceRows(
+  items: readonly ItemListItem[],
+  includeCost = false,
+): ReportRow[] {
+  const rows: ReportRow[] = items.map((item, index) => {
     const status = balanceStatus(item);
-    return {
-      cells: [
-        String(index + 1),
-        item.sku ?? strings.reports.noValue,
-        item.name,
-        item.baseUnit,
-        formatQuantity(item.balance),
-        sellingUnitConversion(item),
-        status.label,
-      ],
-      tones: [null, null, null, null, null, null, status.tone],
-    };
+    const cells = [
+      String(index + 1),
+      item.sku ?? strings.reports.noValue,
+      item.name,
+      item.baseUnit,
+      formatQuantity(item.balance),
+      sellingUnitConversion(item),
+      status.label,
+    ];
+    const tones: ("success" | "warning" | "danger" | null)[] = [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      status.tone,
+    ];
+
+    if (includeCost) {
+      cells.splice(6, 0, stockValueText(item));
+      tones.splice(6, 0, null);
+    }
+
+    return { cells, tones };
   });
+
+  if (includeCost && items.length > 0) {
+    const knownValues = items
+      .map((item) => item.stockValue)
+      .filter(
+        (value): value is number =>
+          typeof value === "number" && Number.isFinite(value),
+      );
+
+    rows.push({
+      cells: [
+        "",
+        "",
+        strings.reports.total,
+        "",
+        "",
+        "",
+        knownValues.length > 0
+          ? sumEtb(...knownValues)
+          : strings.reports.noValue,
+        "",
+      ],
+      emphasis: true,
+    });
+  }
+
+  return rows;
 }
 
 /* ------------------------------------------------------------- bin card */

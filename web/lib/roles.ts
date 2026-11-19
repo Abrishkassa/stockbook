@@ -36,6 +36,31 @@ export const OWNER_SALES_WAREHOUSE: readonly Role[] = [
   ROLES.warehouse,
 ];
 
+/** Cost, margin and profit are Owner-only. Never fetch these for another role. */
+export function canReadCosts(role: Role | null | undefined): boolean {
+  return role === ROLES.owner;
+}
+
+export function canReadPrices(role: Role | null | undefined): boolean {
+  return (
+    role === ROLES.owner ||
+    role === ROLES.sales ||
+    role === ROLES.accountant
+  );
+}
+
+export function canEditPrices(role: Role | null | undefined): boolean {
+  return role === ROLES.owner;
+}
+
+export function canWriteCosts(role: Role | null | undefined): boolean {
+  return role === ROLES.owner || role === ROLES.accountant;
+}
+
+export function canReadProfit(role: Role | null | undefined): boolean {
+  return role === ROLES.owner;
+}
+
 export function isRole(value: string | null | undefined): value is Role {
   return (
     value === ROLES.owner ||

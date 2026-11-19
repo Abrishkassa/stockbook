@@ -55,8 +55,15 @@ describe("role-aware navigation", () => {
         { label: "Money", children: ["Collections", "Payments"], reports: [] },
         {
           label: "Stock",
-          children: ["Products", "Add product", "Receive stock", "Adjust stock"],
-          reports: ["Stock balance", "Movements", "Bin card"],
+          children: [
+            "Products",
+            "Add product",
+            "Receive stock",
+            "Adjust stock",
+            "Price list",
+            "Pending costs",
+          ],
+          reports: ["Stock balance", "Movements", "Bin card", "Profit"],
         },
         {
           label: "Settings",
@@ -75,7 +82,7 @@ describe("role-aware navigation", () => {
         { label: "Money", children: ["Collections"], reports: [] },
         {
           label: "Stock",
-          children: ["Products"],
+          children: ["Products", "Price list"],
           reports: ["Stock balance", "Bin card"],
         },
       ],
@@ -90,7 +97,7 @@ describe("role-aware navigation", () => {
         { label: "Money", children: ["Collections", "Payments"], reports: [] },
         {
           label: "Stock",
-          children: ["Products"],
+          children: ["Products", "Price list", "Pending costs"],
           reports: ["Stock balance", "Movements", "Bin card"],
         },
       ],
@@ -144,6 +151,26 @@ describe("role-aware navigation", () => {
       groups: [],
       links: [],
     });
+  });
+
+  it("maps price list, pending costs and profit to the allowed roles", () => {
+    expect(allLabels(ROLES.owner)).toEqual(
+      expect.arrayContaining(["Price list", "Pending costs", "Profit"]),
+    );
+    expect(allLabels(ROLES.accountant)).toEqual(
+      expect.arrayContaining(["Price list", "Pending costs"]),
+    );
+    expect(allLabels(ROLES.accountant)).not.toContain("Profit");
+    expect(allLabels(ROLES.sales)).toContain("Price list");
+    expect(allLabels(ROLES.sales)).not.toContain("Pending costs");
+    expect(allLabels(ROLES.sales)).not.toContain("Profit");
+
+    for (const role of [ROLES.sales, ROLES.warehouse]) {
+      expect(allLabels(role).join(" ")).not.toMatch(/cost|profit|margin/i);
+    }
+    expect(allLabels(ROLES.warehouse)).not.toContain("Price list");
+    expect(allLabels(ROLES.warehouse)).not.toContain("Pending costs");
+    expect(allLabels(ROLES.warehouse)).not.toContain("Profit");
   });
 });
 
@@ -208,8 +235,14 @@ describe("phone more-sheet grouping", () => {
       { label: "Money", children: ["Collections", "Payments"], reports: [] },
       {
         label: "Stock",
-        children: ["Add product", "Receive stock", "Adjust stock"],
-        reports: ["Stock balance", "Movements", "Bin card"],
+        children: [
+          "Add product",
+          "Receive stock",
+          "Adjust stock",
+          "Price list",
+          "Pending costs",
+        ],
+        reports: ["Stock balance", "Movements", "Bin card", "Profit"],
       },
       {
         label: "Settings",

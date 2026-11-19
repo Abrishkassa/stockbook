@@ -119,6 +119,18 @@ const STOCK_GROUP: NavGroup = {
       icon: "adjust",
       roles: OWNER_WAREHOUSE,
     },
+    {
+      href: "/prices",
+      label: strings.nav.priceList,
+      icon: "invoices",
+      roles: OWNER_SALES_ACCOUNTANT,
+    },
+    {
+      href: "/stock/pending-costs",
+      label: strings.nav.pendingCosts,
+      icon: "adjust",
+      roles: OWNER_ACCOUNTANT,
+    },
   ],
   reports: [
     {
@@ -138,6 +150,12 @@ const STOCK_GROUP: NavGroup = {
       label: strings.nav.binCard,
       icon: "bin-card",
       roles: ALL_ROLES,
+    },
+    {
+      href: "/reports/profit",
+      label: strings.nav.profit,
+      icon: "reports",
+      roles: [ROLES.owner],
     },
   ],
 };

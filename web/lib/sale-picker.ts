@@ -3,8 +3,7 @@ import { formatEtbAmount } from "./money";
 import { ROLES } from "./roles";
 import {
   factorForUnit,
-  lastPriceForItem,
-  priceInputValue,
+  priceSuggestionForUnit,
   unitForLastPrice,
   type SaleLineValues,
 } from "./sale";
@@ -233,14 +232,8 @@ export function addItemToCart(
   }
 
   const unit = defaultUnitForItem(item);
-  const price = lastPriceForItem(lastPrices, item.id);
-  const priceUnit = price ? unitForLastPrice(item, price) : null;
-  const unitPrice =
-    price &&
-    priceUnit &&
-    priceUnit.toLocaleLowerCase() === unit.toLocaleLowerCase()
-      ? priceInputValue(price)
-      : "";
+  const suggestion = priceSuggestionForUnit(item, unit, lastPrices);
+  const unitPrice = suggestion?.unitPrice ?? "";
 
   return [
     ...lines,

@@ -1,4 +1,4 @@
-import type { DailySummary } from "@/lib/api/types";
+import type { DailySummary, ProfitReport } from "@/lib/api/types";
 import { authedFetch } from "./backend";
 
 export function getDailySummary(
@@ -9,4 +9,11 @@ export function getDailySummary(
     `/api/reports/daily-summary?date=${encodeURIComponent(date)}`,
     token,
   );
+}
+
+export function getProfitReport(
+  token: string,
+  query: string,
+): Promise<ProfitReport> {
+  return authedFetch<ProfitReport>(`/api/reports/profit?${query}`, token);
 }
