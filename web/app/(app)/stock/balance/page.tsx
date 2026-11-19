@@ -17,7 +17,7 @@ import {
   filterBalanceItems,
   readBalanceFilters,
 } from "@/lib/reports";
-import { ALL_ROLES } from "@/lib/roles";
+import { ALL_ROLES, ROLES } from "@/lib/roles";
 import { ApiRequestError } from "@/lib/server/backend";
 import { getBusinessName } from "@/lib/server/business";
 import { UnauthorizedError } from "@/lib/server/errors";
@@ -60,6 +60,7 @@ export default async function StockBalancePage({
     [...items].sort((a, b) => a.name.localeCompare(b.name)),
     filters,
   );
+  const showCostValue = user.role === ROLES.owner;
 
   return (
     <ReportShell
@@ -141,8 +142,8 @@ export default async function StockBalancePage({
           generatedAt={strings.reports.generated(
             formatAddisDateTime(new Date()),
           )}
-          columns={balanceColumns()}
-          rows={balanceRows(visible)}
+          columns={balanceColumns(showCostValue)}
+          rows={balanceRows(visible, showCostValue)}
           countLabel={strings.reports.countItems(visible.length)}
           emptyMessage={strings.reports.emptyBalance}
           rangeTo={filters.asOf}

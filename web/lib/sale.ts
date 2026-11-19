@@ -127,6 +127,44 @@ export function lastPriceForItem(
   return prices.find((price) => price.itemId === itemId) ?? null;
 }
 
+/** The current price list amount for one selling unit, or null when none is set. */
+export function priceListPriceForUnit(
+  item: ItemListItem,
+  unitName: string,
+): number | null {
+  const wanted = unitName.trim().toLocaleLowerCase();
+  if (!wanted) return null;
+  const match = item.prices?.find(
+    (price) => price.unitName.trim().toLocaleLowerCase() === wanted,
+  );
+  return match?.price ?? null;
+}
+
+/** Prefill from the price list for the chosen unit, then the last price for that unit. */
+export function priceSuggestionForUnit(
+  item: ItemListItem,
+  unitName: string,
+  lastPrices: readonly LastPrice[],
+): LastPriceSuggestion | null {
+  const listPrice = priceListPriceForUnit(item, unitName);
+  if (listPrice !== null) {
+    return { unit: unitName, unitPrice: priceInputFor(listPrice) };
+  }
+
+  const price = lastPriceForItem(lastPrices, item.id);
+  if (!price) return null;
+  const unit = unitForLastPrice(item, price);
+  if (!unit || unit.toLocaleLowerCase() !== unitName.trim().toLocaleLowerCase()) {
+    return null;
+  }
+
+  return { unit, unitPrice: priceInputValue(price) };
+}
+
+function priceInputFor(amount: number): string {
+  return String(amount);
+}
+
 /**
  * The muted note under the price field. It only appears when the item still sells in the
  * unit recorded on that old line, so the owner never sees a per-bag price beside a per-kg

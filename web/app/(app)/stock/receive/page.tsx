@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
-import { ReceiveForm } from "@/components/stock/receive-form";
-import { OWNER_WAREHOUSE, ROLES } from "@/lib/roles";
+import { DeliveryForm } from "@/components/stock/delivery-form";
+import { OWNER_WAREHOUSE } from "@/lib/roles";
 import { ApiRequestError } from "@/lib/server/backend";
 import { UnauthorizedError } from "@/lib/server/errors";
 import { getItems } from "@/lib/server/items";
@@ -10,8 +10,8 @@ type ReceiveStockPageProps = {
   searchParams: Promise<{ itemId?: string | string[] }>;
 };
 
-// One job: record a delivery into one item's base-unit stock.
-// API calls: /api/auth/me, GET /api/items and POST /api/stock/receive.
+// One job: record a supplier delivery with one or more product lines.
+// API calls: /api/auth/me, GET /api/items and POST /api/stock/receipts.
 export default async function ReceiveStockPage({
   searchParams,
 }: ReceiveStockPageProps) {
@@ -34,10 +34,10 @@ export default async function ReceiveStockPage({
   }
 
   return (
-    <ReceiveForm
+    <DeliveryForm
       items={items}
       initialItemId={initialItemId}
-      canSetCost={user.role === ROLES.owner}
+      role={user.role}
     />
   );
 }

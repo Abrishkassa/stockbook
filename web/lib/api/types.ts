@@ -126,6 +126,17 @@ export type SellingUnit = {
   factorToBase: number;
 };
 
+export type ItemPrice = {
+  unitName: string;
+  price: number;
+  updatedAt: string;
+  updatedByUserId?: string | null;
+};
+
+/**
+ * GET /api/items shapes this row by role. Cost keys are absent for every role except
+ * Owner; price keys are absent for Warehouse. Do not fill missing keys with nulls.
+ */
 export type ItemListItem = {
   id: string;
   name: string;
@@ -135,6 +146,143 @@ export type ItemListItem = {
   balance: number;
   isLow: boolean;
   sellingUnits: SellingUnit[];
+  averageCostPerBase?: number | null;
+  lastCostPerBase?: number | null;
+  stockValue?: number | null;
+  prices?: ItemPrice[];
+};
+
+export type PriceListRow = {
+  id: string;
+  name: string;
+  baseUnit: string;
+  prices: ItemPrice[];
+};
+
+export type BulkPricePreviewRow = {
+  itemId: string;
+  unitName: string;
+  oldPrice: number;
+  newPrice: number;
+};
+
+export type BulkPriceResult = {
+  updated: number;
+  prices: {
+    itemId: string;
+    unitName: string;
+    oldPrice?: number;
+    newPrice?: number;
+    price?: number;
+  }[];
+};
+
+export type PriceWriteResponse = {
+  id: string;
+  prices: { unitName: string; price: number }[];
+};
+
+export type ReceiptLineRequest = {
+  itemId: string;
+  quantity: number;
+  unit: string;
+  unitCost?: number | null;
+  sellingPrice?: number | null;
+  updatePrice: boolean;
+};
+
+export type CreateReceiptRequest = {
+  supplierName: string | null;
+  documentRef: string | null;
+  lines: ReceiptLineRequest[];
+};
+
+export type ReceiptLineResponse = {
+  id: string;
+  itemId: string;
+  itemName: string;
+  quantity: number;
+  unit: string;
+  baseQuantity: number;
+  baseUnit: string;
+  unitCostPerBase: number | null;
+  unitCost: number | null;
+  sellingPrice: number | null;
+};
+
+export type CreateReceiptResponse = {
+  supplierName: string | null;
+  documentRef: string | null;
+  lines: ReceiptLineResponse[];
+};
+
+export type PendingCostRow = {
+  id: string;
+  itemId: string;
+  itemName: string | null;
+  quantity: number;
+  quantityBase: number;
+  unit: string | null;
+  baseUnit: string | null;
+  supplierName: string | null;
+  documentRef: string | null;
+  occurredAt: string;
+  unitCost: number | null;
+};
+
+export type SetMovementCostResponse = {
+  id: string;
+  itemId: string;
+  unitCostPerBase: number;
+  averageCostPerBase: number | null;
+};
+
+export type ProfitGroupBy = "day" | "week" | "month";
+
+export type ProfitCollection = {
+  method: string;
+  amount: number;
+};
+
+export type ProfitSummary = {
+  revenue: number;
+  revenueWithCost: number;
+  costOfGoods: number;
+  grossProfit: number;
+  marginPercent: number | null;
+  costCoveragePercent: number | null;
+  linesWithoutCost: number;
+  voidedRevenue: number;
+  voidedCost: number;
+  netGrossProfit: number;
+  collectionsByMethod: ProfitCollection[];
+  collectionsTotal: number;
+};
+
+export type ProfitPeriodRow = {
+  periodStart: string;
+  periodLabel: string;
+  revenue: number;
+  costOfGoods: number;
+  grossProfit: number;
+  marginPercent: number | null;
+};
+
+export type ProfitProductRow = {
+  itemId: string;
+  name: string;
+  baseUnit: string;
+  quantityBase: number;
+  revenue: number;
+  costOfGoods: number;
+  grossProfit: number;
+  marginPercent: number | null;
+};
+
+export type ProfitReport = {
+  summary: ProfitSummary;
+  rows: ProfitPeriodRow[];
+  products: ProfitProductRow[];
 };
 
 /** The backend serializes MovementType as its numeric enum value. */

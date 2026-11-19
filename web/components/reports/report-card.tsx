@@ -42,6 +42,12 @@ const columnWidths: Record<string, string> = {
   running: "5.5rem",
   quantity: "6.5rem",
   cost: "5.5rem",
+  "value-at-cost": "7rem",
+  period: "8rem",
+  product: "10rem",
+  sales: "6rem",
+  grossProfit: "6.5rem",
+  margin: "4.5rem",
 };
 
 function ReportPrintTable({

@@ -4,9 +4,13 @@ import Link from "next/link";
 import { StatusPill } from "@/components/status-pill";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { PageHeader } from "@/components/ui/page-header";
-import type { BinCardEntry, ItemListItem } from "@/lib/api/types";
-import { addisToday, formatAddisDate } from "@/lib/dates";
+import type { BinCardEntry, ItemListItem, Role } from "@/lib/api/types";
+import { addisToday, formatAddisDate, formatAddisDateTime } from "@/lib/dates";
+import { marginInfo } from "@/lib/margin";
+import { costPerUnit } from "@/lib/prices";
 import { formatQuantity } from "@/lib/quantity";
+import { canReadCosts } from "@/lib/roles";
+import { formatScaled, parseUnitPrice } from "@/lib/sale-math";
 import {
   binCardTypeLabel,
   formatStockChange,
@@ -18,6 +22,7 @@ type StockDetailProps = {
   item: ItemListItem;
   entries: BinCardEntry[];
   canWrite: boolean;
+  role: Role;
 };
 
 function movementDetail(entry: BinCardEntry): string {
@@ -70,7 +75,9 @@ const columns: DataTableColumn<BinCardEntry>[] = [
   },
 ];
 
-export function StockDetail({ item, entries, canWrite }: StockDetailProps) {
+export function StockDetail({ item, entries, canWrite, role }: StockDetailProps) {
+  const showCosts = canReadCosts(role);
+  const prices = item.prices ?? [];
   return (
     <div className="space-y-3">
       <PageHeader
@@ -178,6 +185,95 @@ export function StockDetail({ item, entries, canWrite }: StockDetailProps) {
           </dl>
         </div>
       </section>
+
+      {showCosts ? (
+        <section
+          aria-labelledby="product-prices-heading"
+          className="rounded-card border border-line bg-card p-3"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2
+                id="product-prices-heading"
+                className="text-card-title font-bold text-ink"
+              >
+                {strings.prices.productDetailTitle}
+              </h2>
+              <p className="text-small text-muted">
+                {strings.prices.detailCostNote}
+              </p>
+            </div>
+            <Link
+              href="/prices"
+              className="inline-flex min-h-control items-center rounded-control border border-line px-2 text-small font-semibold text-primary hover:bg-page"
+            >
+              {strings.prices.backToPrices}
+            </Link>
+          </div>
+
+          {prices.length === 0 ? (
+            <p className="mt-2 text-small text-muted">
+              {strings.prices.detailNoPrice}
+            </p>
+          ) : (
+            <ul className="mt-2 grid gap-1 sm:grid-cols-2">
+              {prices.map((price) => {
+                const factor =
+                  price.unitName === item.baseUnit
+                    ? 1
+                    : (item.sellingUnits.find(
+                        (unit) => unit.unitName === price.unitName,
+                      )?.factorToBase ?? null);
+                const averageCost = costPerUnit(
+                  item.averageCostPerBase,
+                  factor,
+                );
+                const margin = marginInfo(averageCost, price.price);
+                const scaled = parseUnitPrice(String(price.price));
+
+                return (
+                  <li
+                    key={price.unitName}
+                    className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 gap-y-0.5 rounded-control bg-page px-2 py-1.5"
+                  >
+                    <p className="truncate text-small font-bold text-ink">
+                      {price.unitName}
+                    </p>
+                    <p className="text-right text-small font-bold tabular-nums text-ink">
+                      {scaled === null
+                        ? strings.prices.noPrice
+                        : `${formatScaled(scaled, 4)} ${strings.currency}`}
+                    </p>
+                    <p
+                      className={`text-right text-small font-bold ${
+                        margin?.tone === "danger"
+                          ? "text-danger"
+                          : margin?.tone === "warning"
+                            ? "text-warning-text"
+                            : "text-primary"
+                      }`}
+                    >
+                      {margin?.text ?? strings.prices.noCost}
+                    </p>
+                    <p className="col-span-3 text-small text-muted">
+                      {strings.prices.detailAverageCost}:{" "}
+                      {averageCost === null
+                        ? strings.prices.noCost
+                        : `${formatScaled(
+                            parseUnitPrice(averageCost) ?? 0n,
+                            4,
+                          )} ${strings.currency}`}
+                      <span aria-hidden="true"> · </span>
+                      {strings.prices.detailUpdated}:{" "}
+                      {formatAddisDateTime(price.updatedAt)}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      ) : null}
 
       <section
         aria-labelledby="bin-card-heading"
