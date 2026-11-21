@@ -1256,6 +1256,54 @@ export const strings = {
     loading: "Loading today's numbers.",
   },
   home: {
+    title: "Home",
+    header: (businessName: string, date: string) =>
+      `${businessName} · ${date}`,
+    periodLabel: "Period",
+    range7d: "7 days",
+    range30d: "30 days",
+    rangeMonth: "This month",
+    insight: "Insight",
+    grossProfit: "Gross profit",
+    sales: "Sales",
+    collected: "Collected",
+    owed: "Owed to you",
+    overdueLine: (amount: string, customers: number | null) =>
+      customers === null
+        ? `Overdue ${amount}`
+        : `Overdue ${amount} · ${customers} ${
+            customers === 1 ? "customer" : "customers"
+          }`,
+    changeUp: (percent: number, days: number) =>
+      `▲ ${percent}% vs ${
+        days === 1 ? "previous day" : `previous ${days} days`
+      }`,
+    changeDown: (percent: number, days: number) =>
+      `▼ ${percent}% vs ${
+        days === 1 ? "previous day" : `previous ${days} days`
+      }`,
+    changeFlat: (days: number) =>
+      `→ 0% vs ${days === 1 ? "previous day" : `previous ${days} days`}`,
+    changeNew: (days: number) =>
+      `▲ New vs ${days === 1 ? "previous day" : `previous ${days} days`}`,
+    changeMissing: (days: number) =>
+      `— vs ${days === 1 ? "previous day" : `previous ${days} days`}`,
+    chartTitle: "Sales and gross profit per day",
+    chartHint: "ETB per day",
+    chartAria:
+      "Sales and gross profit per day. Bars are sales; the line is gross profit.",
+    moneyTitle: "Where the money came in",
+    moneyHint: "Collected by method",
+    moneyAria: "Where the money came in, by payment method",
+    moneyCenter: "Collected",
+    topProducts: "Top products by gross profit",
+    topProductsHint: "Top 5, with margin",
+    margin: "Margin",
+    marginValue: (percent: string) => `${percent}% margin`,
+    marginLow: (percent: string) => `⚠ ${percent}% margin · low`,
+    marginUnavailable: "No cost yet, margin unavailable",
+    couldNotLoad: "Could not load",
+    loading: "Loading Home.",
     insightCoverage: (percent: number) =>
       `${percent}% of sales have no cost yet; see Pending costs`,
     insightMarginDrop: (product: string, points: number) =>

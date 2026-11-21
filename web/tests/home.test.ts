@@ -5,6 +5,7 @@ import type {
   ProfitSummary,
 } from "../lib/api/types";
 import { addisToday } from "../lib/dates";
+import { parseHomeRange } from "../components/today/owner-home-data";
 import {
   buildHomeData,
   homeInsight,
@@ -498,6 +499,17 @@ describe("homeInsight", () => {
         ],
       ),
     ).toBeNull();
+  });
+});
+
+describe("home range query", () => {
+  it("defaults to 30 days and accepts only real ranges", () => {
+    expect(parseHomeRange(undefined)).toBe("30d");
+    expect(parseHomeRange("nonsense")).toBe("30d");
+    expect(parseHomeRange(["month"])).toBe("30d");
+    expect(parseHomeRange("7d")).toBe("7d");
+    expect(parseHomeRange("30d")).toBe("30d");
+    expect(parseHomeRange("month")).toBe("month");
   });
 });
 
