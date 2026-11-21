@@ -3,6 +3,7 @@
 ## Demo data seed
 
 - [x] S1 (21 Nov 2026): `scripts/seed-demo.ps1` creates the 50 Amharic construction products from `docs/demo/construction-products-am.csv` through the local API, receives `DEMO-OPEN-1` at the CSV cost and selling price, adds `DEMO-OPEN-2` for 20 popular products at a cost 6% higher, keeps CEM-01 and STL-10 Low and DOR-04 Out, and is safe to re-run (existing codes and saved delivery references are skipped). Run after `.\scripts\reset-dev.ps1 -NoSeed`.
+- [x] S2 (21 Nov 2026): `scripts/seed-demo.ps1` adds 8 Amharic-name customers, 3 receiving accounts (Bank A, Bank B, Mobile wallet) and Sales/Warehouse/Accountant demo staff, then generates a deterministic 45-day sales history through the API (275 invoices / ETB 3.33M) with simulated stock, cash/bank/mobile/credit mixes, repayments, and two deliberately overdue customers (ETB 80,262). Re-runs skip the history after 30 invoices unless `-Force`; last-30-day invoices reconcile exactly to `GET /api/reports/profit`.
 
 ## Owner Home dashboard with charts
 
